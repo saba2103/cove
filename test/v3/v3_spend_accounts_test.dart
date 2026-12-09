@@ -822,6 +822,9 @@ void main() {
                 find.byKey(V3AddSpendStep2Sheet.addAccountChipKey),
               );
               await tester.pumpAndSettle();
+              // V3.16g: the + asks "A card / An account" first.
+              await tester.tap(find.text('A card'));
+              await tester.pumpAndSettle();
 
               await tester.enterText(
                 find.byKey(V3AccountSheet.nicknameInputKey),

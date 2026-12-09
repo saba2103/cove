@@ -66,11 +66,11 @@ AccountKind defaultAddAccountKindForPlace(AccountChipPlace place) {
 
 /// Placeholder hint for the `NICKNAME` input per [AccountKind].
 String accountNicknameHintForKind(AccountKind kind) =>
-    kind == AccountKind.card ? 'HDFC Regalia' : 'Bank';
+    kind == AccountKind.card ? 'HDFC Regalia' : 'Kotak';
 
 /// Placeholder hint for the `LAST 4 DIGITS` input per [AccountKind].
 String accountLast4HintForKind(AccountKind kind) =>
-    kind == AccountKind.card ? '4521' : '7781';
+    kind == AccountKind.card ? '4821' : '8015';
 
 /// Validation result for the `Last 4 digits` field (`V3.5b` item 2 & Rule 7).
 @immutable
@@ -173,6 +173,8 @@ class AccountFormValidation {
   });
 }
 
+final RegExp _kLongDigitRun = RegExp(r'\d(?:[\s\-]?\d){4,}');
+
 /// Evaluates the full Add / Edit account form.
 AccountFormValidation evaluateAccountForm({
   required AccountKind kind,
@@ -184,8 +186,13 @@ AccountFormValidation evaluateAccountForm({
 }) {
   final cleanNickname =
       rawNickname.trim().replaceAll(RegExp(r'\s+'), ' ');
-  final nicknameError =
-      cleanNickname.isEmpty ? 'Enter a nickname.' : null;
+  // V3.16g (rule 7): no field takes more than four digits of a number, so
+  // a nickname with a run of five or more digits is refused.
+  final nicknameError = cleanNickname.isEmpty
+      ? 'Enter a nickname.'
+      : _kLongDigitRun.hasMatch(cleanNickname)
+      ? 'Last 4 digits only. Cove never stores full card or account numbers.'
+      : null;
   final last4Eval = evaluateAccountLast4Field(rawLast4);
 
   final scheduleValid = kind == AccountKind.card

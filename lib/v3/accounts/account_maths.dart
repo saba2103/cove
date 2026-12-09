@@ -2183,3 +2183,85 @@ String formatAccountRupees(
   String symbol = '₹',
 }) =>
     '$symbol${formatCoveAmount(amount, compact: compact)}';
+
+// =============================================================================
+// V3.16g: a stopped account, read only (692:32876)
+// =============================================================================
+
+/// The last day [dayOfMonth] fell on or before [stoppedOn] (clamped to the
+/// month's length): "What left it, till then" dates each auto-debit by it.
+DateTime lastDueOnOrBefore(int dayOfMonth, DateTime stoppedOn) {
+  DateTime clamp(int year, int month) {
+    final last = DateTime(year, month + 1, 0).day;
+    return DateTime(year, month, dayOfMonth.clamp(1, last));
+  }
+
+  final stop = DateTime(stoppedOn.year, stoppedOn.month, stoppedOn.day);
+  final inMonth = clamp(stop.year, stop.month);
+  if (!inMonth.isAfter(stop)) return inMonth;
+  return clamp(stop.year, stop.month - 1);
+}
+
+/// One row of "What left it, till then": the name and "₹85,000 · 2 Oct".
+@immutable
+class StoppedAccountHistoryRow {
+  final String id;
+  final String title;
+  final double amount;
+  final DateTime on;
+
+  const StoppedAccountHistoryRow({
+    required this.id,
+    required this.title,
+    required this.amount,
+    required this.on,
+  });
+
+  /// "₹85,000 · 2 Oct".
+  String get value =>
+      '₹${formatCoveAmount(amount)} · ${on.day} ${shortAccountMonthName(on.month)}';
+}
+
+/// What left a stopped account, till it stopped: each auto-debit that still
+/// points at it, dated on its last due day on or before [stoppedOn], oldest
+/// first.
+List<StoppedAccountHistoryRow> buildStoppedAccountHistory({
+  required Iterable<BankAutoDebitItem> autoDebits,
+  required DateTime stoppedOn,
+}) {
+  final rows = [
+    for (final i in autoDebits)
+      StoppedAccountHistoryRow(
+        id: i.subscription.id,
+        title: i.title,
+        amount: i.amount,
+        on: lastDueOnOrBefore(i.dayOfMonth, stoppedOn),
+      ),
+  ]..sort((a, b) {
+      final c = a.on.compareTo(b.on);
+      return c != 0 ? c : a.title.compareTo(b.title);
+    });
+  return List.unmodifiable(rows);
+}
+
+/// "Stopped tracking on 5 Dec 2026".
+String formatStoppedTrackingOn(DateTime stoppedOn) =>
+    'Stopped tracking on ${stoppedOn.day} '
+    '${shortAccountMonthName(stoppedOn.month)} ${stoppedOn.year}';
+
+/// The Stopped row's line on Accounts and cards: "Stopped 5 Dec · read only".
+String formatStoppedRowLine(DateTime stoppedOn) =>
+    'Stopped ${stoppedOn.day} ${shortAccountMonthName(stoppedOn.month)} · '
+    'read only';
+
+/// [accountRef] when it names a tracked account, else `null`: a new item
+/// copied from an old one (Add again) never lands on a stopped account.
+String? trackedAccountRefOrNull(
+  String? accountRef,
+  Map<String, LocalAccount> accountsById,
+) {
+  if (accountRef == null || accountRef.isEmpty) return accountRef;
+  final acc = accountsById[accountRef];
+  if (acc != null && acc.closedAt != null) return null;
+  return accountRef;
+}

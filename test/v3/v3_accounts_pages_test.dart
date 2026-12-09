@@ -1161,8 +1161,12 @@ void main() {
         );
         expect(stoppedCardRow, findsOneWidget);
         expect(stoppedBankRow, findsOneWidget);
+        // V3.16g (692:32843): "Stopped <d Mon> · read only".
         expect(
-          find.descendant(of: stoppedCardRow, matching: find.text('Stopped')),
+          find.descendant(
+            of: stoppedCardRow,
+            matching: find.textContaining('read only', findRichText: true),
+          ),
           findsOneWidget,
         );
         expect(
@@ -1259,8 +1263,18 @@ void main() {
           'Regalia Gold',
         );
 
-        // 2. Stop tracking: its pop-up, then the stopped view, no pencil.
+        // 2. Stop tracking (an account only, V3.16g): a card's form has no
+        // link; an account's link asks, then the read-only view, no pencil.
         await tester.tap(find.byKey(V3CardView.editButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(V3AccountSheet.stopTrackingButtonKey), findsNothing);
+        await _pumpLiveApp(
+          tester,
+          env: env,
+          size: const Size(393, 1200),
+          home: bankSheetHost(V3AccountFixture.bank7781Id),
+        );
+        await tester.tap(find.byKey(V3BankAccountView.editButtonKey));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(V3AccountSheet.stopTrackingButtonKey),
@@ -1276,8 +1290,8 @@ void main() {
           find.byKey(V3StopTrackingAccountConfirmSheet.confirmButtonKey),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(V3CardView.stoppedCardKey), findsOneWidget);
-        expect(find.byKey(V3CardView.editButtonKey), findsNothing);
+        expect(find.byKey(V3BankAccountView.stoppedCapsKey), findsOneWidget);
+        expect(find.byKey(V3BankAccountView.editButtonKey), findsNothing);
 
         // 3. Delete: a new bank account with nothing linked to it.
         final created = DateTime.utc(2026, 10, 1, 9);
@@ -1395,6 +1409,9 @@ void main() {
         );
 
         await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
+        await tester.pumpAndSettle();
+        // V3.16g: on a spend the + asks "A card / An account" first.
+        await tester.tap(find.text('A card'));
         await tester.pumpAndSettle();
         expect(find.byKey(V3AccountSheet.sheetKey), findsOneWidget);
 
@@ -1734,6 +1751,123 @@ void main() {
         } finally {
           semanticsHandle.dispose();
         }
+      });
+    });
+  });
+
+  group('V3.16g: Stop tracking and Track it again', () {
+    testWidgets(
+        'an account stops from its link, is read only with its history, sits '
+        'under Stopped, is out of the pickers, and Track it again returns it',
+        (tester) async {
+      final seed = V3AccountFixtures.today();
+      final env = await _createLiveEnv(seed);
+      addTearDown(env.dispose);
+
+      await withClock(Clock.fixed(seed.now), () async {
+        final container = await _pumpLiveApp(
+          tester,
+          env: env,
+          size: const Size(393, 1400),
+          home: bankSheetHost(V3AccountFixture.bank7781Id),
+        );
+        final linkedBefore = (await env.db.getSubscriptions(seed.home.id))
+            .where((s) => s.accountRef == V3AccountFixture.bank7781Id)
+            .map((s) => s.id)
+            .toSet();
+        expect(linkedBefore, isNotEmpty);
+
+        // 1. The link, its pop-up (692:32829), Stop tracking.
+        await tester.tap(find.byKey(V3BankAccountView.editButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Stop tracking this account'), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(V3AccountSheet.stopTrackingButtonKey),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3AccountSheet.stopTrackingButtonKey));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(V3StopTrackingAccountConfirmSheet.sheetKey),
+          findsOneWidget,
+        );
+        expect(find.text('Keep it'), findsOneWidget);
+        await tester.tap(
+          find.byKey(V3StopTrackingAccountConfirmSheet.confirmButtonKey),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          (await env.db.getAccountById(V3AccountFixture.bank7781Id))!.closedAt,
+          isNotNull,
+        );
+
+        // 2. Read only (692:32876): no pencil, its history, the line.
+        expect(find.byKey(V3BankAccountView.editButtonKey), findsNothing);
+        expect(find.text('STOPPED · READ ONLY'), findsOneWidget);
+        expect(
+          find.textContaining('Stopped tracking on', findRichText: true),
+          findsOneWidget,
+        );
+        expect(find.text('What left it, till then'), findsOneWidget);
+        expect(
+          find.text(
+            'Nothing is added here anymore. History stays so your months '
+            'still add up.',
+          ),
+          findsOneWidget,
+        );
+
+        // 3. No data is lost: the bills and loans still point at it.
+        final linkedAfter = (await env.db.getSubscriptions(seed.home.id))
+            .where((s) => s.accountRef == V3AccountFixture.bank7781Id)
+            .map((s) => s.id)
+            .toSet();
+        expect(linkedAfter, linkedBefore);
+
+        // 4. Out of every picker for new items, kept for an old one.
+        for (final place in AccountChipPlace.values) {
+          final fresh = container.read(
+            v3AccountChipsProvider(
+              (place: place, selectedAccountId: null),
+            ),
+          );
+          expect(
+            fresh.any((e) => e.account?.id == V3AccountFixture.bank7781Id),
+            isFalse,
+            reason: '$place',
+          );
+        }
+        final old = container.read(
+          v3AccountChipsProvider(
+            (
+              place: AccountChipPlace.autoBill,
+              selectedAccountId: V3AccountFixture.bank7781Id,
+            ),
+          ),
+        );
+        expect(
+          old.any((e) => e.account?.id == V3AccountFixture.bank7781Id),
+          isTrue,
+        );
+
+        // 5. Track it again.
+        await tester.ensureVisible(
+          find.byKey(V3BankAccountView.startTrackingAgainButtonKey),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(V3BankAccountView.startTrackingAgainButtonKey),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          (await env.db.getAccountById(V3AccountFixture.bank7781Id))!.closedAt,
+          isNull,
+        );
+        expect(find.byKey(V3BankAccountView.editButtonKey), findsOneWidget);
+        expect(
+          find.textContaining('again', findRichText: true),
+          findsWidgets,
+        );
       });
     });
   });

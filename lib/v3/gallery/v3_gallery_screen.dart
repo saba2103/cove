@@ -1228,7 +1228,7 @@ class _V3GalleryScreenState extends State<V3GalleryScreen> {
                         context: context,
                         offer: _kGallerySampleEmiOffer,
                       );
-                      if (linked) {
+                      if (linked != null && linked.isNotEmpty) {
                         _triggerToast(
                           'Linked 2 EMIs to Amex',
                           onUndo: () => _triggerToast('Unlinked EMIs'),

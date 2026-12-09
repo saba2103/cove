@@ -330,7 +330,7 @@ List<A11ySurface> buildV3Phase5SheetA11ySurfaces() {
           card: amex,
           matchingEmis: amexEmis,
         ),
-        onLinkThem: () {},
+        onLink: (_) {},
         onNotNow: () {},
       ),
     ),

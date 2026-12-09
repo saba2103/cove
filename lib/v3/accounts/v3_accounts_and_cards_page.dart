@@ -493,6 +493,14 @@ class _V3AccountsAndCardsPageState
     final activeBanks = shown.activeBankEntries;
     final activeCards = shown.activeCardEntries;
     final stoppedEntries = shown.stoppedEntries;
+    final stopTz = ref.watch(homeTimeZoneOffsetProvider);
+    String stoppedLine(V3AccountListEntry entry) {
+      final closed = entry.account.closedAt;
+      if (closed == null) return 'Stopped';
+      return formatStoppedRowLine(
+        stopTz != null ? closed.toUtc().add(stopTz) : closed.toLocal(),
+      );
+    }
     final debitBanks = V3AccountPageHelpers.autoDebitBanks(activeBanks);
     // Change 79: one hero for every bank's auto-debits. A bank's row leaves
     // its amount out only when it is the hero (say each fact once).
@@ -747,10 +755,16 @@ class _V3AccountsAndCardsPageState
                     color: V3Colors.midText,
                   ),
                 ),
-                subLine: 'Stopped',
-                subLineWidget: Text(
-                  'Stopped',
-                  style: V3Text.secondary.copyWith(color: V3Colors.midText),
+                // V3.16g (692:32843): "Stopped 5 Dec · read only".
+                subLine: stoppedLine(entry),
+                subLineWidget: V3InlineMonoText(
+                  text: stoppedLine(entry),
+                  proseStyle:
+                      V3Text.secondary.copyWith(color: V3Colors.midText),
+                  monoStyle: V3Text.monoRow.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: V3Colors.midText,
+                  ),
                 ),
                 leading: V3Icons.of(
                   entry.isCard ? V3IconKey.card : V3IconKey.bank,

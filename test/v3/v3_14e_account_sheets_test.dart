@@ -172,7 +172,7 @@ void main() {
         home: bankSheetHost(V3AccountFixture.bank2290Id),
       );
       expect(find.byKey(V3BankAccountView.pageKey), findsOneWidget);
-      expect(find.byKey(V3BankAccountView.stoppedCardKey), findsOneWidget);
+      expect(find.byKey(V3BankAccountView.stoppedCapsKey), findsOneWidget);
       expect(find.byKey(V3BankAccountView.editButtonKey), findsNothing);
       expect(find.byKey(V3ItemSheet.closeKey), findsOneWidget);
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/shape/cove_shape.dart';
+import '../../core/utils/cove_currency_formatter.dart';
+import '../../sync/db/app_database.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../core/widgets/cove_toast.dart' show CoveToastHost;
 import '../add/v3_inline_mono_text.dart';
@@ -155,164 +157,6 @@ class V3AccountSheetShellState extends State<V3AccountSheetShell> {
       isChanged: () => widget.hasUnsavedInput,
       onClose: _performClose,
       child: sheet,
-    );
-  }
-}
-
-/// Top-right `"Bank account / Card"` segmented switch on the Add account sheet
-/// (`V3.5b` item 2, styled identically to `V3BillKindSwitch` and
-/// `V3IncomeKindSwitch`).
-class V3AccountKindSwitch extends StatelessWidget {
-  static const ValueKey<String> switchKey =
-      ValueKey<String>('v3_account_kind_switch');
-  static const ValueKey<String> bankSegmentKey =
-      ValueKey<String>('v3_account_kind_bank');
-  static const ValueKey<String> cardSegmentKey =
-      ValueKey<String>('v3_account_kind_card');
-
-  final AccountKind selected;
-  final ValueChanged<AccountKind> onChanged;
-
-  const V3AccountKindSwitch({
-    super.key,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  Widget _buildSegment(
-    BuildContext context, {
-    required Key key,
-    required String label,
-    required AccountKind kind,
-  }) {
-    final isSelected = selected == kind;
-    final textColor = isSelected ? V3Colors.paper : V3Colors.graphite;
-    final pillShape = CoveShape.border(
-      V3Radius.card,
-      smoothing: V3Radius.smoothing,
-    );
-
-    return Semantics(
-      container: true,
-      button: true,
-      selected: isSelected,
-      label: label,
-      onTap: () => onChanged(kind),
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: key,
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(kind),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: V3Size.minTapTarget,
-            minHeight: V3Size.minTapTarget,
-          ),
-          child: Center(
-            widthFactor: 1.0,
-            heightFactor: 1.0,
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: isSelected ? V3Colors.ink : Colors.transparent,
-                shape: pillShape,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: V3Space.gridGap,
-                  vertical: V3Space.navPadding,
-                ),
-                child: Text(
-                  label,
-                  style: V3Text.pill
-                      .copyWith(color: textColor)
-                      .resolveBold(context),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    const verticalHitOverhang =
-        (V3Size.minTapTarget - V3Size.chipHeight) / 2.0;
-
-    final bankSeg = _buildSegment(
-      context,
-      key: bankSegmentKey,
-      label: 'Bank account',
-      kind: AccountKind.bank,
-    );
-    final cardSeg = _buildSegment(
-      context,
-      key: cardSegmentKey,
-      label: 'Card',
-      kind: AccountKind.card,
-    );
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width;
-        final stackSegments = textScale > 1.35 && availWidth < 460.0;
-
-        if (stackSegments) {
-          return DecoratedBox(
-            key: switchKey,
-            decoration: CoveShape.decoration(
-              V3Radius.chip,
-              color: V3Colors.paper,
-              smoothing: V3Radius.smoothing,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(V3Space.xs),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  bankSeg,
-                  const SizedBox(height: V3Space.xxs),
-                  cardSeg,
-                ],
-              ),
-            ),
-          );
-        }
-
-        return Stack(
-          key: switchKey,
-          alignment: Alignment.center,
-          children: [
-            Positioned.fill(
-              top: textScale > 1.2 ? 0.0 : verticalHitOverhang,
-              bottom: textScale > 1.2 ? 0.0 : verticalHitOverhang,
-              child: DecoratedBox(
-                decoration: CoveShape.decoration(
-                  V3Radius.chip,
-                  color: V3Colors.paper,
-                  smoothing: V3Radius.smoothing,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: V3Space.xs),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  bankSeg,
-                  const SizedBox(width: V3Space.xxs),
-                  cardSeg,
-                ],
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }
@@ -664,143 +508,248 @@ class V3CannotDeleteAccountSheet extends StatelessWidget {
   }
 }
 
-/// Pop-up shown after saving a credit card whose nickname matches one or
-/// more unlinked card EMIs (`V3.5b` item 3; change 49, Figma `692:32631`):
-/// caps `CARD ADDED`, `"Link 2 EMIs to Amex?"` with the list, `"Link them"`
-/// and `"Not now"`.
-class V3EmiLinkOfferSheet extends StatelessWidget {
+/// Asks what the + on Accounts adds before the sheet opens (entry 53,
+/// prototype `PK.addwhat`): "A card" or "An account". `null` when closed.
+Future<AccountKind?> pickAddAccountKind(BuildContext context) async {
+  final picked = await V3Picker.show<AccountKind>(
+    context,
+    builder: (popContext) => V3Picker(
+      label: 'Add',
+      chooser: V3PickerRows<AccountKind>(
+        options: const [
+          V3PickerOption<AccountKind>(AccountKind.card, 'A card'),
+          V3PickerOption<AccountKind>(AccountKind.bank, 'An account'),
+        ],
+        isPicked: (_) => false,
+        onPick: (v) => Navigator.of(popContext).pop(V3Picked(v)),
+      ),
+    ),
+  );
+  return picked?.value;
+}
+
+/// "₹4,165 a month · 8 left" under an EMI in Link EMIs (692:32631); the
+/// count drops out when the loan has no tenure.
+String formatEmiLinkRowMeta(LocalSubscription emi) {
+  final amount = '₹${formatCoveAmount(emi.amount)} a month';
+  final total = emi.totalInstallments;
+  if (total == null || total <= 0) return amount;
+  final left = (total - (emi.paidInstallments ?? 0)).clamp(0, total);
+  return '$amount · $left left';
+}
+
+/// "Link 2 EMIs" / "Link 1 EMI" / "Link EMIs" (nothing ticked).
+String formatLinkEmisButton(int count) => count <= 0
+    ? 'Link EMIs'
+    : 'Link $count ${count == 1 ? 'EMI' : 'EMIs'}';
+
+/// Link EMIs to this card? (V3.16g, change 53, Figma `692:32631`): opens
+/// right after a card is added when card EMIs match its name. Caps `CARD
+/// ADDED`, "Link EMIs to Amazon Pay ICICI?", the line, a tick row per EMI ("₹4,165 a
+/// month · 8 left", all ticked), then **Link N EMIs** and **Not now**.
+/// Resolves to the ticked EMI ids, or `null` on Not now or the dim.
+class V3EmiLinkOfferSheet extends StatefulWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_emi_link_offer_sheet');
-  static const ValueKey<String> listCardKey =
-      ValueKey<String>('v3_emi_link_offer_list_card');
   static const ValueKey<String> linkThemButtonKey =
       ValueKey<String>('v3_emi_link_offer_link_them');
   static const ValueKey<String> notNowButtonKey =
       ValueKey<String>('v3_emi_link_offer_not_now');
+  static const ValueKey<String> lineKey =
+      ValueKey<String>('v3_emi_link_offer_line');
 
   static ValueKey<String> emiRowKey(String subscriptionId) =>
       ValueKey<String>('v3_emi_link_offer_row_$subscriptionId');
 
   final CardEmiLinkOffer offer;
-  final VoidCallback onLinkThem;
+  final ValueChanged<List<String>> onLink;
   final VoidCallback onNotNow;
 
   const V3EmiLinkOfferSheet({
     super.key,
     required this.offer,
-    required this.onLinkThem,
+    required this.onLink,
     required this.onNotNow,
   });
 
-  /// Shows `"Link N EMIs to <Card>?"` and resolves to `true` when the user
-  /// confirms `"Link them"` (`false` on `"Not now"` or a tap on the dim).
-  static Future<bool> show({
+  static Future<List<String>?> show({
     required BuildContext context,
     required CardEmiLinkOffer offer,
-  }) async {
-    final result = await V3Popup.show<bool>(
+  }) {
+    return V3Popup.show<List<String>>(
       context: context,
       barrierLabel: 'Not now',
       builder: (dialogContext) => V3EmiLinkOfferSheet(
         offer: offer,
-        onLinkThem: () => Navigator.of(dialogContext).pop(true),
-        onNotNow: () => Navigator.of(dialogContext).pop(false),
+        onLink: (ids) => Navigator.of(dialogContext).pop(ids),
+        onNotNow: () => Navigator.of(dialogContext).pop(),
       ),
     );
-    return result == true;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final viewportWidth = MediaQuery.sizeOf(context).width;
-    final stackRowAmounts = textScale > 1.2 || viewportWidth < 340.0;
+  State<V3EmiLinkOfferSheet> createState() => _V3EmiLinkOfferSheetState();
+}
 
-    final list = DecoratedBox(
-      key: listCardKey,
-      decoration: CoveShape.decoration(
-        V3Radius.card,
-        color: V3Colors.paper,
-        smoothing: V3Radius.smoothing,
+class _V3EmiLinkOfferSheetState extends State<V3EmiLinkOfferSheet> {
+  late final Set<String> _ticked = widget.offer.subscriptionIds.toSet();
+
+  @override
+  Widget build(BuildContext context) {
+    final offer = widget.offer;
+    final picked = [
+      for (final id in offer.subscriptionIds)
+        if (_ticked.contains(id)) id,
+    ];
+    final list = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < offer.matchingEmis.length; i++)
+          _V3EmiTickRow(
+            key: V3EmiLinkOfferSheet.emiRowKey(offer.matchingEmis[i].id),
+            emi: offer.matchingEmis[i],
+            ticked: _ticked.contains(offer.matchingEmis[i].id),
+            showSeparator: i < offer.matchingEmis.length - 1,
+            onToggle: () => setState(() {
+              final id = offer.matchingEmis[i].id;
+              if (!_ticked.remove(id)) _ticked.add(id);
+            }),
+          ),
+      ],
+    );
+
+    return V3ConfirmPopup(
+      key: V3EmiLinkOfferSheet.sheetKey,
+      question: 'Card added',
+      titleWidget: Semantics(
+        header: true,
+        child: _accountTitle('Link EMIs to ${offer.card.nickname}?'),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: V3Space.cardPadding,
-          vertical: V3Space.xs,
+      lineKey: V3EmiLinkOfferSheet.lineKey,
+      line: 'EMIs that ride on a card bill show on its statement check. '
+          'Pick the ones on ··${offer.card.last4}.',
+      extra: list,
+      yesLabel: formatLinkEmisButton(picked.length),
+      noLabel: 'Not now',
+      yesKey: V3EmiLinkOfferSheet.linkThemButtonKey,
+      noKey: V3EmiLinkOfferSheet.notNowButtonKey,
+      onYes: picked.isEmpty ? null : () => widget.onLink(picked),
+      onNo: widget.onNotNow,
+    );
+  }
+}
+
+/// One EMI with a square tick box (692:32631).
+class _V3EmiTickRow extends StatelessWidget {
+  final LocalSubscription emi;
+  final bool ticked;
+  final bool showSeparator;
+  final VoidCallback onToggle;
+
+  const _V3EmiTickRow({
+    super.key,
+    required this.emi,
+    required this.ticked,
+    required this.showSeparator,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = formatEmiLinkRowMeta(emi);
+    final box = SizedBox(
+      width: V3Size.chevron + V3Space.xxs,
+      height: V3Size.chevron + V3Space.xxs,
+      child: DecoratedBox(
+        decoration: CoveShape.decoration(
+          V3Radius.swatch,
+          color: ticked ? V3Colors.ink : V3Colors.paper,
+          side: ticked
+              ? BorderSide.none
+              : const BorderSide(
+                  color: V3Colors.midMark,
+                  width: V3Size.ringStroke,
+                ),
+          smoothing: 0.0,
         ),
+        child: ticked
+            ? Center(
+                child: V3Icons.of(
+                  V3IconKey.tick,
+                  size: V3Size.chevron - V3Space.xxs,
+                  color: V3Colors.paper,
+                  excludeFromSemantics: true,
+                ),
+              )
+            : null,
+      ),
+    );
+    return Semantics(
+      button: true,
+      checked: ticked,
+      onTap: onToggle,
+      label: '${emi.name}, $meta',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onToggle,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < offer.matchingEmis.length; i++) ...[
-              if (i > 0)
-                const Divider(
-                  height: V3Size.hairline,
-                  thickness: V3Size.hairline,
-                  color: V3Colors.line,
-                ),
-              Padding(
-                key: emiRowKey(offer.matchingEmis[i].id),
-                padding: const EdgeInsets.symmetric(
-                  vertical: V3Space.gridGap,
-                ),
-                child: CoveReflowRow(
-                  allowStack: stackRowAmounts,
-                  trailingGap: V3Space.gridGap,
-                  stackGap: V3Space.xxs,
-                  body: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        offer.matchingEmis[i].name,
-                        style: V3Text.rowTitle
-                            .copyWith(color: V3Colors.ink)
-                            .resolveBold(context),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: V3Size.minTapTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
+                child: Row(
+                  children: [
+                    box,
+                    const SizedBox(width: V3Space.gridGap),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            emi.name,
+                            style: V3Text.rowTitle.copyWith(
+                              color: V3Colors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: V3Space.xxs),
+                          V3InlineMonoText(
+                            text: meta,
+                            proseStyle: V3Text.small.copyWith(
+                              color: V3Colors.graphite,
+                            ),
+                            monoStyle: V3Text.small.copyWith(
+                              fontFamily: V3Text.monoFamily,
+                              fontWeight: FontWeight.w400,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: V3Colors.graphite,
+                            ),
+                          ),
+                        ],
                       ),
-                      if ((offer.matchingEmis[i].lender ??
-                              offer.matchingEmis[i].financedThrough ??
-                              '')
-                          .trim()
-                          .isNotEmpty) ...[
-                        const SizedBox(height: V3Space.xxs),
-                        Text(
-                          (offer.matchingEmis[i].lender ??
-                                  offer.matchingEmis[i].financedThrough ??
-                                  '')
-                              .trim(),
-                          style: V3Text.small
-                              .copyWith(color: V3Colors.graphite)
-                              .resolveBold(context),
-                        ),
-                      ],
-                    ],
-                  ),
-                  trailing: CoveAmount(
-                    amount: offer.matchingEmis[i].amount,
-                    compact: false,
-                    style: V3Text.monoAmount.resolveBold(context),
-                    color: V3Colors.ink,
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
+            if (showSeparator)
+              const Divider(
+                height: V3Size.hairline,
+                thickness: V3Size.hairline,
+                color: V3Colors.line,
+              ),
           ],
         ),
       ),
-    );
-
-    return V3ConfirmPopup(
-      key: sheetKey,
-      question: 'Card added',
-      titleWidget: Semantics(header: true, child: _accountTitle(offer.promptTitle)),
-      extra: list,
-      yesLabel: 'Link them',
-      noLabel: 'Not now',
-      yesKey: linkThemButtonKey,
-      noKey: notNowButtonKey,
-      onYes: onLinkThem,
-      onNo: onNotNow,
     );
   }
 }

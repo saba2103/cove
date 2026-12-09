@@ -80,6 +80,17 @@ class V3BankAccountView extends ConsumerStatefulWidget {
   static const ValueKey<String> startTrackingAgainButtonKey = ValueKey<String>(
     'v3_bank_start_tracking_again',
   );
+  static const ValueKey<String> stoppedCapsKey = ValueKey<String>(
+    'v3_bank_stopped_caps',
+  );
+  static const ValueKey<String> stoppedHistoryKey = ValueKey<String>(
+    'v3_bank_stopped_history',
+  );
+  static const ValueKey<String> stoppedLineKey = ValueKey<String>(
+    'v3_bank_stopped_line',
+  );
+  static ValueKey<String> stoppedHistoryRowKey(String id) =>
+      ValueKey<String>('v3_bank_stopped_history_row_$id');
   static const ValueKey<String> autoDebitsSectionKey = ValueKey<String>(
     'v3_bank_auto_debits_section',
   );
@@ -250,6 +261,29 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
     );
     final autoDebits = resolvedSummary.autoDebits;
 
+    // V3.16g (692:32876): a stopped account is read only. Its page keeps
+    // what left it till it stopped, and Track it again.
+    if (isStopped) {
+      final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+      final closed = account.closedAt!;
+      final stoppedOn = tzOffset != null
+          ? closed.toUtc().add(tzOffset)
+          : closed.toLocal();
+      return _sorted(
+        1.0,
+        _V3StoppedAccountView(
+          key: V3BankAccountView.pageKey,
+          title: displayLabel,
+          stoppedOn: stoppedOn,
+          rows: buildStoppedAccountHistory(
+            autoDebits: autoDebits,
+            stoppedOn: stoppedOn,
+          ),
+          onTrackAgain: () => _handleResumeTracking(context, account),
+        ),
+      );
+    }
+
     return Column(
       key: V3BankAccountView.pageKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -257,16 +291,8 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
         _sorted(1.0, _V3BankHeader(title: displayLabel, subtitle: subtitle)),
         const SizedBox(height: V3Space.pageMargin + V3Space.xxs),
 
-        // 1. "KEEP IN HERE" + day-dot calendar OR the stopped card
-        _sorted(
-          2.0,
-          isStopped
-              ? _V3StoppedBankBanner(
-                  displayLabel: displayLabel,
-                  onResume: () => _handleResumeTracking(context, account),
-                )
-              : _V3BankKeepInHereAndCalendar(summary: resolvedSummary),
-        ),
+        // 1. "KEEP IN HERE" + day-dot calendar
+        _sorted(2.0, _V3BankKeepInHereAndCalendar(summary: resolvedSummary)),
         const SizedBox(height: V3Space.lg + V3Space.xxs),
 
         // 2. "Auto-debits" section header
@@ -746,48 +772,105 @@ class _V3BankAutoDebitRow extends StatelessWidget {
   }
 }
 
-class _V3StoppedBankBanner extends StatelessWidget {
-  final String displayLabel;
-  final VoidCallback onResume;
+/// A stopped account, read only (V3.16g, entry 53, Figma `692:32876`):
+/// the label, "Stopped tracking on 5 Dec 2026", STOPPED · READ ONLY, "What
+/// left it, till then" with each auto-debit's last date, the line, and a
+/// white **Track it again**.
+class _V3StoppedAccountView extends StatelessWidget {
+  final String title;
+  final DateTime stoppedOn;
+  final List<StoppedAccountHistoryRow> rows;
+  final VoidCallback onTrackAgain;
 
-  const _V3StoppedBankBanner({
-    required this.displayLabel,
-    required this.onResume,
+  const _V3StoppedAccountView({
+    super.key,
+    required this.title,
+    required this.stoppedOn,
+    required this.rows,
+    required this.onTrackAgain,
   });
 
   @override
   Widget build(BuildContext context) {
-    return V3WidgetCard(
-      key: V3BankAccountView.stoppedCardKey,
-      variant: V3CardVariant.paper,
-      padding: const EdgeInsets.all(V3Space.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'STOPPED',
-            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+    final graphiteMono = V3Text.monoRow.copyWith(
+      fontWeight: FontWeight.w400,
+      color: V3Colors.graphite,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _V3BankHeader(title: title, subtitle: formatStoppedTrackingOn(stoppedOn)),
+        const SizedBox(height: V3Space.md),
+        Text(
+          'STOPPED · READ ONLY',
+          key: V3BankAccountView.stoppedCapsKey,
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xs),
+        // NO-FRAME (empty case): with nothing linked the list is left out.
+        if (rows.isNotEmpty) ...[
+          V3Section(
+            key: V3BankAccountView.stoppedHistoryKey,
+            label: 'What left it, till then',
           ),
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            text:
-                'Cove stopped tracking $displayLabel. Past auto-debits and transfers stay as they were.',
-            proseStyle: V3Text.secondary.copyWith(color: V3Colors.ink),
-            monoStyle: V3Text.monoRow.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.ink,
+          for (var i = 0; i < rows.length; i++)
+            Semantics(
+              key: V3BankAccountView.stoppedHistoryRowKey(rows[i].id),
+              container: true,
+              label: '${rows[i].title}, ${rows[i].value}',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: V3Size.rowHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: V3Space.gridGap,
+                      ),
+                      child: CoveReflowRow(
+                        allowStack:
+                            MediaQuery.textScalerOf(context).scale(1.0) > 1.35,
+                        trailingGap: V3Space.gridGap,
+                        stackGap: V3Space.xxs,
+                        body: Text(
+                          rows[i].title,
+                          style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+                        ),
+                        trailing: V3InlineMonoText(
+                          text: rows[i].value,
+                          proseStyle: V3Text.secondary.copyWith(
+                            color: V3Colors.graphite,
+                          ),
+                          monoStyle: graphiteMono,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (i < rows.length - 1)
+                    Container(height: V3Size.hairline, color: V3Colors.line),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          V3Button.secondary(
-            key: V3BankAccountView.startTrackingAgainButtonKey,
-            label: 'Start tracking again',
-            size: V3ButtonSize.small,
-            outlined: true,
-            onPressed: onResume,
-          ),
+          const SizedBox(height: V3Space.sm),
         ],
-      ),
+        Text(
+          'Nothing is added here anymore. History stays so your months '
+          'still add up.',
+          key: V3BankAccountView.stoppedLineKey,
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.md),
+        V3Button.secondary(
+          key: V3BankAccountView.startTrackingAgainButtonKey,
+          label: 'Track it again',
+          expand: true,
+          onPressed: onTrackAgain,
+        ),
+        const SizedBox(height: V3Space.pageMargin),
+      ],
     );
   }
 }

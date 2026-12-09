@@ -82,6 +82,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - No schema change (v22).
     - Tests: `test/v3/v3_16e_savings_screens_test.dart` covers Where you stand order, sizes and bottoms, goal chips on both edits, the switch and rate, All history grouping, count, foot, tap and view, the quiet card shown once, and 200% at 320 x 568. Updated tests: celebrations (the quiet card goes after Close or Raise, Close asks, Raise opens Edit goal), saving sheets (the kind persists and reaches Add SIP's chips), Bring in's reading order, and the All history links.
     - Goldens: `v3_16e_{where_you_stand,edit_sip_goal,edit_one_time_goal,new_saving_kind,all_history,goal_reached_card}` at 393 and 320. `v3_bring_in_3_where_you_stand` and `v3_savings_goal_reached_card` were re-recorded.
+- **Phase 16 (`V3.16g`): accounts and cards screens and Stop tracking (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Add a card / Add an account** (692:32584, 692:32663): the + asks "A card / An account" first; the sheet reads Add a card or Add an account, "New card" / "New account" at the top, BANK for an account, LAST 4, Whose after the dates, and **Add card** / **Add account**. No field takes more than four digits of a card or account number (a nickname with a long number is refused too).
+    - **Link EMIs to this card?** (692:32631): the frame's words, a tick row per EMI with "₹4,165 a month · 8 left", **Link N EMIs** and **Not now**; only the ticked EMIs get the card.
+    - **Edit card / Edit account** (692:32715, 692:32767): an account has the **Stop tracking this account** link above Delete; a card has Delete only.
+    - **A stopped account is read only** (692:32876): Stopped tracking on, STOPPED · READ ONLY, What left it, till then, "Nothing is added here anymore. History stays so your months still add up." and **Track it again**. Under Stopped on Accounts it reads "Stopped 5 Dec · read only" (692:32843).
+    - **No data is lost**: a stopped account stays on its old bills, loans and spends; new items cannot pick it, and Add again no longer copies it onto a new spend or saving.
+    - **Not built**: an account's Type chips (Savings, Salary, Current), its Note and Joint have nowhere to be stored without a migration (schema stays v22); flagged for Saba.
+  - *Under the Hood*:
+    - `pickAddAccountKind`; `V3EmiLinkOfferSheet` is stateful and resolves to the ticked ids (`formatEmiLinkRowMeta`, `formatLinkEmisButton`); `V3AccountKindSwitch` removed; `_V3StoppedAccountView` replaces the stopped card in `v3_bank_account_view.dart`; `lastDueOnOrBefore`, `buildStoppedAccountHistory`, `formatStoppedTrackingOn`, `formatStoppedRowLine`, `trackedAccountRefOrNull` in `account_maths.dart`; nickname digit guard in `evaluateAccountForm`. No schema change (v22). Decisions in `product/ACCOUNTS_V3.md` § 9.
+    - Tests: `test/v3/v3_16g_accounts_test.dart` (13: maths, the + pick and the frame fields, 16 digits refused, Link EMIs untick and Not now, card vs account links, read only and the Stopped row, 200% on 320 x 568) and a live Stop / Track it again test in `v3_accounts_pages_test.dart` (history kept, out of every picker, kept on an old item). Updated account sheet and page tests for the new words.
+    - Goldens: `v3_16g_{add_card,add_account,link_emis,edit_card,edit_account,accounts_stopped,stopped_account}` at 393 and 320; the account sheet goldens re-recorded.
+
 - **Phase 16 (`V3.16f`): income expected, unplanned and plan over the pay (`Dec 9, 2026`)**:
   - *Outcome*:
     - **Income leads with Unplanned** (692:14620): a white card "UNPLANNED · OCTOBER", Payday in on the right, the unplanned part of the salaries with "/₹5,10,000", the line and **Plan it** / **Change budget**. Planned and no-salary versions as the prototype. The month total moves to Where it came from; the nudge and buttons under the graph are gone. Money keeps its Income row and does not repeat the card.

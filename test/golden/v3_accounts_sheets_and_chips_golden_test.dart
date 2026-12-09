@@ -260,7 +260,7 @@ void main() {
         _popupBackdropHost(
           V3EmiLinkOfferSheet(
             offer: offer,
-            onLinkThem: () {},
+            onLink: (_) {},
             onNotNow: () {},
           ),
         ),

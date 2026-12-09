@@ -296,9 +296,11 @@ class V3AccountChips extends ConsumerWidget {
     if (onAddAccountOverride != null) {
       createdId = await onAddAccountOverride!(context, defaultKind);
     } else {
+      // V3.16g: where both fit, the + asks "A card / An account" first.
+      final both = place.acceptsBanks && place.acceptsCards;
       createdId = await openAddAccount(
         context,
-        kind: defaultKind,
+        kind: both ? null : defaultKind,
         toastHost: toastHost,
       );
     }

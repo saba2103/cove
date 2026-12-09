@@ -594,6 +594,7 @@ void main() {
 
             await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
             await tester.pumpAndSettle();
+            await _pickCardIfAsked(tester);
 
             expect(find.byKey(V3AccountSheet.sheetKey), findsOneWidget);
             expect(find.text('Add account'), findsOneWidget);
@@ -685,6 +686,7 @@ void main() {
 
             await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
             await tester.pumpAndSettle();
+            await _pickCardIfAsked(tester);
 
             expect(find.text('Statement on'), findsOneWidget);
             expect(find.text('12th'), findsOneWidget);
@@ -785,6 +787,7 @@ void main() {
 
           await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
           await tester.pumpAndSettle();
+          await _pickCardIfAsked(tester);
 
           await tester.enterText(
             find.byKey(V3AccountSheet.nicknameInputKey),
@@ -893,16 +896,20 @@ void main() {
           // 1. Open, touch nothing, tap scrim -> closes without prompt:
           await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
           await tester.pumpAndSettle();
+          await _pickCardIfAsked(tester);
           await tester.tapAt(const Offset(20, 20));
           await tester.pumpAndSettle();
           expect(find.byKey(V3AccountSheet.sheetKey), findsNothing);
           expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
 
-          // 1b. Change 49: a tap inside (the segment) counts as a change, so
+          // 1b. Change 49: a tap inside (a Whose chip) counts as a change, so
           // the scrim asks; Discard closes.
           await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(V3AccountKindSwitch.bankSegmentKey));
+          await _pickCardIfAsked(tester);
+          await tester.tap(
+            find.byKey(V3AccountSheet.whoseChipKey(V3AccountWhose.you)),
+          );
           await tester.pumpAndSettle();
           await tester.tapAt(const Offset(20, 20));
           await tester.pumpAndSettle();
@@ -915,6 +922,7 @@ void main() {
           // 2. Open, type nickname, tap scrim -> asks "Discard this?" -> "Keep it":
           await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
           await tester.pumpAndSettle();
+          await _pickCardIfAsked(tester);
           await tester.enterText(
             find.byKey(V3AccountSheet.nicknameInputKey),
             'Axis Atlas',
@@ -1190,6 +1198,7 @@ void main() {
             // 1. Add Amex #1 and choose "Not now":
             await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
             await tester.pumpAndSettle();
+            await _pickCardIfAsked(tester);
             await tester.enterText(
               find.byKey(V3AccountSheet.nicknameInputKey),
               'Amex',
@@ -1205,10 +1214,10 @@ void main() {
             );
 
             expect(find.byKey(V3EmiLinkOfferSheet.sheetKey), findsOneWidget);
-            expect(find.text('Link 2 EMIs to Amex?'), findsOneWidget);
+            expect(find.text('Link EMIs to Amex?'), findsOneWidget);
             expect(find.text('MacBook EMI'), findsOneWidget);
             expect(find.text('Camera lens EMI'), findsOneWidget);
-            expect(find.text('Link them'), findsOneWidget);
+            expect(find.text('Link 2 EMIs'), findsOneWidget);
             expect(find.text('Not now'), findsOneWidget);
 
             await _tapVisibleAndSettle(
@@ -1237,6 +1246,7 @@ void main() {
             // 2. Add second Amex card ("Amex Platinum") and choose "Link them":
             await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
             await tester.pumpAndSettle();
+            await _pickCardIfAsked(tester);
             await tester.enterText(
               find.byKey(V3AccountSheet.nicknameInputKey),
               'Amex Platinum',
@@ -1252,7 +1262,7 @@ void main() {
             );
 
             expect(
-              find.text('Link 2 EMIs to Amex Platinum?'),
+              find.text('Link EMIs to Amex Platinum?'),
               findsOneWidget,
             );
             await _tapVisibleAndSettle(
@@ -1392,6 +1402,7 @@ void main() {
 
                 await tester.tap(find.byKey(V3AccountChips.addAccountChipKey));
                 await tester.pumpAndSettle();
+                await _pickCardIfAsked(tester);
 
                 await tester.enterText(
                   find.byKey(V3AccountSheet.nicknameInputKey),
@@ -1457,4 +1468,12 @@ void main() {
       },
     );
   });
+}
+
+/// V3.16g: where a card and an account both fit, the + asks first.
+Future<void> _pickCardIfAsked(WidgetTester tester) async {
+  final card = find.text('A card');
+  if (card.evaluate().isEmpty) return;
+  await tester.tap(card);
+  await tester.pumpAndSettle();
 }

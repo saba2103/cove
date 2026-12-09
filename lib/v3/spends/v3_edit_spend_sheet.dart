@@ -855,9 +855,9 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
   }
 
   Future<void> _handleAddAccountTap() async {
+    // V3.16g: the + asks "A card / An account" first.
     final createdId = await openAddAccount(
       context,
-      kind: AccountKind.card,
       toastHost: widget.toastHost,
     );
     if (createdId == null || createdId.isEmpty || !mounted) return;

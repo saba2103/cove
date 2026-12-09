@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
+import '../accounts/account_maths.dart' show trackedAccountRefOrNull;
 import '../../core/widgets/cove_undo_toast.dart';
 import '../../features/expenses/expense_controller.dart';
 import '../../sync/db/app_database.dart';
@@ -272,6 +273,11 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
       final cleanCategory = cleanExpenseCategoryName(src.category);
       final notes = extractExpenseNotes(src.category);
       final controller = ref.read(expenseControllerProvider);
+      // V3.16g: a new spend never lands on a stopped account.
+      final accountRef = trackedAccountRefOrNull(
+        src.accountRef,
+        ref.read(v3AccountsByIdMapProvider),
+      );
 
       final createdId = await controller.logExpense(
         title: src.title,
@@ -282,13 +288,13 @@ class _V3AddAgainSpendSheetState extends ConsumerState<V3AddAgainSpendSheet> {
         category: cleanCategory,
         notes: notes,
         paymentMethod: src.paymentMethod,
-        accountRef: src.accountRef,
+        accountRef: accountRef,
         visibility: visibility,
       );
 
       ref.read(v3LastSavedSpendPaymentProvider.notifier).recordSave(
             paymentMethod: src.paymentMethod ?? '',
-            accountRef: src.accountRef,
+            accountRef: accountRef,
             savedAt: now,
           );
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
+import '../accounts/account_maths.dart' show trackedAccountRefOrNull;
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
@@ -706,7 +707,12 @@ class _V3AddFlowState extends State<V3AddFlow> {
       _savingDraft = V3AddSavingDraft(
         kindKey: entry.kindKey,
         heldWith: entry.heldWith,
-        accountRef: entry.accountRef,
+        // V3.16g: a new saving never lands on a stopped account.
+        accountRef: trackedAccountRefOrNull(
+          entry.accountRef,
+          ProviderScope.containerOf(context, listen: false)
+              .read(v3AccountsByIdMapProvider),
+        ),
         whoPutsIn: savingPutInByForViewerRole(
           SavingPutInBy.fromWire(entry.putInBy),
           ProviderScope.containerOf(context, listen: false)

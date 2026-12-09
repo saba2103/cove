@@ -659,9 +659,9 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
     required bool hasPartner,
     required DateTime now,
   }) async {
+    // V3.16g: the + asks "A card / An account" first.
     final createdId = await openAddAccount(
       context,
-      kind: AccountKind.card,
       toastHost: widget.toastHost,
     );
     if (createdId == null || createdId.isEmpty || !mounted) return;

@@ -2201,9 +2201,9 @@ void main() {
             _readerLabels(tester),
             <String>[
               'Close',
-              'Add account',
+              'Add a card',
               'Statement on, 12th',
-              'Save account',
+              'Add card',
             ],
             'V3AccountSheet (Card)',
           );

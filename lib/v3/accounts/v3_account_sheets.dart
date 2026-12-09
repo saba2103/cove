@@ -148,6 +148,11 @@ Future<String?> openAddAccount(
   final resolvedHost = toastHost ?? V3ToastHost.maybeOf(context);
   final container = ProviderScope.containerOf(context, listen: false);
 
+  // V3.16g (entry 53): with no kind given, the + asks "A card / An account"
+  // first (prototype `PK.addwhat`).
+  final resolvedKind = kind ?? await pickAddAccountKind(context);
+  if (resolvedKind == null || !context.mounted) return null;
+
   final completion = await V3Sheet.show<V3AccountAddCompletion>(
     context: context,
     barrierDismissible: false,
@@ -156,7 +161,7 @@ Future<String?> openAddAccount(
       dialogContext: dialogContext,
       scrimKeyName: 'v3_add_account_scrim',
       sheet: V3AccountSheet(
-        initialKind: kind ?? AccountKind.bank,
+        initialKind: resolvedKind,
         initialDraft: initialDraft,
         toastHost: resolvedHost,
         onAddCompleted: (res) => Navigator.of(dialogContext).pop(res),
@@ -181,16 +186,16 @@ Future<String?> openAddAccount(
 
   final offer = completion.mutation.emiLinkOffer;
   if (offer != null && offer.count > 0 && context.mounted) {
-    final shouldLink = await V3EmiLinkOfferSheet.show(
+    final picked = await V3EmiLinkOfferSheet.show(
       context: context,
       offer: offer,
     );
-    if (shouldLink) {
+    if (picked != null && picked.isNotEmpty) {
       final batch = await container
           .read(accountsControllerProvider)
           .acceptEmiLinkOffer(
             cardAccountId: completion.accountId,
-            subscriptionIds: offer.subscriptionIds,
+            subscriptionIds: picked,
           );
       showV3AccountToast(
         context: context.mounted ? context : null,
@@ -288,17 +293,17 @@ Future<bool> openEditAccount(
 /// Cove v3 **Add / Edit account & card** bottom sheet (`V3.5b` item 2, built
 /// from the `V3.2c` / `V3.4d` / `V3.4h` sheet pattern; no dedicated Figma frame):
 ///
-/// - **Add**: `"Add account"`, top-right segmented `"Bank account / Card"`,
-///   `"Nickname and last 4 only. Cove never connects to your bank."`,
-///   `NICKNAME`, `LAST 4 DIGITS` (numeric, strictly 4 digits; anything longer
-///   is rejected without truncation and explains why), `WHOSE` (`You` / `Ancy`),
-///   for a card `"Statement day"` (`1..31` + `"Last day"`) and optional
-///   `"Payment due day"`, for a bank account `"Top up reminder on"` (default
-///   `28th`), `"Save account"`.
-/// - **Edit**: `"Edit account"` / `"Edit card"`, prefilled fields,
-///   `"Save changes"`, `"Stop tracking"` (or `"Start tracking again"` when
-///   stopped), and `"Delete account"` / `"Delete card"` following the `V3.5a`
-///   link-count rules with Rule 6 confirmation and `3.2 s` Undo toast.
+/// - **Add** (V3.16g, Figma `692:32584` / `692:32663`): "Add a card" or
+///   "Add an account" (the kind is picked before it opens; "New card" /
+///   "New account" at the top right), the line, NICKNAME (BANK for an
+///   account), LAST 4 (strictly 4 digits; longer is refused, never cut), WHOSE,
+///   for a card Statement on and Pay by, for an account Top up reminder on
+///   (kept, no frame), then **Add card** / **Add account**.
+/// - **Edit** (`692:32715` / `692:32767`): "Edit card" / "Edit account", the
+///   fields filled in, Save changes, an account's **Stop tracking this
+///   account** link (a card has none), and Delete this card / account
+///   following the `V3.5a` link-count rules with Rule 6 confirmation and a
+///   `3.2 s` Undo toast.
 class V3AccountSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey<String>('v3_account_sheet');
   static const ValueKey<String> titleKey = ValueKey<String>(
@@ -342,6 +347,9 @@ class V3AccountSheet extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> deleteButtonKey = ValueKey<String>(
     'v3_account_delete_button',
+  );
+  static const ValueKey<String> addKindStepKey = ValueKey<String>(
+    'v3_account_add_kind_step',
   );
 
   static ValueKey<String> whoseChipKey(V3AccountWhose whose) =>
@@ -681,16 +689,16 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           _closeAdd(completion);
           final offer = result.emiLinkOffer;
           if (offer != null && offer.count > 0 && rootContext.mounted) {
-            final shouldLink = await V3EmiLinkOfferSheet.show(
+            final picked = await V3EmiLinkOfferSheet.show(
               context: rootContext,
               offer: offer,
             );
-            if (shouldLink) {
+            if (picked != null && picked.isNotEmpty) {
               final batch = await container
                   .read(accountsControllerProvider)
                   .acceptEmiLinkOffer(
                     cardAccountId: result.accountId,
-                    subscriptionIds: offer.subscriptionIds,
+                    subscriptionIds: picked,
                   );
               showV3AccountToast(
                 context: rootContext.mounted ? rootContext : null,
@@ -920,8 +928,10 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
     final isCard = _kind == AccountKind.card;
     final sheetTitle = widget.isEdit
         ? (isCard ? 'Edit card' : 'Edit account')
-        : 'Add account';
-    final saveLabel = widget.isEdit ? 'Save changes' : 'Save account';
+        : (isCard ? 'Add a card' : 'Add an account');
+    final saveLabel = widget.isEdit
+        ? 'Save changes'
+        : (isCard ? 'Add card' : 'Add account');
     final deleteLabel = isCard ? 'Delete this card' : 'Delete this account';
 
     final scheduleNote = formatAccountSheetScheduleNote(
@@ -938,12 +948,12 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
             key: V3AccountSheet.editKindCapsKey,
             style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
           )
-        : V3AccountKindSwitch(
-            selected: _kind,
-            onChanged: (nextKind) {
-              if (_kind == nextKind) return;
-              setState(() => _kind = nextKind);
-            },
+        // V3.16g (692:32584, 692:32663): the kind is picked before the
+        // sheet opens; the top right says which.
+        : Text(
+            isCard ? 'New card' : 'New account',
+            key: V3AccountSheet.addKindStepKey,
+            style: V3Text.small.copyWith(color: V3Colors.graphite),
           );
 
     final embedded = widget.form;
@@ -987,8 +997,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         // 1. NICKNAME
         V3IncomeUnderlineTextField(
           fieldKey: V3AccountSheet.nicknameInputKey,
-          capsLabel: 'NICKNAME',
-          semanticLabel: 'Nickname',
+          capsLabel: isCard ? 'NICKNAME' : 'BANK',
+          semanticLabel: isCard ? 'Nickname' : 'Bank',
           hintText: accountNicknameHintForKind(_kind),
           controller: _nicknameController,
           focusNode: _nicknameFocusNode,
@@ -1011,6 +1021,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         // 2. LAST 4 DIGITS
         V3AccountLast4Field(
           fieldKey: V3AccountSheet.last4InputKey,
+          capsLabel: 'LAST 4',
           hintText: accountLast4HintForKind(_kind),
           hasError: showLast4Error,
           controller: _last4Controller,
@@ -1037,35 +1048,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         ],
         const SizedBox(height: V3Space.gridGap),
 
-        // 3. WHOSE (`You` / `Ancy`)
-        Text(
-          'WHOSE',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-        ),
-        const SizedBox(height: V3Space.xs),
-        Wrap(
-          spacing: V3Space.sm,
-          runSpacing: 0.0,
-          children: [
-            V3Chip(
-              key: V3AccountSheet.whoseChipKey(V3AccountWhose.you),
-              label: 'You',
-              selected: effectiveWhose == V3AccountWhose.you,
-              onSelected: (_) => setState(() => _whose = V3AccountWhose.you),
-            ),
-            if (household.hasPartner)
-              V3Chip(
-                key: V3AccountSheet.whoseChipKey(V3AccountWhose.partner),
-                label: household.partnerName,
-                selected: effectiveWhose == V3AccountWhose.partner,
-                onSelected: (_) =>
-                    setState(() => _whose = V3AccountWhose.partner),
-              ),
-          ],
-        ),
-        const SizedBox(height: V3Space.xs),
-
-        // 4. Kind-specific schedule rows (`Statement day` + optional `Payment due day`
+        // 3. Kind-specific schedule rows (`Statement day` + optional `Payment due day`
         //    for cards; `Top up reminder on` for bank accounts)
         if (isCard) ...[
           V3IncomeActionRow(
@@ -1111,6 +1094,34 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         ),
         const SizedBox(height: V3Space.md),
 
+        // 4. WHOSE after the schedule rows (V3.16g, 692:32584 / 692:32663)
+        Text(
+          'WHOSE',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.xs),
+        Wrap(
+          spacing: V3Space.sm,
+          runSpacing: 0.0,
+          children: [
+            V3Chip(
+              key: V3AccountSheet.whoseChipKey(V3AccountWhose.you),
+              label: 'You',
+              selected: effectiveWhose == V3AccountWhose.you,
+              onSelected: (_) => setState(() => _whose = V3AccountWhose.you),
+            ),
+            if (household.hasPartner)
+              V3Chip(
+                key: V3AccountSheet.whoseChipKey(V3AccountWhose.partner),
+                label: household.partnerName,
+                selected: effectiveWhose == V3AccountWhose.partner,
+                onSelected: (_) =>
+                    setState(() => _whose = V3AccountWhose.partner),
+              ),
+          ],
+        ),
+        const SizedBox(height: V3Space.md),
+
         // 5. Primary CTA + Edit stop-tracking / delete actions (inside
         //    the item sheet the bar's Save replaces the button, 44)
         if (embedded == null)
@@ -1122,17 +1133,14 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           ),
         if (widget.isEdit) ...[
           if (embedded == null) const SizedBox(height: V3Space.sm),
-          V3Button.secondary(
-            key: V3AccountSheet.stopTrackingButtonKey,
-            label: widget.existingAccount!.closedAt != null
-                ? 'Start tracking again'
-                : 'Stop tracking',
-            expand: true,
-            onPressed: _busy
-                ? null
-                : () => _handleStopOrResumeTracking(now: now),
-          ),
-          const SizedBox(height: V3Space.xs),
+          if (!isCard && widget.existingAccount!.closedAt == null)
+            V3ConfirmLink(
+              buttonKey: V3AccountSheet.stopTrackingButtonKey,
+              label: 'Stop tracking this account',
+              onPressed: _busy
+                  ? null
+                  : () => _handleStopOrResumeTracking(now: now),
+            ),
           V3DeleteLink(
             buttonKey: V3AccountSheet.deleteButtonKey,
             label: deleteLabel,
