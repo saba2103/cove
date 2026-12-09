@@ -788,7 +788,7 @@ class _V3IncomeTopCard extends StatelessWidget {
             const SizedBox(width: V3Space.xs),
             Text(
               '/₹${formatCoveAmount(payPlan.regularPay)}',
-              style: V3Text.monoAmount.copyWith(
+              style: V3Text.monoRow.copyWith(
                 fontWeight: FontWeight.w400,
                 color: V3Colors.graphite,
               ),
@@ -901,10 +901,7 @@ class _V3WhereItCameFromSection extends StatelessWidget {
       header: true,
       child: Text(
         'WHERE IT CAME FROM',
-        style: V3Text.monoCaps.copyWith(
-          fontWeight: FontWeight.w400,
-          color: V3Colors.graphite,
-        ),
+        style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
       ),
     );
     // V3.16f (entry 77): the month's total moves here from the old hero.
@@ -998,10 +995,7 @@ class _V3OnTheWaySection extends StatelessWidget {
             header: true,
             child: Text(
               'ON THE WAY',
-              style: V3Text.monoCaps.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
           ),
           trailing: V3InlineMonoText(
@@ -1223,10 +1217,7 @@ class _V3WhereThePayGoesSection extends StatelessWidget {
             header: true,
             child: Text(
               'WHERE THE PAY GOES',
-              style: V3Text.monoCaps.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
           ),
           trailing: V3InlineMonoText(

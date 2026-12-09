@@ -11,6 +11,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
+import 'v3_holding_growth_line.dart';
 import 'saving_providers.dart';
 import 'saving_sheet_helpers.dart';
 import 'v3_saving_detail_sheet.dart';
@@ -85,6 +86,8 @@ class V3HoldingView extends ConsumerStatefulWidget {
   static const ValueKey<String> heroKey = ValueKey<String>('v3_kind_hero');
   static const ValueKey<String> putInKey = ValueKey<String>('v3_kind_put_in');
   static const ValueKey<String> growthKey = ValueKey<String>('v3_kind_growth');
+  static const ValueKey<String> growthLineKey =
+      ValueKey<String>('v3_kind_growth_line');
   static const ValueKey<String> valuesCardKey =
       ValueKey<String>('v3_kind_values_card');
   static const ValueKey<String> updateKey = ValueKey<String>('v3_kind_update');
@@ -197,7 +200,13 @@ class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
       body.add(_sorted(order, w));
     }
 
-    add(2, _KindHero(holding: holding));
+    add(
+      2,
+      _KindHero(
+        holding: holding,
+        growth: ref.watch(v3HoldingGrowthForKindProvider(widget.kindKey)),
+      ),
+    );
 
     if (isEmpty) {
       add(
@@ -323,7 +332,7 @@ class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
                       parsedYear == now.year
                           ? g.monthUpperName
                           : g.headerWithOptionalYear(now.year),
-                      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                     ),
                   ),
                 ),
@@ -403,11 +412,12 @@ class _V3HoldingViewState extends ConsumerState<V3HoldingView> {
 /// "WORTH NOW" with the hero, "PUT IN" and the growth line (`486:24984`).
 class _KindHero extends StatelessWidget {
   final V3HoldingByKind holding;
-  const _KindHero({required this.holding});
+  final V3HoldingGrowth growth;
+  const _KindHero({required this.holding, required this.growth});
 
   @override
   Widget build(BuildContext context) {
-    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
+    final caps = V3Text.tinyCaps.copyWith(color: V3Colors.graphite);
     final worth = (holding.worthNowPaise / 100).roundToDouble();
     final grown = (holding.grownPaise / 100).round() * 100;
     final showGrowth = holding.netPutInPaise > 0 &&
@@ -484,6 +494,11 @@ class _KindHero extends StatelessWidget {
               textAlign: scale > 1.3 ? TextAlign.left : TextAlign.right,
             ),
           ],
+        ],
+        // V3.16h (entry 77): the worth since the first value, over Put in.
+        if (growth.hasLine) ...[
+          const SizedBox(height: V3Space.md),
+          V3HoldingGrowthLine(key: V3HoldingView.growthLineKey, growth: growth),
         ],
       ],
     );

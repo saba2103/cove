@@ -250,7 +250,7 @@ class V3SpendView extends ConsumerWidget {
             children: [
               Text(
                 'SPENT',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
               const SizedBox(height: V3Space.sheetTopPadding),
               V3MonoFloorBox.figureOnly(

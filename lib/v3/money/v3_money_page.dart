@@ -595,10 +595,7 @@ class _V3MoneyIncomeSection extends StatelessWidget {
         Flexible(
           child: Text(
             'INCOME',
-            style: V3Text.monoCaps.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
         ),
         const SizedBox(width: V3Space.xs),
@@ -646,10 +643,7 @@ class _V3MoneyIncomeSection extends StatelessWidget {
           Text(
             payday.label.toUpperCase(),
             textAlign: textAlign,
-            style: V3Text.monoCaps.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xxs),
           V3InlineMonoText(
@@ -813,10 +807,7 @@ class _V3MoneyExpensesSection extends StatelessWidget {
         Flexible(
           child: Text(
             'EXPENSES',
-            style: V3Text.monoCaps.copyWith(
-              fontWeight: FontWeight.w400,
-              color: V3Colors.graphite,
-            ),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
         ),
       ],
@@ -1807,10 +1798,7 @@ class _V3MoneyStatusCardShell extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: V3Text.monoCaps.copyWith(
-                      fontWeight: FontWeight.w400,
-                      color: V3Colors.graphite,
-                    ),
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                   ),
                   const SizedBox(height: V3Space.xs),
                   figure,

@@ -363,7 +363,7 @@ class _V3DidYouPutItInSheetState extends ConsumerState<V3DidYouPutItInSheet> {
             const SizedBox(height: V3Space.xl + V3Space.xs),
             Text(
               'THIS GOAL SO FAR',
-              style: V3Text.widgetCaps
+              style: V3Text.tinyCaps
                   .copyWith(color: V3Colors.graphite)
                   .withBoldText(bold),
             ),

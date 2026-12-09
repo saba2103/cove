@@ -239,12 +239,12 @@ void main() {
 
       // 2. Hero & day-dot calendar
       expect(find.text('LEFT IN OCTOBER'), findsOneWidget);
-      expect(find.text('1 OF 22 TO GO', findRichText: true), findsOneWidget);
       final heroWidget =
           tester.widget<CoveAmount>(find.byKey(V3BillsPage.heroAmountKey));
       expect(heroWidget.amount, 3600.0);
       expect(heroWidget.compact, isFalse);
-      expect(heroWidget.color, V3Colors.burnt);
+      // V3.16h (entry 77): the hero is ink, not burnt.
+      expect(heroWidget.color, V3Colors.ink);
       expect(
         find.text('Car insurance tomorrow, then October is done.',
             findRichText: true),
@@ -256,27 +256,10 @@ void main() {
         expect(find.byKey(V3BillsPage.calendarCellKey(d)), findsOneWidget);
       }
       expect(find.text('21 of 22 paid', findRichText: true), findsOneWidget);
-      final calFootRich = tester.widget<RichText>(
-        find.descendant(
-          of: find.byKey(V3BillsPage.calendarKey),
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is RichText &&
-                w.text.toPlainText() == 'Car insurance, tomorrow',
-          ),
-        ),
-      );
-      final rootSpan = calFootRich.text as TextSpan;
-      TextSpan? tomorrowSpan;
-      rootSpan.visitChildren((span) {
-        if (span is TextSpan && span.style?.color == V3Colors.burnt) {
-          tomorrowSpan = span;
-          return false;
-        }
-        return true;
-      });
-      expect(tomorrowSpan, isNotNull);
-      expect(tomorrowSpan!.toPlainText(), 'tomorrow');
+      // V3.16h: the card's line says the next bill; the foot keeps the count.
+      expect(find.text('Car insurance, tomorrow', findRichText: true),
+          findsNothing);
+      expect(find.text('1 OF 22 TO GO', findRichText: true), findsNothing);
 
       // 3. "Still using Cult gym?" card
       expect(find.byKey(V3BillsPage.stillUsingCardKey), findsOneWidget);
@@ -447,7 +430,6 @@ void main() {
         find.byKey(V3BillsPage.tabChipKey(BillsTabFilter.monthlyBills)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 OF 17 TO GO', findRichText: true), findsOneWidget);
       expect(find.byKey(V3BillsPage.stillUsingCardKey), findsNothing);
       expect(find.byKey(V3BillsPage.yearlySectionKey), findsOneWidget);
 
@@ -456,7 +438,6 @@ void main() {
         find.byKey(V3BillsPage.tabChipKey(BillsTabFilter.subscriptions)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('0 OF 5 TO GO', findRichText: true), findsOneWidget);
       final heroOnSubs =
           tester.widget<CoveAmount>(find.byKey(V3BillsPage.heroAmountKey));
       expect(heroOnSubs.amount, 0.0);
@@ -719,7 +700,6 @@ void main() {
       // 1. Today
       await _pumpBillsPage(tester, fixture: V3CommitmentFixtures.today());
       expect(find.text('LEFT IN OCTOBER'), findsOneWidget);
-      expect(find.text('1 OF 22 TO GO', findRichText: true), findsOneWidget);
 
       // 2. Day one (and noBills) -> Money day-one pattern, the bills illustration, line icons on the rows
       final openedDayOneKinds = <CommitmentKind>[];
@@ -778,21 +758,17 @@ void main() {
         tester,
         fixture: V3CommitmentFixtures.missedPayment(),
       );
-      expect(find.text('0 OF 22 TO GO', findRichText: true), findsOneWidget);
       expect(find.text('October is done.'), findsOneWidget);
-      expect(find.text('All paid'), findsOneWidget);
       expect(find.byKey(V3BillsPage.stillUsingCardKey), findsNothing);
 
       // 4. Over budget (Fri 30 Oct)
       await _pumpBillsPage(tester, fixture: V3CommitmentFixtures.overBudget());
-      expect(find.text('0 OF 22 TO GO', findRichText: true), findsOneWidget);
       expect(find.text('22 of 22 paid', findRichText: true), findsOneWidget);
       expect(find.byKey(V3BillsPage.stillUsingCardKey), findsOneWidget);
 
       // 5. Month end (Sun 1 Nov)
       await _pumpBillsPage(tester, fixture: V3CommitmentFixtures.monthEnd());
       expect(find.text('LEFT IN NOVEMBER'), findsOneWidget);
-      expect(find.text('22 OF 22 TO GO', findRichText: true), findsOneWidget);
       expect(find.text('Paid in November'), findsOneWidget);
       expect(
         find.text('2 NOV · TOMORROW', findRichText: true),
@@ -804,8 +780,6 @@ void main() {
         tester,
         fixture: V3CommitmentFixtures.allBillsPaid(),
       );
-      expect(find.text('0 OF 22 TO GO', findRichText: true), findsOneWidget);
-      expect(find.text('All paid'), findsOneWidget);
       expect(find.byKey(V3BillsPage.stillToGoSectionKey), findsNothing);
     });
 

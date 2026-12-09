@@ -286,7 +286,7 @@ class V3DaySpendSheet extends ConsumerWidget {
           V3InlineMonoText(
             key: capsLabelKey,
             text: capsText,
-            proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            proseStyle: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             monoStyle: V3Text.monoCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.sm),

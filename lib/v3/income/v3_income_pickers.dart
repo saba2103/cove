@@ -303,7 +303,7 @@ double _measureIncomeCapsReserveTop(
   String capsLabel,
 ) {
   final style =
-      V3Text.widgetCaps.copyWith(color: V3Colors.graphite).resolveBold(context);
+      V3Text.tinyCaps.copyWith(color: V3Colors.graphite).resolveBold(context);
   final tp = TextPainter(
     text: TextSpan(text: capsLabel, style: style),
     textDirection: Directionality.of(context),
@@ -382,7 +382,7 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: Text(
                     capsLabel,
-                    style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                   ),
                 ),
               ),
@@ -507,7 +507,7 @@ class V3IncomeAmountField extends StatelessWidget {
                 child: ExcludeSemantics(
                   child: Text(
                     capsLabel,
-                    style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                   ),
                 ),
               ),
@@ -888,7 +888,7 @@ class _V3IncomeCategoryChipsState extends State<V3IncomeCategoryChips> {
       children: [
         Text(
           'CATEGORY',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xs),
         Wrap(
@@ -1772,7 +1772,7 @@ class _V3IncomeNoteSheetState extends State<V3IncomeNoteSheet> {
                     child: Text(
                       'NOTE',
                       style:
-                          V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                          V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                     ),
                   ),
                 ),

@@ -580,7 +580,7 @@ class _V3BringInSheetState extends ConsumerState<V3BringInSheet> {
 
   Widget _caps(String text) => Text(
         text,
-        style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
       );
 
   double get _runSpacing =>
@@ -1058,7 +1058,7 @@ class _RateField extends StatelessWidget {
           children: [
             Text(
               'RATE',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             Row(
               children: [

@@ -1224,7 +1224,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
     final cadence = _effectiveCycle.label.toUpperCase();
     return Text(
       '$cat · $cadence',
-      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
     );
   }
 
@@ -1453,7 +1453,7 @@ class _V3BillSheetState extends ConsumerState<V3BillSheet> {
         const SizedBox(height: V3Space.md),
         Text(
           'HOW IT’S PAID',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xs),
         Wrap(

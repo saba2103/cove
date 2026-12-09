@@ -452,7 +452,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
         const SizedBox(height: V3Space.lg),
         Text(
           'FROM YOUR PAY',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.navPadding),
         V3InlineMonoText(
@@ -729,7 +729,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
       children: [
         Text(
           'MONTHLY BUDGET',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.navPadding),
         GestureDetector(
@@ -994,7 +994,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
       children: [
         Text(
           'TO STAY ON BUDGET',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.navPadding),
         CoveAmount(
@@ -1013,7 +1013,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
         Text(
           'BY CATEGORY',
           textAlign: stackColumns ? TextAlign.start : TextAlign.end,
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.navPadding),
         CoveAmount(
@@ -1300,7 +1300,7 @@ class _V3BudgetSetupSheetState extends ConsumerState<V3BudgetSetupSheet> {
           const SizedBox(height: V3Space.xl),
           Text(
             'BUDGET PER CATEGORY · OPTIONAL',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.sm),
           for (var i = 0; i < categories.length; i++)

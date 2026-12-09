@@ -454,7 +454,7 @@ class _V3CategoryFormState extends ConsumerState<V3CategoryForm> {
   }
 
   Widget _caps(String text) =>
-      Text(text, style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite));
+      Text(text, style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite));
 
   Widget _field({
     required Key key,

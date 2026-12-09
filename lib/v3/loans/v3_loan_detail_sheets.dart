@@ -300,7 +300,7 @@ class _V3LoanTextFieldSheetState extends State<V3LoanTextFieldSheet> {
           ],
           Text(
             widget.capsLabel,
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xs),
           Container(
@@ -766,7 +766,7 @@ class _V3LoanInterestSheetState extends State<V3LoanInterestSheet> {
             const SizedBox(height: V3Space.lg),
             Text(
               'INTEREST RATE',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Container(

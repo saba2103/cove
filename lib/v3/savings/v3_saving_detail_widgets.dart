@@ -153,7 +153,7 @@ class V3SavingStatTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite)),
+            Text(label, style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite)),
             const SizedBox(height: V3Space.xs),
             FittedBox(
               fit: BoxFit.scaleDown,

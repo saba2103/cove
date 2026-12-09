@@ -636,11 +636,9 @@ void main() {
         'Monthly bills',
         'Subscriptions',
         'LEFT IN OCTOBER',
-        '1 OF 22 TO GO',
         '₹3,600',
         'Car insurance tomorrow, then October is done.',
         '21 of 22 paid',
-        'Car insurance, tomorrow',
         'Still using Cult gym?',
         'Keep it',
         'Cancel it',
@@ -800,11 +798,9 @@ void main() {
         _expectWords(w, <String>[
           '₹1,45,907 a month',
           'LEFT IN OCTOBER',
-          '0 OF 22 TO GO',
           '₹0',
           'October is done.',
           '22 of 22 paid',
-          'All paid',
           'Paid in October',
           '₹1,45,907',
         ], 'Bills, Missed');
@@ -830,11 +826,9 @@ void main() {
       _expectWords(w, <String>[
         '₹1,45,907 a month',
         'LEFT IN OCTOBER',
-        '0 OF 22 TO GO',
         '₹0',
         'October is done.',
         '22 of 22 paid',
-        'All paid',
         'Still using Cult gym?',
         'Paid in October',
       ], 'Bills, Over budget');
@@ -877,11 +871,9 @@ void main() {
         _expectWords(w, <String>[
           '₹1,45,907 a month',
           'LEFT IN NOVEMBER',
-          '22 OF 22 TO GO',
           '₹1,45,907',
           'Last one is Sun 22 Nov. Then November is done.',
           '0 of 22 paid',
-          'Rent, tomorrow',
           'Still to go',
           '2 NOV · TOMORROW',
           '₹87,500',

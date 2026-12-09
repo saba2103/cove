@@ -233,3 +233,9 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
 
 ## v2 surfaces that v3 also opens (V3.13h, 7 Dec 2026)
 - A few v2 widgets are still reached from v3 (the old receipt from a spend notification, the activity feed and its detail). When a v3 decision changes what they show (change 28: a spend shows its day, never a time), the change is gated on the v3 shell flag (`ref.watch(v3ShellProvider)`, passed down as a plain `bool` such as `spendDayOnly`), defaulting to the v2 behaviour. With the flag off, v2 stays exactly as the last release drew it; `test/v3/v3_phase13_v2_untouched_test.dart` and the v2 goldens hold this.
+
+
+## One label style and the money top card (V3.16h, 9 Dec 2026)
+- **Caps labels** on the Money pages use `V3Text.tinyCaps` only (Urbanist 600, +7%, 12). Digits inside a label stay mono through `V3InlineMonoText`; three-letter months, AM/PM and calendar dates stay mono. No text style or `fontSize` literal under 11 (`test/v3/v3_16h_money_polish_test.dart` enforces it).
+- **The money top card** (Spends, Bills, Income, a category): `V3WidgetCard` paper, radius 14, 20 inside; title `tinyCaps` w500 +8% graphite with an optional right part (13 graphite); hero `monoHero` w400 ink; "/total" `monoRow` graphite; the line 13 graphite.
+- **Charts:** `V3BudgetHairTrack` (category budget), `V3GoalRing` (goal sheet), `V3HoldingGrowthLine` (holding). Each draws only from stored data; a chart with nothing to show draws nothing.

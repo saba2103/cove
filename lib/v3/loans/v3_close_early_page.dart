@@ -847,7 +847,7 @@ class _V3CloseEarlySummaryCard extends StatelessWidget {
             V3InlineMonoText(
               key: V3CloseEarlyPage.cardHeaderKey,
               text: summary.cardCapsHeader,
-              proseStyle: V3Text.widgetCaps.copyWith(
+              proseStyle: V3Text.tinyCaps.copyWith(
                 letterSpacing: 0.88,
                 color: V3Colors.graphite,
               ),

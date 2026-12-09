@@ -1732,7 +1732,7 @@ class _V3LoanComingUpRow extends ConsumerWidget {
               ),
               Text(
                 'JUST ADDED',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.burnt),
               ),
             ],
           )

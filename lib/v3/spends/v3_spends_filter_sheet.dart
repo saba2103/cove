@@ -188,7 +188,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
           // 1. WHO
           Text(
             'WHO',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xxs),
           Wrap(
@@ -228,7 +228,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
           // 2. CATEGORY
           Text(
             'CATEGORY',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xxs),
           Wrap(
@@ -259,7 +259,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
           // 3. PAID WITH
           Text(
             'PAID WITH',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xxs),
           Wrap(
@@ -322,7 +322,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
           // 4. MONTH
           Text(
             'MONTH',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xxs),
           Wrap(

@@ -1471,7 +1471,7 @@ class _V3SpendsDayOneBody extends StatelessWidget {
         const SizedBox(height: V3Space.xs),
         V3InlineMonoText(
           text: dayCaption,
-          proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          proseStyle: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           monoStyle: V3Text.monoCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.sm),

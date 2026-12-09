@@ -624,7 +624,7 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
         V3InlineMonoText(
           key: V3GiveItAJobSheet.stampKey,
           text: stamp,
-          proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          proseStyle: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           monoStyle: V3Text.monoCaps.copyWith(
             fontWeight: FontWeight.w400,
             color: V3Colors.graphite,
@@ -698,12 +698,12 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
               trailingGap: V3Space.sm,
               body: Text(
                 'UNPLANNED',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
               trailing: V3InlineMonoText(
                 key: V3GiveItAJobSheet.shareOfPayKey,
                 text: '${payPlan.noJobYetSharePercent}% OF PAY',
-                proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                proseStyle: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                 monoStyle: V3Text.monoCaps.copyWith(
                   fontWeight: FontWeight.w400,
                   color: V3Colors.graphite,
@@ -805,7 +805,7 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
               const SizedBox(height: V3Space.pageMargin),
               Text(
                 'GIVE SOME OF IT TO',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
               const SizedBox(height: V3Space.sm),
               Wrap(
@@ -826,7 +826,7 @@ class _V3GiveItAJobSheetState extends ConsumerState<V3GiveItAJobSheet> {
               const SizedBox(height: V3Space.pageMargin),
               Text(
                 'HOW MUCH, EVERY MONTH',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
               const SizedBox(height: V3Space.sm),
               Wrap(
@@ -1064,7 +1064,7 @@ class _PlanOverCard extends StatelessWidget {
                     child: V3InlineMonoText(
                       text: 'OVER BY $amount',
                       proseStyle:
-                          V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+                          V3Text.tinyCaps.copyWith(color: V3Colors.burnt),
                       monoStyle: V3Text.monoCaps.copyWith(
                         fontWeight: FontWeight.w400,
                         color: V3Colors.burnt,

@@ -743,7 +743,7 @@ class _V3MarkLoansClosedSheetState
                 child: Text(
                   'MARK AS CLOSED',
                   key: V3MarkLoansClosedSheet.capsLabelKey,
-                  style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                  style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                 ),
               ),
               const SizedBox(height: V3Space.sm),

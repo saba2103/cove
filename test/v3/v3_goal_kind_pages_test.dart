@@ -148,10 +148,14 @@ void main() {
       expect(find.text('Gold SIP'), findsOneWidget);
       expect(find.byKey(V3GoalView.editKey), findsOneWidget);
       expect(find.text('PUT IN SO FAR'), findsOneWidget);
-      expect(find.text('${m.percentThere}% THERE'), findsOneWidget);
+      // V3.16h: the ring says the share and the target.
+      expect(find.text('${m.percentThere}% THERE'), findsNothing);
+      expect(find.byKey(V3GoalView.ringKey), findsOneWidget);
+      expect(find.text('${m.percentThere}%'), findsOneWidget);
       expect(m.percentThere, 69);
       expect(m.putIn, 27500);
-      expect(find.text('Of ${_full(m.targetAmount)}.'), findsOneWidget);
+      expect(find.text('Of ${_full(m.targetAmount)}.'), findsNothing);
+      expect(find.text('of ₹40K', findRichText: true), findsOneWidget);
       expect(find.text('APR 2026'), findsOneWidget);
       expect(find.text('JAN 2027'), findsOneWidget);
       expect(find.text('LEFT TO PUT IN'), findsOneWidget);
@@ -228,7 +232,7 @@ void main() {
       );
       expect(m.behindLabel, '1 behind');
       expect(m.doneByLabel, 'Done by Feb 2027');
-      expect(find.text('Of ₹40,000. 1 behind · Done by Feb 2027.'), findsOneWidget);
+      expect(find.text('1 behind · Done by Feb 2027.'), findsOneWidget);
       expect(find.text('FEB 2027'), findsOneWidget);
       expect(find.text('5 more months'), findsOneWidget);
       expect(find.text('In 30 days'), findsOneWidget);

@@ -24,6 +24,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'saving_celebrations.dart';
+import 'v3_goal_ring.dart';
 import 'saving_maths.dart';
 import 'saving_models.dart';
 import 'saving_providers.dart';
@@ -167,6 +168,7 @@ class V3GoalView extends ConsumerStatefulWidget {
   static const ValueKey<String> keepSavedKey =
       ValueKey<String>('v3_goal_keep_saved');
   static const ValueKey<String> heroKey = ValueKey<String>('v3_goal_hero');
+  static const ValueKey<String> ringKey = ValueKey<String>('v3_goal_ring');
   static const ValueKey<String> amountLineKey =
       ValueKey<String>('v3_goal_amount_line');
   static const ValueKey<String> barKey = ValueKey<String>('v3_goal_bar');
@@ -610,30 +612,19 @@ class _GoalHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
-    final monoCaps = V3Text.monoCaps.copyWith(
-      fontWeight: FontWeight.w400,
-      color: V3Colors.graphite,
-    );
+    final caps = V3Text.tinyCaps.copyWith(color: V3Colors.graphite);
     final reached = goal.isReached;
     final closed = goal.isClosed;
     final leftCaps = (reached || closed) ? 'PUT IN' : 'PUT IN SO FAR';
 
+    // V3.16h (entry 77): "60% there" goes, the ring says it. A reached goal
+    // keeps GOAL REACHED in words beside the full ring.
     final Widget rightCaps = reached
         ? Text(
             'GOAL REACHED',
             style: caps.copyWith(color: V3Colors.goodTextOnBg),
           )
-        : goal.targetPaise > 0
-            ? Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: '${goal.percentThere}%', style: monoCaps),
-                    TextSpan(text: ' THERE', style: caps),
-                  ],
-                ),
-              )
-            : const SizedBox.shrink();
+        : const SizedBox.shrink();
 
     // The line under the amount.
     final prose = V3Text.secondary.copyWith(color: V3Colors.graphite);
@@ -654,22 +645,14 @@ class _GoalHero extends StatelessWidget {
         TextSpan(text: formatGoalReachedLine(goal.name), style: good),
       ];
     } else {
-      final ofText = 'Of ${formatSavingFullAmount(goal.targetAmount)}.';
+      // V3.16h (entry 77): "Of ₹3,00,000." goes, the ring says it.
       final extra = goal.isBehind && goal.doneByLabel != null
-          ? ' ${goal.behindLabel} · ${goal.doneByLabel}.'
+          ? '${goal.behindLabel} · ${goal.doneByLabel}.'
           : (goal.putInPaise == 0 && goal.unstartedFirstSipDateKey != null
-              ? ' First one on ${formatSavingDayShortMonth(goal.unstartedFirstSipDateKey!)}.'
+              ? 'First one on ${formatSavingDayShortMonth(goal.unstartedFirstSipDateKey!)}.'
               : '');
       final burnt = goal.isBehind;
       lineSpans = [
-        TextSpan(
-          style: prose,
-          children: V3InlineMonoText.buildSpans(
-            input: ofText,
-            prose: prose,
-            mono: mono,
-          ),
-        ),
         if (extra.isNotEmpty)
           TextSpan(
             style: burnt ? prose.copyWith(color: V3Colors.burnt) : prose,
@@ -745,22 +728,47 @@ class _GoalHero extends StatelessWidget {
           ],
         ),
         const SizedBox(height: V3Space.sm),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: CoveAmount(
-            key: V3GoalView.heroKey,
-            amount: goal.putIn,
-            compact: false,
-            style: V3Text.monoAmountInput,
-            color: V3Colors.ink,
+        Builder(builder: (context) {
+          final amount = FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: CoveAmount(
+              key: V3GoalView.heroKey,
+              amount: goal.putIn,
+              compact: false,
+              style: V3Text.monoBig.copyWith(fontWeight: FontWeight.w400),
+              color: V3Colors.ink,
+            ),
+          );
+          final ring = goal.targetPaise > 0
+              ? V3GoalRing(
+                  key: V3GoalView.ringKey,
+                  share: share,
+                  target: goal.targetAmount,
+                )
+              : null;
+          if (ring == null) return amount;
+          if (MediaQuery.textScalerOf(context).scale(1.0) > 1.3) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [amount, const SizedBox(height: V3Space.sm), ring],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: amount),
+              const SizedBox(width: V3Space.md),
+              ring,
+            ],
+          );
+        }),
+        if (lineSpans.isNotEmpty) ...[
+          const SizedBox(height: V3Space.xs),
+          Text.rich(
+            TextSpan(style: prose, children: lineSpans),
+            key: V3GoalView.amountLineKey,
           ),
-        ),
-        const SizedBox(height: V3Space.xs),
-        Text.rich(
-          TextSpan(style: prose, children: lineSpans),
-          key: V3GoalView.amountLineKey,
-        ),
+        ],
         const SizedBox(height: V3Space.lg),
         V3TickBar(
           key: V3GoalView.barKey,

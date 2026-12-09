@@ -36,7 +36,7 @@ double _measureSavingCapsReserveTop(
   String capsLabel,
 ) {
   final style =
-      V3Text.widgetCaps.copyWith(color: V3Colors.graphite).resolveBold(context);
+      V3Text.tinyCaps.copyWith(color: V3Colors.graphite).resolveBold(context);
   final tp = TextPainter(
     text: TextSpan(text: capsLabel, style: style),
     textDirection: Directionality.of(context),
@@ -1474,7 +1474,7 @@ class _V3SavingFolioSheetState extends State<V3SavingFolioSheet> {
                     child: Text(
                       'LAST 4 DIGITS',
                       style:
-                          V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                          V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                     ),
                   ),
                 ),
@@ -1751,7 +1751,7 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
               header: true,
               child: Text(
                 'NEW SAVING KIND',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
             ),
             const SizedBox(height: V3Space.sm),
@@ -1830,7 +1830,7 @@ class _V3NewSavingKindSheetState extends ConsumerState<V3NewSavingKindSheet> {
             const SizedBox(height: V3Space.md),
             Text(
               'RATE A YEAR',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             GestureDetector(

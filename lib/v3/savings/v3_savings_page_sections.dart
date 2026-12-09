@@ -59,7 +59,7 @@ class V3SectionMeta extends StatelessWidget {
   }
 }
 
-TextStyle get _capsStyle => V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
+TextStyle get _capsStyle => V3Text.tinyCaps.copyWith(color: V3Colors.graphite);
 
 TextStyle get _monoTick => V3Text.monoSmall.copyWith(
       fontWeight: FontWeight.w400,

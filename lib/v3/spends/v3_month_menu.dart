@@ -123,7 +123,7 @@ class V3MonthMenu extends ConsumerWidget {
             child: ExcludeSemantics(
               child: Text(
                 'PICK A MONTH',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
             ),
           ),

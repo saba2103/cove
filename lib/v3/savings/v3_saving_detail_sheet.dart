@@ -274,7 +274,7 @@ class V3SavingDetailSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(caps, style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite)),
+        Text(caps, style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite)),
         const SizedBox(height: V3Space.xs),
         Semantics(
           header: true,

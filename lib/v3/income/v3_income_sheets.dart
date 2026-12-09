@@ -1011,7 +1011,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
             const SizedBox(height: V3Space.md),
             Text(
               'HOW IT’S MARKED',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
@@ -1038,7 +1038,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
           ] else ...[
             Text(
               'STATUS',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
@@ -1068,7 +1068,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
               children: [
                 Text(
                   'EXPECTED ON',
-                  style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                  style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
                 ),
                 const SizedBox(height: V3Space.xs),
                 Wrap(
@@ -1234,7 +1234,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
             Text(
               'PUT SOME ASIDE? · OPTIONAL',
               key: V3AddIncomeSheet.putAsideHeaderKey,
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
@@ -1276,7 +1276,7 @@ class _V3AddIncomeSheetState extends ConsumerState<V3AddIncomeSheet> {
           const SizedBox(height: V3Space.pickerSectionTop),
           Text(
             'OPTIONAL',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xxs),
           V3IncomeActionRow(
@@ -2223,7 +2223,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
         const SizedBox(height: V3Space.md),
         Text(
           'HOW IT’S MARKED',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xs),
         Wrap(
@@ -2432,7 +2432,7 @@ class _V3EditSalarySheetState extends ConsumerState<V3EditSalarySheet> {
         const SizedBox(height: V3Space.pickerSectionTop),
         Text(
           'OPTIONAL',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xxs),
         V3IncomeActionRow(
@@ -2877,7 +2877,7 @@ class _V3EditOneTimeIncomeSheetState
             const SizedBox(height: V3Space.pickerSectionTop),
             Text(
               'PUT SOME ASIDE? · OPTIONAL',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
@@ -3159,7 +3159,7 @@ class V3IncomePaidForRow extends StatelessWidget {
         children: [
           Text(
             'PAID FOR',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xs),
           Wrap(

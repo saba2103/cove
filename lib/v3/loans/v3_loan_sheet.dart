@@ -1199,7 +1199,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
   Widget _buildCapsLabel(String text) {
     return Text(
       text,
-      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
     );
   }
 
@@ -1716,7 +1716,7 @@ class _V3LoanSheetState extends ConsumerState<V3LoanSheet> {
     final Widget? topTrailing = widget.isEdit
         ? Text(
             formatLoanTypeSingular(_loanType).toUpperCase(),
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           )
         : null;
 

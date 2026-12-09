@@ -1579,7 +1579,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
     return Text(
       label,
       key: V3SavingSheet.editKindCapsKey,
-      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
     );
   }
 
@@ -1702,7 +1702,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           SizedBox(height: showBringIn ? V3Space.md : V3Space.lg),
           Text(
             'CATEGORY',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.xs),
           _cachedChipRow(
@@ -1801,7 +1801,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             const SizedBox(height: V3Space.gridGap),
             Text(
               'HOW IT GOES IN',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
@@ -1954,7 +1954,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
             Text(
               'GOAL · OPTIONAL',
               key: V3SavingSheet.goalHeaderKey,
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             ),
             const SizedBox(height: V3Space.xs),
             Wrap(
@@ -2003,7 +2003,7 @@ class _V3SavingSheetState extends ConsumerState<V3SavingSheet> {
           const SizedBox(height: V3Space.lg),
           Text(
             'OPTIONAL',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           if (isSip) ...[
             _stableRow(V3IncomeActionRow(
@@ -2826,7 +2826,7 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
       children: [
         Text(
           'PUT IN EVERY MONTH',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xs),
         _buildLiveFigurePair(
@@ -2847,7 +2847,7 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
             children: [
               Text(
                 'EACH',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
               const SizedBox(height: V3Space.xs),
               _buildLiveFigurePair(
@@ -3080,7 +3080,7 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
           const SizedBox(height: V3Space.lg),
           Text(
             'OPTIONAL',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
           if (!widget.isEdit) ...[
             V3IncomeActionRow(
@@ -3160,7 +3160,7 @@ class _V3GoalSheetState extends ConsumerState<V3GoalSheet> {
           ? Text(
               'GOAL',
               key: V3GoalSheet.editCapsKey,
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
             )
           : null,
       hasUnsavedInput: _hasUnsavedInput,

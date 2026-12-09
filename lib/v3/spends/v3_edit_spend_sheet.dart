@@ -772,7 +772,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
       children: [
         Text(
           'WHOSE',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.sm),
         Wrap(
@@ -976,7 +976,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
           padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
           child: Text(
             'PAID WITH',
-            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
           ),
         ),
         const SizedBox(height: V3Space.sm),
@@ -1423,7 +1423,7 @@ class _V3EditSpendNoteSheetState extends ConsumerState<V3EditSpendNoteSheet> {
         .resolveBold(context);
 
     final capsReserveTop =
-        V3Text.widgetCaps.fontSize! * V3Text.widgetCaps.height! * textScale +
+        V3Text.tinyCaps.fontSize! * V3Text.tinyCaps.height! * textScale +
             V3Space.navPadding;
     final semanticLabel = capsLabel == 'NAME' ? 'Name' : 'Note';
 
@@ -1443,7 +1443,7 @@ class _V3EditSpendNoteSheetState extends ConsumerState<V3EditSpendNoteSheet> {
             child: ExcludeSemantics(
               child: Text(
                 capsLabel,
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
             ),
           ),
@@ -1545,7 +1545,7 @@ class _V3EditSpendNoteSheetState extends ConsumerState<V3EditSpendNoteSheet> {
                   const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
               child: Text(
                 'RECENT',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
             ),
             const SizedBox(height: V3Space.sm),

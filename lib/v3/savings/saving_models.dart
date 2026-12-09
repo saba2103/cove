@@ -1668,3 +1668,59 @@ class V3SavingsMoneySource implements MoneySavingsSource {
     );
   }
 }
+
+/// A holding's worth over time for the growth line under Worth now (V3.16h,
+/// entry 77, `wave11.js` `holdingGrowth`; 692:30542). One point per worth you
+/// typed (the newest on each date, oldest first, none after today), then worth
+/// now when the last typed date is before today. Nothing is made up: a holding
+/// with fewer than two points draws no line.
+@immutable
+class V3HoldingGrowth {
+  /// Worth at each point, in paise, oldest first; the last is worth now.
+  final List<int> worthPaise;
+
+  /// What was put in, in paise (the dashed line).
+  final int putInPaise;
+
+  /// `'YYYY-MM'` of the first point, for the label under the line.
+  final String? firstMonthKey;
+
+  const V3HoldingGrowth({
+    required this.worthPaise,
+    required this.putInPaise,
+    required this.firstMonthKey,
+  });
+
+  bool get hasLine => worthPaise.length >= 2;
+}
+
+V3HoldingGrowth computeHoldingGrowth({
+  required V3HoldingByKind holding,
+  required Iterable<LocalSavingValue> values,
+  required DateTime now,
+}) {
+  final todayKey = formatSavingDateKey(DateTime(now.year, now.month, now.day));
+  final byDate = <String, LocalSavingValue>{};
+  for (final v in values) {
+    if (v.kindKey != holding.kindKey) continue;
+    if (v.asOn.compareTo(todayKey) > 0) continue;
+    final had = byDate[v.asOn];
+    if (had == null || v.createdAt.isAfter(had.createdAt)) byDate[v.asOn] = v;
+  }
+  final dates = byDate.keys.toList()..sort();
+  final points = <int>[
+    for (final d in dates) savingAmountInPaise(byDate[d]!.worth),
+  ];
+  if (points.isNotEmpty) {
+    if (dates.last == todayKey) {
+      points[points.length - 1] = holding.worthNowPaise;
+    } else {
+      points.add(holding.worthNowPaise);
+    }
+  }
+  return V3HoldingGrowth(
+    worthPaise: List<int>.unmodifiable(points),
+    putInPaise: holding.netPutInPaise,
+    firstMonthKey: dates.isEmpty ? null : dates.first.substring(0, 7),
+  );
+}

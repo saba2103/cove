@@ -17,7 +17,7 @@ import 'spend_providers.dart';
 /// Figma `486:14128` `Cove · Spends · Delete this spend? (Toit)` and
 /// `03-prototype/src/spends.js` `SHEETS.delSpend`):
 ///
-/// - Uppercase `"DELETE THIS SPEND?"` label (`V3Text.widgetCaps` `12dp` Bold
+/// - Uppercase `"DELETE THIS SPEND?"` label (`V3Text.tinyCaps` `12dp` Bold
 ///   `+8%` tracking, [V3Colors.graphite]).
 /// - Full Indian-grouped amount (`SpaceMonoCove` Regular `26dp` via [CoveAmount]).
 /// - Attribution & impact sentence:

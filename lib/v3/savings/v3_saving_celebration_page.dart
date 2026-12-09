@@ -403,7 +403,7 @@ class _V3SavingCelebrationPageState
               const SizedBox(height: V3Space.sm),
               Text(
                 'YOUR PHOTO',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.midText),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.midText),
               ),
               const SizedBox(height: V3Space.xs),
               Text(

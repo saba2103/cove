@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,7 +9,6 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
-import '../charts/v3_chart_motion.dart';
 import '../home/home_headline.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
@@ -230,313 +230,290 @@ class _V3CategoryHeroBudgetBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final monthUpper = 'SPENT IN ${detail.monthName.toUpperCase()}';
+    final hasBudget = detail.hasBudget;
+    final showDays = hasBudget && !detail.isCompletedMonth;
+    final days = detail.daysRemaining;
 
-    final heroAmount = V3MonoFloorBox.figureOnly(
-      child: CoveAmount(
-        amount: detail.total,
-        compact: false,
-        style: V3Text.monoBig.copyWith(fontWeight: FontWeight.w400),
-        color: V3Colors.ink,
+    // V3.16h (entry 77, 692:16444): the one top card. SPENT IN <MONTH> with
+    // "<n> days to go" on the right, the hero mono 42 with "/₹<budget>", the
+    // hairline budget track and the line under it.
+    final title = Text(
+      'SPENT IN ${detail.monthName.toUpperCase()}',
+      style: V3Text.tinyCaps.copyWith(
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.96,
+        color: V3Colors.graphite,
       ),
     );
-
-    final Widget? budgetReadout = detail.hasBudget
-        ? Column(
-            crossAxisAlignment: textScale > 1.35
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'BUDGET',
-                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-              ),
-              const SizedBox(height: V3Space.xxs),
-              CoveAmount(
-                amount: detail.budget!,
-                compact: false,
-                style: V3Text.monoAmount,
-                color: V3Colors.graphite,
-              ),
-            ],
+    final Widget? daysToGo = showDays
+        ? V3InlineMonoText(
+            text: '$days ${days == 1 ? 'day' : 'days'} to go',
+            proseStyle: V3Text.small.copyWith(
+              fontWeight: FontWeight.w500,
+              color: V3Colors.graphite,
+            ),
+            monoStyle: V3Text.monoSmall.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.ink,
+            ),
           )
         : null;
 
-    final Widget numbersRow;
-    if (budgetReadout == null) {
-      numbersRow = heroAmount;
-    } else if (textScale > 1.35) {
-      numbersRow = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final hero = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          heroAmount,
-          const SizedBox(height: V3Space.sm),
-          budgetReadout,
-        ],
-      );
-    } else {
-      numbersRow = Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(child: heroAmount),
-          const SizedBox(width: V3Space.gridGap),
-          budgetReadout,
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const ColoredBox(
-          color: V3Colors.ink,
-          child: SizedBox(height: V3Size.hairline, width: double.infinity),
-        ),
-        const SizedBox(height: V3Space.sm),
-        Semantics(
-          container: true,
-          label: _composeSummary(),
-          excludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                monthUpper,
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
-              ),
-              const SizedBox(height: V3Space.sm),
-              numbersRow,
-              if (detail.hasBudget) ...[
-                const SizedBox(height: V3Space.sm),
-                V3CategoryBudgetSmallBar(
-                  key: V3SpendCategorySheet.smallBarKey,
-                  spent: detail.total,
-                  budget: detail.budget!,
-                  isOverBudget: detail.isOverBudget,
-                ),
-                const SizedBox(height: V3Space.sm),
-                _buildBudgetCaption(context, textScale),
-              ],
-            ],
-          ),
-        ),
-        if (!detail.hasBudget) ...[
-          const SizedBox(height: V3Space.xs),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Transform.translate(
-              offset: const Offset(-V3Space.sm, 0),
-              child: V3Button.quiet(
-                key: V3SpendCategorySheet.setBudgetButtonKey,
-                label: 'Set a budget for ${detail.label}',
-                foregroundColor: V3Colors.graphite,
-                trailing: V3Icons.of(
-                  V3IconKey.arrowRight,
-                  size: V3Size.linkArrow,
-                  color: V3Colors.graphite,
-                  excludeFromSemantics: true,
-                ),
-                onPressed: onSetBudget,
-              ),
+          V3MonoFloorBox.figureOnly(
+            child: CoveAmount(
+              amount: detail.total,
+              compact: false,
+              style: V3Text.monoHero.copyWith(fontWeight: FontWeight.w400),
+              color: V3Colors.ink,
             ),
           ),
+          if (hasBudget) ...[
+            const SizedBox(width: V3Space.xs),
+            Text(
+              '/₹${formatCoveAmount(detail.budget!)}',
+              style: V3Text.monoRow.copyWith(
+                fontWeight: FontWeight.w400,
+                color: V3Colors.graphite,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
+    );
+
+    return V3WidgetCard(
+      variant: V3CardVariant.paper,
+      padding: const EdgeInsets.all(V3Space.pageMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            container: true,
+            label: _composeSummary(),
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (daysToGo == null)
+                  title
+                else if (textScale > 1.35)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: V3Space.xxs),
+                      daysToGo,
+                    ],
+                  )
+                else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: title),
+                      const SizedBox(width: V3Space.sm),
+                      daysToGo,
+                    ],
+                  ),
+                const SizedBox(height: V3Space.sm),
+                hero,
+                if (hasBudget) ...[
+                  const SizedBox(height: V3Space.cardPadding),
+                  V3BudgetHairTrack(
+                    key: V3SpendCategorySheet.smallBarKey,
+                    spent: detail.total,
+                    budget: detail.budget!,
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  _buildBudgetCaption(context),
+                ],
+              ],
+            ),
+          ),
+          if (!hasBudget) ...[
+            const SizedBox(height: V3Space.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Transform.translate(
+                offset: const Offset(-V3Space.sm, 0),
+                child: V3Button.quiet(
+                  key: V3SpendCategorySheet.setBudgetButtonKey,
+                  label: 'Set a budget for ${detail.label}',
+                  foregroundColor: V3Colors.graphite,
+                  trailing: V3Icons.of(
+                    V3IconKey.arrowRight,
+                    size: V3Size.linkArrow,
+                    color: V3Colors.graphite,
+                    excludeFromSemantics: true,
+                  ),
+                  onPressed: onSetBudget,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _buildBudgetCaption(BuildContext context, double textScale) {
-    final daysSuffix = detail.isCompletedMonth
-        ? ''
-        : ' · ${detail.daysRemaining} ${detail.daysRemaining == 1 ? 'day' : 'days'} to go';
-    final align =
-        textScale > 1.35 ? Alignment.centerLeft : Alignment.centerRight;
-    final textAlign =
-        textScale > 1.35 ? TextAlign.left : TextAlign.right;
-
+  /// "₹350 over budget" in burnt, or "₹3,370 left · about ₹337 a day" with
+  /// the left part in green (`spends.js` `tc-note`). A finished month drops
+  /// the "a day" part.
+  Widget _buildBudgetCaption(BuildContext context) {
+    final burntProse = V3Text.small
+        .copyWith(fontWeight: FontWeight.w600, color: V3Colors.burnt)
+        .resolveBold(context);
+    final burntMono = V3Text.monoSmall
+        .copyWith(fontWeight: FontWeight.w500, color: V3Colors.burnt)
+        .resolveBold(context);
     if (detail.isOverBudget && detail.overAmount != null) {
-      final overFormatted = formatCoveAmount(detail.overAmount!);
-      return Align(
-        alignment: align,
-        child: V3InlineMonoText(
-          key: V3SpendCategorySheet.budgetCaptionKey,
-          text: '₹$overFormatted over budget$daysSuffix',
-          textAlign: textAlign,
-          proseStyle: V3Text.small.copyWith(
-            fontWeight: FontWeight.w600,
-            color: V3Colors.burnt,
-          ),
-          monoStyle: V3Text.monoSmall.copyWith(
-            fontWeight: FontWeight.w500,
-            color: V3Colors.burnt,
+      return Text.rich(
+        key: V3SpendCategorySheet.budgetCaptionKey,
+        TextSpan(
+          style: burntProse,
+          children: V3InlineMonoText.buildSpans(
+            input: '₹${formatCoveAmount(detail.overAmount!)} over budget',
+            prose: burntProse,
+            mono: burntMono,
           ),
         ),
       );
     }
 
-    final leftFormatted =
-        formatCoveAmount(math.max(0.0, detail.left ?? 0.0));
+    final left = math.max(0.0, detail.left ?? 0.0);
     final goodProse = V3Text.small
-        .copyWith(
-          fontWeight: FontWeight.w600,
-          color: V3Colors.goodTextOnBg,
-        )
+        .copyWith(fontWeight: FontWeight.w600, color: V3Colors.goodTextOnBg)
         .resolveBold(context);
     final goodMono = V3Text.monoSmall
-        .copyWith(
-          fontWeight: FontWeight.w500,
-          color: V3Colors.goodTextOnBg,
-        )
+        .copyWith(fontWeight: FontWeight.w500, color: V3Colors.goodTextOnBg)
         .resolveBold(context);
     final graphiteProse = V3Text.small
-        .copyWith(color: V3Colors.graphite)
+        .copyWith(fontWeight: FontWeight.w500, color: V3Colors.graphite)
         .resolveBold(context);
     final graphiteMono = V3Text.monoSmall
-        .copyWith(
-          fontWeight: FontWeight.w400,
-          color: V3Colors.graphite,
-        )
+        .copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite)
         .resolveBold(context);
+    final perDay = detail.isCompletedMonth
+        ? null
+        : (left / math.max(1, detail.daysRemaining)).floor();
 
-    return Align(
-      alignment: align,
-      child: Text.rich(
-        key: V3SpendCategorySheet.budgetCaptionKey,
-        TextSpan(
-          children: [
+    return Text.rich(
+      key: V3SpendCategorySheet.budgetCaptionKey,
+      TextSpan(
+        style: graphiteProse,
+        children: [
+          TextSpan(
+            style: goodProse,
+            children: V3InlineMonoText.buildSpans(
+              input: '₹${formatCoveAmount(left)} left',
+              prose: goodProse,
+              mono: goodMono,
+            ),
+          ),
+          if (perDay != null)
             TextSpan(
-              style: goodProse,
+              style: graphiteProse,
               children: V3InlineMonoText.buildSpans(
-                input: '₹$leftFormatted left',
-                prose: goodProse,
-                mono: goodMono,
+                input: ' · about ₹${formatCoveAmount(perDay.toDouble())} a day',
+                prose: graphiteProse,
+                mono: graphiteMono,
               ),
             ),
-            if (daysSuffix.isNotEmpty)
-              TextSpan(
-                style: graphiteProse,
-                children: V3InlineMonoText.buildSpans(
-                  input: daysSuffix,
-                  prose: graphiteProse,
-                  mono: graphiteMono,
-                ),
-              ),
-          ],
-        ),
-        textAlign: textAlign,
-        style: graphiteProse,
+        ],
       ),
     );
   }
 }
 
-/// Small `6dp` two-segment budget bar on Category detail (`V3.2g` item 4 &
-/// `03-prototype/src/spends.js:162`):
-/// - Over budget (`spent > budget`): `budget / spent` in [V3Colors.midMark]
-///   (`3.06:1` on `bg`) + overage remainder in [V3Colors.burnt] (`4.60:1` on `bg`).
-/// - Within budget (`spent <= budget`): `spent / budget` in [V3Colors.midMark]
-///   + remaining allowance in [V3Colors.line].
-class V3CategoryBudgetSmallBar extends StatelessWidget {
+/// What one hairline of [V3BudgetHairTrack] stands for.
+enum V3BudgetHairPart { spent, left, over }
+
+/// The hairline budget track (`spends.js` `hairTrack`, 692:16444): [count]
+/// 1px lines across the card, `mid` for spent, `line` for what is left, burnt
+/// past the budget. The scale is the larger of spent and budget.
+List<V3BudgetHairPart> budgetHairParts(
+  double spent,
+  double budget, {
+  int count = 78,
+}) {
+  if (budget <= 0) return const <V3BudgetHairPart>[];
+  final cap = math.max(spent, budget);
+  final sp = (math.min(spent, budget) / cap * count).round();
+  final bo = (budget / cap * count).round();
+  return [
+    for (var i = 0; i < count; i++)
+      i < sp
+          ? V3BudgetHairPart.spent
+          : i < bo
+              ? V3BudgetHairPart.left
+              : V3BudgetHairPart.over,
+  ];
+}
+
+class V3BudgetHairTrack extends StatelessWidget {
+  static const double height = 28;
+
   final double spent;
   final double budget;
-  final bool isOverBudget;
 
-  const V3CategoryBudgetSmallBar({
+  const V3BudgetHairTrack({
     super.key,
     required this.spent,
     required this.budget,
-    required this.isOverBudget,
   });
 
   @override
   Widget build(BuildContext context) {
-    if (budget <= 0.0) return const SizedBox.shrink();
-
-    final double targetLeadFraction;
-    if (isOverBudget && spent > 0.0) {
-      targetLeadFraction = (budget / spent).clamp(0.0, 1.0);
-    } else {
-      targetLeadFraction = (spent / budget).clamp(0.0, 1.0);
-    }
-
-    return ExcludeSemantics(
+    final parts = budgetHairParts(spent, budget);
+    if (parts.isEmpty) return const SizedBox.shrink();
+    // The words under the track say over or left; this names it for a
+    // screen reader that lands on the track itself.
+    final label = spent > budget
+        ? 'Over the budget'
+        : '${(spent / budget * 100).round()}% of the budget';
+    return Semantics(
+      label: label,
+      image: true,
       child: SizedBox(
-        height: V3Space.navPadding,
-        child: V3ChartTween(
-          target: targetLeadFraction,
-          builder: (context, leadFraction) {
-            final clampedLead = leadFraction.clamp(0.0, 1.0);
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final maxW = constraints.maxWidth.isFinite
-                    ? constraints.maxWidth
-                    : V3Size.contentDesignWidth;
-                if (maxW <= 0.0) return const SizedBox.shrink();
-
-                final tailColor =
-                    isOverBudget ? V3Colors.burnt : V3Colors.line;
-
-                if (clampedLead <= 0.001) {
-                  return Container(
-                    width: maxW,
-                    height: V3Space.navPadding,
-                    decoration: CoveShape.decoration(
-                      V3Radius.growthBar,
-                      color: tailColor,
-                      smoothing: V3Radius.smoothing,
-                    ),
-                  );
-                }
-                if (clampedLead >= 0.999) {
-                  return Container(
-                    width: maxW,
-                    height: V3Space.navPadding,
-                    decoration: CoveShape.decoration(
-                      V3Radius.growthBar,
-                      color: V3Colors.midMark,
-                      smoothing: V3Radius.smoothing,
-                    ),
-                  );
-                }
-
-                final fillW = math.max(0.0, maxW - V3Space.xxs);
-                final leadW = math.max(V3Space.xxs, fillW * clampedLead);
-                final tailW = math.max(V3Space.xxs, fillW - leadW);
-
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      width: leadW,
-                      height: V3Space.navPadding,
-                      decoration: CoveShape.decoration(
-                        V3Radius.growthBar,
-                        color: V3Colors.midMark,
-                        smoothing: V3Radius.smoothing,
-                      ),
-                    ),
-                    const SizedBox(width: V3Space.xxs),
-                    Expanded(
-                      child: Container(
-                        width: tailW,
-                        height: V3Space.navPadding,
-                        decoration: CoveShape.decoration(
-                          V3Radius.growthBar,
-                          color: tailColor,
-                          smoothing: V3Radius.smoothing,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        ),
+        height: height,
+        width: double.infinity,
+        child: CustomPaint(painter: _HairTrackPainter(parts)),
       ),
     );
   }
+}
+
+class _HairTrackPainter extends CustomPainter {
+  final List<V3BudgetHairPart> parts;
+  const _HairTrackPainter(this.parts);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (parts.isEmpty || size.width <= 0) return;
+    const w = V3Size.hairline;
+    final pitch = parts.length > 1 ? (size.width - w) / (parts.length - 1) : 0.0;
+    final paint = Paint()..strokeWidth = w;
+    for (var i = 0; i < parts.length; i++) {
+      paint.color = switch (parts[i]) {
+        V3BudgetHairPart.spent => V3Colors.midMark,
+        V3BudgetHairPart.left => V3Colors.line,
+        V3BudgetHairPart.over => V3Colors.burnt,
+      };
+      final x = w / 2 + i * pitch;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _HairTrackPainter old) =>
+      !listEquals(old.parts, parts);
 }
 
 class _V3CategoryVsPreviousCard extends StatelessWidget {
@@ -575,9 +552,10 @@ class _V3CategoryVsPreviousCard extends StatelessWidget {
     );
 
     final Widget? editButton = detail.hasBudget
-        ? V3Button.primary(
+        ? V3Button.secondary(
             key: V3SpendCategorySheet.editBudgetButtonKey,
             label: 'Edit budget',
+            fill: V3Colors.mist,
             size: V3ButtonSize.small,
             onPressed: onEditBudget,
           )

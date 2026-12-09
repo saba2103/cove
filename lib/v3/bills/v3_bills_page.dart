@@ -1110,84 +1110,66 @@ class _V3BillsHeroAndCalendarSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final hasLeft = overview.toGoCount > 0 && overview.leftThisMonth > 0;
-    final heroColor = hasLeft ? V3Colors.burnt : V3Colors.ink;
-
-    final leftEyebrow = Text(
-      'LEFT IN ${overview.monthName.toUpperCase()}',
-      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-    );
-
-    final rightToGo = V3InlineMonoText(
-      text: overview.toGoLabel.toUpperCase(),
-      proseStyle: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
-      monoStyle: V3Text.monoCaps.copyWith(
-        fontWeight: FontWeight.w400,
-        letterSpacing: -0.24,
-        color: V3Colors.graphite,
-      ),
-    );
-
-    final eyebrowRow = textScale > 1.35
-        ? Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: V3Space.sm,
-            runSpacing: V3Space.xxs,
-            children: [leftEyebrow, rightToGo],
-          )
-        : Row(
-            children: [
-              Expanded(child: leftEyebrow),
-              const SizedBox(width: V3Space.sm),
-              rightToGo,
-            ],
-          );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          container: true,
-          label: _heroSemanticLabel(),
-          excludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              eyebrowRow,
-              const SizedBox(height: V3Space.xs),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: V3MonoFloorBox.figureOnly(
-                  child: CoveAmount(
-                    key: V3BillsPage.heroAmountKey,
-                    amount: overview.leftThisMonth,
-                    compact: false,
-                    style: V3Text.monoAmountInput,
-                    color: heroColor,
+    // V3.16h (entry 77, 692:19994): the one top card. Caps 12 Medium +8%,
+    // the hero mono 42 in ink, the line 13 graphite, then the month of dots.
+    // "1 of 22 to go" and the foot's "Car insurance, tomorrow" are gone: the
+    // line and "21 of 22 paid" already say them.
+    return V3WidgetCard(
+      variant: V3CardVariant.paper,
+      padding: const EdgeInsets.all(V3Space.pageMargin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            container: true,
+            label: _heroSemanticLabel(),
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'LEFT IN ${overview.monthName.toUpperCase()}',
+                  style: V3Text.tinyCaps.copyWith(
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.96,
+                    color: V3Colors.graphite,
                   ),
                 ),
-              ),
-              const SizedBox(height: V3Space.navPadding),
-              V3InlineMonoText(
-                text: overview.heroSubline,
-                proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-                monoStyle: V3Text.monoRow.copyWith(
-                  fontWeight: FontWeight.w400,
-                  color: V3Colors.graphite,
+                const SizedBox(height: V3Space.sm),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: V3MonoFloorBox.figureOnly(
+                    child: CoveAmount(
+                      key: V3BillsPage.heroAmountKey,
+                      amount: overview.leftThisMonth,
+                      compact: false,
+                      style: V3Text.monoHero.copyWith(
+                        fontWeight: FontWeight.w400,
+                      ),
+                      color: V3Colors.ink,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: V3Space.xs),
+                V3InlineMonoText(
+                  text: overview.heroSubline,
+                  proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                  monoStyle: V3Text.monoSmall.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: V3Colors.graphite,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: V3Space.md),
-        _V3BillsDayDotCalendar(
-          key: V3BillsPage.calendarKey,
-          overview: overview,
-        ),
-      ],
+          const SizedBox(height: V3Space.md),
+          _V3BillsDayDotCalendar(
+            key: V3BillsPage.calendarKey,
+            overview: overview,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1200,8 +1182,8 @@ class _V3BillsHeroAndCalendarSection extends StatelessWidget {
 ///   sits on today; outer burnt ring when a paid bill sits on today).
 /// - White (`[V3Colors.paper]`) filled `26dp` circle with `2.5dp` burnt outline
 ///   and burnt date for unpaid due bill days (dashed when missed).
-/// - Foot line: `"21 of 22 paid"` left and `"Car insurance, tomorrow"` (`"tomorrow"`
-///   / `"today"` / date in burnt, or `"All paid"` in green) right.
+/// - Foot line: `"21 of 22 paid"` (V3.16h: the next-bill label on the right
+///   is gone, the card's line says it).
 class _V3BillsDayDotCalendar extends StatelessWidget {
   static const List<String> _kWeekdayInitials = <String>[
     'M',
@@ -1240,70 +1222,6 @@ class _V3BillsDayDotCalendar extends StatelessWidget {
         '${overview.toGoLabel}. $paidDaysPart$todayPart$nextPart';
   }
 
-  Widget _buildRightFootLabel(BuildContext context) {
-    final boldText = MediaQuery.boldTextOf(context);
-    final next = overview.nextBill;
-    if (next != null) {
-      final commaIdx = overview.nextBillLabel.lastIndexOf(', ');
-      final namePrefix = commaIdx >= 0
-          ? overview.nextBillLabel.substring(0, commaIdx + 2)
-          : '${next.subscription.name}, ';
-      final whenPart = commaIdx >= 0
-          ? overview.nextBillLabel.substring(commaIdx + 2)
-          : '';
-      final baseProse = V3Text.small
-          .copyWith(color: V3Colors.graphite)
-          .withBoldText(boldText);
-      final burntProse = V3Text.small
-          .copyWith(
-            fontWeight: FontWeight.w600,
-            color: V3Colors.burnt,
-          )
-          .withBoldText(boldText);
-      final burntMono = V3Text.monoSmall
-          .copyWith(
-            fontWeight: FontWeight.w600,
-            color: V3Colors.burnt,
-          )
-          .withBoldText(boldText);
-
-      final rawWhenSpans = V3InlineMonoText.buildSpans(
-        input: whenPart,
-        prose: burntProse,
-        mono: burntMono,
-      );
-      final styledWhenSpans = <InlineSpan>[
-        for (final span in rawWhenSpans)
-          if (span is TextSpan && span.style == null)
-            TextSpan(text: span.text, style: burntProse)
-          else
-            span,
-      ];
-
-      return Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: namePrefix, style: baseProse),
-            ...styledWhenSpans,
-          ],
-        ),
-        style: baseProse,
-      );
-    }
-
-    if (overview.paidCount > 0) {
-      return Text(
-        'All paid',
-        style: V3Text.small.copyWith(
-          fontWeight: FontWeight.w600,
-          color: V3Colors.goodTextOnBg,
-        ),
-      );
-    }
-
-    return const SizedBox.shrink();
-  }
-
   @override
   Widget build(BuildContext context) {
     final cal = overview.calendar;
@@ -1317,23 +1235,7 @@ class _V3BillsDayDotCalendar extends StatelessWidget {
         color: V3Colors.graphite,
       ),
     );
-    final nextRightLabel = _buildRightFootLabel(context);
-
-    final footRow = textScale > 1.35
-        ? Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: V3Space.sm,
-            runSpacing: V3Space.xxs,
-            children: [paidLeftLabel, nextRightLabel],
-          )
-        : Row(
-            children: [
-              Expanded(child: paidLeftLabel),
-              const SizedBox(width: V3Space.sm),
-              nextRightLabel,
-            ],
-          );
+    final footRow = paidLeftLabel;
 
     return Semantics(
       container: true,
@@ -1397,7 +1299,7 @@ class _V3BillsDayDotCalendar extends StatelessWidget {
                       child: Center(
                         child: Text(
                           w,
-                          style: V3Text.widgetCaps.copyWith(
+                          style: V3Text.tinyCaps.copyWith(
                             color: V3Colors.graphite,
                             letterSpacing: 0.0,
                           ),

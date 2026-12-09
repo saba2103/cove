@@ -317,14 +317,15 @@ void main() {
       expect(_inSheet(find.text('9 spends', findRichText: true)), findsOneWidget);
       expect(_inSheet(find.text('SPENT IN OCTOBER')), findsOneWidget);
       expect(_inSheet(find.text('₹4,350', findRichText: true)), findsOneWidget);
-      expect(_inSheet(find.text('BUDGET')), findsOneWidget);
-      expect(_inSheet(find.text('₹4,000', findRichText: true)), findsOneWidget);
+      // V3.16h: the budget sits after the hero as "/₹4,000".
+      expect(_inSheet(find.text('/₹4,000')), findsOneWidget);
+      expect(_inSheet(find.text('10 days to go', findRichText: true)), findsOneWidget);
       expect(
         find.byKey(V3SpendCategorySheet.smallBarKey),
         findsOneWidget,
       );
       expect(
-        _inSheet(find.text('₹350 over budget · 10 days to go', findRichText: true)),
+        _inSheet(find.text('₹350 over budget', findRichText: true)),
         findsOneWidget,
       );
       expect(
@@ -341,8 +342,12 @@ void main() {
           .widgetList<V3Button>(_inSheet(find.byType(V3Button)))
           .where((b) => b.variant == V3ButtonVariant.primary)
           .toList();
-      expect(primaryButtons.length, 1);
-      expect(primaryButtons.single.label, 'Edit budget');
+      // V3.16h (entry 77): Edit budget is the mist pill, as in the prototype.
+      expect(primaryButtons, isEmpty);
+      final edit = tester.widget<V3Button>(
+          find.byKey(V3SpendCategorySheet.editBudgetButtonKey));
+      expect(edit.variant, V3ButtonVariant.secondary);
+      expect(edit.fill, V3Colors.mist);
 
       // Person sections: You · 4 (₹1,830) and Ancy · 5 (₹2,520).
       expect(_inSheet(find.text('You · 4', findRichText: true)), findsOneWidget);

@@ -734,13 +734,13 @@ class _V3AllLoansHeroAndSplitSection extends StatelessWidget {
 
     final leftEyebrow = Text(
       'EVERY MONTH',
-      style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+      style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
     );
 
     final rightRunning = V3InlineMonoText(
       key: V3AllLoansPage.runningCountLabelKey,
       text: '${overview.activeLoanCount} RUNNING',
-      proseStyle: V3Text.widgetCaps.copyWith(
+      proseStyle: V3Text.tinyCaps.copyWith(
         letterSpacing: 0.88,
         color: V3Colors.graphite,
       ),
@@ -1230,7 +1230,7 @@ class _V3AllLoansRow extends ConsumerWidget {
               Text(
                 'JUST ADDED',
                 key: V3AllLoansPage.justAddedBadgeKey(loan.subscription.id),
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.burnt),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.burnt),
               ),
             ],
           )

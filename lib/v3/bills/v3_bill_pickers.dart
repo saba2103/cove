@@ -577,7 +577,7 @@ class _V3BillCategoryChipsState extends State<V3BillCategoryChips> {
       children: [
         Text(
           'CATEGORY',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xs),
         Wrap(
@@ -727,7 +727,7 @@ class _V3HowOftenPickerState extends State<V3HowOftenPicker> {
               header: true,
               child: Text(
                 'WHICH MONTH',
-                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+                style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
               ),
             ),
             const SizedBox(height: V3Space.xs),

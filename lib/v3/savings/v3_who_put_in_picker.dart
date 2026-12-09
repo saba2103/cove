@@ -127,7 +127,7 @@ class _V3WhoPutInPickerState extends ConsumerState<V3WhoPutInPicker> {
         header: true,
         child: Text(
           'WHO PUT IT IN',
-          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
         ),
       ),
       const SizedBox(height: V3Space.sm),

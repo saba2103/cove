@@ -1068,7 +1068,7 @@ class _V3LoanHeroBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final boldText = MediaQuery.boldTextOf(context);
-    final capsStyle = V3Text.widgetCaps
+    final capsStyle = V3Text.tinyCaps
         .copyWith(color: V3Colors.graphite)
         .withBoldText(boldText);
     final monoCapsNumStyle = V3Text.monoCaps
@@ -1281,7 +1281,7 @@ class _V3LoanDebtStatTile extends StatelessWidget {
       compact: false,
     );
     final labelStyle = uppercaseLabel
-        ? V3Text.widgetCaps.copyWith(color: V3Colors.graphite)
+        ? V3Text.tinyCaps.copyWith(color: V3Colors.graphite)
         : V3Text.small.copyWith(
             fontWeight: FontWeight.w700,
             color: V3Colors.graphite,

@@ -341,6 +341,17 @@ final v3HoldingsByKindProvider = Provider<List<V3HoldingByKind>>((ref) {
 
 /// Single holding read model by `kindKey` (`One kind up close` page, `V3.6a`
 /// item 5 — returns an empty `V3HoldingByKind` when the kind exists with ₹0).
+/// The growth line under a holding's Worth now (V3.16h); follows the view
+/// through the filtered values and the holding.
+final v3HoldingGrowthForKindProvider =
+    Provider.family<V3HoldingGrowth, String>((ref, kindKey) {
+  return computeHoldingGrowth(
+    holding: ref.watch(v3HoldingForKindProvider(kindKey)),
+    values: ref.watch(v3FilteredSavingValuesProvider),
+    now: ref.watch(homeClockNowProvider),
+  );
+});
+
 final v3HoldingForKindProvider =
     Provider.family<V3HoldingByKind, String>((ref, kindKey) {
   final kindRows = ref.watch(v3FilteredSavingKindRowsProvider);
