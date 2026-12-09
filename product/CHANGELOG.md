@@ -45,6 +45,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `calendar_range_data.dart`: `V3AgendaDay.eveningFreeMinutes` (free windows clipped to 5 to 10 PM, `kEveningFromMinute` / `kEveningToMinute`) and `V3AgendaDay.went` (a past day's `V3DayWent`, the Day page's rule); `V3CalendarWeekData.label`, `labelRange`, `subtitle`, `eveningsTitle`, `eveningsLine`, `freeEvenings` and `went`; `weekRangeLabel`, `weekdayShortName`. `freeLabel` / `freeRange` are gone. `V3DayWent.counts`.
     - `v3_calendar_week_page.dart`: `_WeekLabelRow` (label and dates wrap, arrows stay at the end), `_WeekEveningsCard`, `_WeekWentCard`, compact day rows. `V3AgendaCard` (was the Day page's `_DayCard`) and `V3AgendaBody.timeInCard` move to `calendar_agenda.dart`.
     - Tests: `test/v3/time/v3_week_arrows_test.dart` (labels, month and year ends, back from next week, next and last week figures for Together, Saba and Ancy, the empty week ahead, arrow labels and taps, 200 percent on 320 x 568 for each week) with `week_arrows_harness.dart`. Goldens: `v3_week_arrows_{this,next,last}` at 393 and 320; the changed week goldens re-recorded.
+- **Phase 17 (`V3.17e`): routines at the foot of Time (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - **Routines at the foot of today's Day view** (changes 62, 71, 76), under Habits today: **Routines** with **All routines →** (opens the Routines page), then "4 left today · 11 jobs at home" ("All handled today" when nothing is left).
+    - **One hairline of ticks, one stop per routine today**, in time order: the time above, a 12 px dot, the name and the owner's photo below (both photos for a shared one). Done is a green dot with a check and a grey name, next is a burnt ring with its time in burnt and "Next", later is a white dot. Ticks are green up to the last done routine and grey after it. **+ New routine** closes the line.
+    - It swipes sideways, runs to the phone's edges and opens with the next routine second from the left. Tapping a stop opens the routine's sheet (Done for today, its pencil opens Edit routine); a tap on the line never ticks.
+    - With no routines: "No routines yet" and the empty Routines line (frame 692:42698). It follows the view switch.
+  - *Under the Hood*:
+    - `calendar_day_data.dart`: `V3RoutineStop`, `V3RoutineStopState`, `routineNextIndex`, `routineStopStates`, `routineTickSplit`, `routineLineOpeningOffset`; `V3CalendarDayData.routineStops` (today only), `jobsAtHome`, `routinesLeftToday`.
+    - New `lib/v3/time/calendar/routines_foot.dart` (`V3RoutinesFoot`: the ticks painter, the stops, the dashed + stop). `V3CalendarDayPage` gains `onOpenRoutine`, `onOpenRoutines` and `onAddRoutine`.
+    - Tests: `test/v3/time/v3_routines_foot_test.dart` (time order, states from the clock, the tick split, the opening offset, the edges, tap opens and does not tick, All routines, + New routine, all done, Saba, Ancy, Together photos, no routines, 11 routines scrolling, other days, labels, 200% on 320 x 568). Goldens: `v3_routines_foot_{start,midday,all_done}` at 393 and 320; today's Day goldens re-recorded with the new foot.
 
 ## [3.1.0-alpha.7] — 2026-12-09
 

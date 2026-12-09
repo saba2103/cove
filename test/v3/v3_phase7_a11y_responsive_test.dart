@@ -555,10 +555,13 @@ void main() {
                 (Offset.zero & const Size(411, 3000))
                     .inflate(0.5)
                     .contains(r.bottomRight);
+            // A stop on Time's Routines line (V3.17e) runs to the phone's
+            // edges; one cut by an edge is measured when it scrolls in.
+            final atEdge = r.left <= 0.5 || r.right >= 411 - 0.5;
             final schedule = RegExp(
               r'^(Plan|Routine|Habit), ',
             ).hasMatch(n.label);
-            if (onScreen && !schedule && (r.width < 43.5 || r.height < 43.5)) {
+            if (onScreen && !atEdge && !schedule && (r.width < 43.5 || r.height < 43.5)) {
               small.add('${n.label} ${r.size}');
             }
           }

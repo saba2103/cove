@@ -405,6 +405,87 @@ class V3CalendarAllDayHabit {
       target == null ? name : '$name, $done of $target this week';
 }
 
+/// A stop on the Routines line at the foot of today (`V3.17e`, entries 71
+/// and 76): one of today's routines.
+@immutable
+class V3RoutineStop {
+  final String routineEventId;
+  final String title;
+  final int startMinute;
+  final V3TimeOwner owner;
+  final bool done;
+
+  const V3RoutineStop({
+    required this.routineEventId,
+    required this.title,
+    required this.startMinute,
+    required this.owner,
+    required this.done,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is V3RoutineStop &&
+      other.routineEventId == routineEventId &&
+      other.title == title &&
+      other.startMinute == startMinute &&
+      other.owner == owner &&
+      other.done == done;
+
+  @override
+  int get hashCode =>
+      Object.hash(routineEventId, title, startMinute, owner, done);
+}
+
+/// How a stop on the Routines line looks.
+enum V3RoutineStopState { done, next, later }
+
+/// The index of the next stop: the first not done at or after [nowMinute]
+/// (prototype `timeRoutinesDoor`); null when none is left after now.
+int? routineNextIndex(List<V3RoutineStop> stops, int nowMinute) {
+  for (var i = 0; i < stops.length; i++) {
+    if (!stops[i].done && stops[i].startMinute >= nowMinute) return i;
+  }
+  return null;
+}
+
+/// Each stop's state for [nowMinute].
+List<V3RoutineStopState> routineStopStates(
+  List<V3RoutineStop> stops,
+  int nowMinute,
+) {
+  final next = routineNextIndex(stops, nowMinute);
+  return [
+    for (var i = 0; i < stops.length; i++)
+      stops[i].done
+          ? V3RoutineStopState.done
+          : i == next
+          ? V3RoutineStopState.next
+          : V3RoutineStopState.later,
+  ];
+}
+
+/// The ticks are `good` before the stop at this index (the one after the
+/// last done routine) and `ghost` from it on (entry 76). 0 when none is done.
+int routineTickSplit(List<V3RoutineStop> stops) {
+  final last = stops.lastIndexWhere((s) => s.done);
+  return last + 1;
+}
+
+/// The line's opening scroll offset: the next routine (or + New routine
+/// when none is next) second from the left, clamped to what can scroll.
+double routineLineOpeningOffset({
+  required List<V3RoutineStop> stops,
+  required int nowMinute,
+  required double step,
+  required double contentWidth,
+  required double viewportWidth,
+}) {
+  final target = routineNextIndex(stops, nowMinute) ?? stops.length;
+  final max = math.max(0.0, contentWidth - viewportWidth);
+  return ((target - 1) * step).clamp(0.0, max);
+}
+
 /// A non-big all-day plan.
 @immutable
 class V3CalendarAllDayPlan {
@@ -692,6 +773,12 @@ class V3CalendarDayData {
   /// HOW IT WENT on a past day; null on today and later days.
   final V3DayWent? went;
 
+  /// Today's routines in the view, by time (`V3.17e`); empty on other days.
+  final List<V3RoutineStop> routineStops;
+
+  /// Every active job at home, whatever the view ("11 jobs at home").
+  final int jobsAtHome;
+
   const V3CalendarDayData({
     required this.day,
     required this.today,
@@ -708,9 +795,14 @@ class V3CalendarDayData {
     required this.dayHasAnything,
     required this.gaps,
     this.went,
+    this.routineStops = const <V3RoutineStop>[],
+    this.jobsAtHome = 0,
   });
 
   bool get isToday => day == today;
+
+  /// Today's routines not yet done in the view.
+  int get routinesLeftToday => routineStops.where((s) => !s.done).length;
 
   /// A day after today: no Now line, a FREE TOGETHER card (entry 54).
   bool get isLater => day.isAfter(today);
@@ -1159,6 +1251,31 @@ V3CalendarDayData computeCalendarDay({
     );
   }
 
+  // --- Routines at the foot of today (V3.17e) ------------------------------
+  final routineStops = <V3RoutineStop>[];
+  if (d == today) {
+    final ticked = {
+      for (final t in inputs.sources.ticks)
+        if (t.date == isoDate(d)) t.routineEventId,
+    };
+    for (final o in onDay) {
+      if (!o.isRoutine || o.day != d) continue;
+      routineStops.add(
+        V3RoutineStop(
+          routineEventId: o.sourceId,
+          title: o.title,
+          startMinute: o.startMinute,
+          owner: timeOwnerOf(o.owner, people),
+          done: ticked.contains(o.sourceId),
+        ),
+      );
+    }
+    routineStops.sort((a, b) {
+      final c = a.startMinute.compareTo(b.startMinute);
+      return c != 0 ? c : a.title.compareTo(b.title);
+    });
+  }
+
   return V3CalendarDayData(
     day: d,
     today: today,
@@ -1175,6 +1292,10 @@ V3CalendarDayData computeCalendarDay({
     dayHasAnything: timed.isNotEmpty,
     gaps: gaps,
     went: went,
+    routineStops: routineStops,
+    jobsAtHome: inputs.sources.routineEvents
+        .where((e) => e.isActive ?? true)
+        .length,
   );
 }
 

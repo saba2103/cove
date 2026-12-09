@@ -32,11 +32,13 @@ import '../habits/v3_habit_sticks_page.dart';
 import '../habits/v3_habit_view.dart';
 import '../habits/v3_habits_page.dart';
 import '../routines/v3_routine_form.dart';
+import '../routines/v3_routines_page.dart';
 import 'calendar_agenda.dart' show V3AgendaCard;
 import 'calendar_day_data.dart';
 import 'calendar_header.dart';
 import 'calendar_providers.dart';
 import 'calendar_timeline.dart';
+import 'routines_foot.dart';
 
 /// How long a Fill the gaps add keeps its Undo.
 const Duration kGapUndo = Duration(seconds: 5);
@@ -101,6 +103,9 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
   static const ValueKey<String> trackerKey = ValueKey<String>(
     'v3_calendar_tracker',
   );
+  static const ValueKey<String> routinesFootKey = ValueKey<String>(
+    'v3_calendar_routines_foot',
+  );
   static const ValueKey<String> dayOneKey = ValueKey<String>(
     'v3_calendar_day_one',
   );
@@ -147,6 +152,9 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
   final ValueChanged<DateTime>? onOpenSpends;
   final VoidCallback? onOpenHabits;
   final VoidCallback? onAddPlan;
+  final ValueChanged<String>? onOpenRoutine;
+  final VoidCallback? onOpenRoutines;
+  final VoidCallback? onAddRoutine;
 
   const V3CalendarDayPage({
     super.key,
@@ -161,6 +169,9 @@ class V3CalendarDayPage extends ConsumerStatefulWidget {
     this.onOpenSpends,
     this.onOpenHabits,
     this.onAddPlan,
+    this.onOpenRoutine,
+    this.onOpenRoutines,
+    this.onAddRoutine,
   });
 
   /// Opens the Day page over the current page (Home's plan rows, an ask
@@ -307,6 +318,31 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
   void _openHabits(BuildContext context) {
     if (widget.onOpenHabits != null) return widget.onOpenHabits!();
     unawaited(V3HabitsPage.push(context));
+  }
+
+  /// A stop on the Routines line opens the routine's own sheet, the
+  /// variant with Done for today (692:39034; `V3.17e`).
+  void _openRoutine(BuildContext context, String id, DateTime day) {
+    if (widget.onOpenRoutine != null) return widget.onOpenRoutine!(id);
+    unawaited(
+      V3RoutineSheet.show(
+        context,
+        routineEventId: id,
+        day: day,
+        fromList: true,
+        toastHost: _toastHost(context),
+      ),
+    );
+  }
+
+  void _openRoutines(BuildContext context) {
+    if (widget.onOpenRoutines != null) return widget.onOpenRoutines!();
+    unawaited(V3RoutinesPage.push(context));
+  }
+
+  void _addRoutine(BuildContext context) {
+    if (widget.onAddRoutine != null) return widget.onAddRoutine!();
+    unawaited(V3RoutineForm.show(context, toastHost: _toastHost(context)));
   }
 
   void _addPlan(BuildContext context, DateTime day) {
@@ -614,6 +650,22 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
               data: data,
               onTracker: () => _openHabits(context),
               onHabit: (id) => _openHabit(context, id),
+            ),
+          ),
+        if (data.isToday)
+          _sorted(
+            8,
+            V3RoutinesFoot(
+              key: V3CalendarDayPage.routinesFootKey,
+              stops: data.routineStops,
+              nowMinute: data.nowMinute,
+              jobsAtHome: data.jobsAtHome,
+              viewer: header.viewer,
+              partner: header.partner,
+              partnerName: people.partnerName,
+              onAllRoutines: () => _openRoutines(context),
+              onStop: (id) => _openRoutine(context, id, data.day),
+              onAdd: () => _addRoutine(context),
             ),
           ),
       ],
