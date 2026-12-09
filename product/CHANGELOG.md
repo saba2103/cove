@@ -18,6 +18,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3CalendarDayData.habitsToday` and `habitsLeftToday`; `v3TimeIsDayOneProvider`. `V3CalendarDayPage` gains `onOpenHabits`, `onAddPlan` and `scrollController`.
     - Deleted `v3_time_page.dart` (and `formatClockWithMinutes`, `formatTimePageDate`, `kRoutineTickUndo`, which nothing else used) and `RoutineFilter` (`RoutinesPageData.total` replaces its counts). `computeTimePage` stays for Home.
     - Tests: `test/v3/time/v3_time_tab_test.dart` (the tab, the view swap and hold, Habits today shown, hidden and by view, day one, Skip tonight with its 5-second Undo from a Day-view routine row, 200% on 320 x 568, reading order); the old page's data tests moved to `time_page_data_test.dart`; the shell, day-one, smoke, a11y and routines tests point at the Day view. Goldens: `v3_time_tab_{together,saba}` at 393 and 320, `v3_time_tab_day_one` at 393 and 320 (1x and 2x); `v3k_time_day_one` and `text_scale_52/v3_time_tab` re-recorded; the `v3_time_page*` goldens deleted.
+- **Phase 17 (`V3.17b`): calendar type sizes (`Dec 9, 2026`)**:
+  - *Outcome*:
+    - **Calendar events at 14** (change 31) on Day, Week, Month's selected day and every view: plan and birthday titles SemiBold 14, habit titles Medium 14. Routines stay 13. Hour labels and the rest of each page are unchanged.
+    - **Month dates at 16** (change 38) and **week-strip dates at 17** (change 75); the picked day's white box has 7 above and below, radius 12.
+  - *Under the Hood*:
+    - New tokens in `design/tokens.v3.json`: `calEvent` (Urbanist 600 14/18), `calHabit` (Urbanist 500 14/18), `monoMonthDate` (mono 16/20), `monoWeekDate` (mono 17/22) and space `weekStripInset` (7). `V3Text` exposes them; `cardTitle` and `monoDate` are unchanged for the rest of the app.
+    - `calendar_timeline.dart` (plan card, habit row and their fit heights), `calendar_agenda.dart` (plan and birthday rows), `v3_calendar_month_page.dart` (cell date), `v3_calendar_day_page.dart` (strip date, inset and strip height).
+    - Tests: `test/v3/time/v3_calendar_type_sizes_test.dart` reads each size from the rendered paragraph (plan, habit, routine, birthday, month date, week-strip date and letter, and 200 percent). Goldens: `v3_calendar_sizes_{day,week,month}` at 393 and 320, Day and Month at 200 percent; changed calendar goldens re-recorded.
 
 ## [3.1.0-alpha.7] — 2026-12-09
 

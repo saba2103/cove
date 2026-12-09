@@ -328,7 +328,7 @@ class _MonthCell extends StatelessWidget {
               children: [
                 Text(
                   '${info.day.day}',
-                  style: V3Text.monoDate.copyWith(
+                  style: V3Text.monoMonthDate.copyWith(
                     color: info.isToday
                         ? V3Colors.burnt
                         : past

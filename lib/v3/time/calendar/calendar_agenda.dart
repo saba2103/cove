@@ -61,10 +61,7 @@ class V3AgendaBody extends StatelessWidget {
           ),
           child: Text(
             g.title,
-            style: V3Text.secondary.copyWith(
-              fontWeight: FontWeight.w600,
-              color: V3Colors.ink,
-            ),
+            style: V3Text.calEvent.copyWith(color: V3Colors.ink),
           ),
         ),
       for (final p in day.plans)
@@ -267,7 +264,7 @@ class _AgendaPlanRow extends StatelessWidget {
                   ),
                 Text(
                   plan.title,
-                  style: V3Text.cardTitle.copyWith(
+                  style: V3Text.calEvent.copyWith(
                     color: tinted ? V3Colors.ink : V3Colors.graphite,
                   ),
                 ),

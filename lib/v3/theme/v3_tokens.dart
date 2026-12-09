@@ -200,6 +200,8 @@ abstract final class V3Space {
   static const double calendarGap = 5.0;
   /// Inner padding of the 64dp floating nav bar and stacked avatar overlap.
   static const double navPadding = 6.0;
+  /// Space above and below the picked day in the calendar week strip (change 75, prototype .wn padding 7).
+  static const double weekStripInset = 7.0;
   static const double sm = 8.0;
   /// Top padding above the 36x4dp sheet grabber (486:11901, 486:14076).
   static const double sheetTopPadding = 10.0;
@@ -719,6 +721,42 @@ abstract final class V3TypeTokens {
     fontWeight: FontWeight.w700,
     height: 1.333333,
     letterSpacing: 0.84,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Calendar plan and birthday titles (change 31, prototype .evt 14: Urbanist SemiBold 14; off the handoff steps by the frame).
+  static const TextStyle calEvent = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 14.0,
+    fontWeight: FontWeight.w600,
+    height: 1.285714,
+    letterSpacing: 0.0,
+  );
+  /// Calendar habit titles (change 31: Urbanist Medium 14; off the handoff steps by the frame).
+  static const TextStyle calHabit = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 14.0,
+    fontWeight: FontWeight.w500,
+    height: 1.285714,
+    letterSpacing: 0.0,
+  );
+  /// Calendar month dates (change 38, prototype .cal-n: SpaceMonoCove Regular 16).
+  static const TextStyle monoMonthDate = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 16.0,
+    fontWeight: FontWeight.w400,
+    height: 1.25,
+    letterSpacing: -0.32,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Calendar week strip dates (change 75, prototype .wn: SpaceMonoCove Regular 17/22).
+  static const TextStyle monoWeekDate = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 17.0,
+    fontWeight: FontWeight.w400,
+    height: 1.294118,
+    letterSpacing: -0.34,
     fontFeatures: [FontFeature.tabularFigures()],
   );
   /// Day of the month picker dates (change 59, prototype .pk-cd: SpaceMonoCove 16, no boxes; off the handoff steps by the frame).

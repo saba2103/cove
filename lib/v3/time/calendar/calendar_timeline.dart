@@ -285,7 +285,7 @@ class V3CalendarTimeline extends StatelessWidget {
             V3Size.iconStroke * 2 -
             (roomy ? avatars : 0) -
             1;
-        return _textHeight(i.title, V3Text.cardTitle, scaler, text) +
+        return _textHeight(i.title, V3Text.calEvent, scaler, text) +
             V3Space.sm * 2 +
             V3Size.iconStroke * 2;
       case V3ScheduleKind.routine:
@@ -308,7 +308,7 @@ class V3CalendarTimeline extends StatelessWidget {
             V3Size.avatarTiny -
             (roomy ? avatars : 0) -
             1;
-        return _textHeight(i.title, V3Text.cardTitle, scaler, text) +
+        return _textHeight(i.title, V3Text.calHabit, scaler, text) +
             V3Space.xs;
     }
   }
@@ -536,7 +536,7 @@ class _PlanCard extends StatelessWidget {
               alignment: tall ? Alignment.topLeft : Alignment.centerLeft,
               child: Text(
                 item.title,
-                style: V3Text.cardTitle.copyWith(
+                style: V3Text.calEvent.copyWith(
                   color: both ? V3Colors.ink : V3Colors.graphite,
                 ),
                 // The card is sized to the whole name (_fitHeight).
@@ -695,7 +695,7 @@ class _HabitRow extends StatelessWidget {
           Expanded(
             child: Text(
               item.title,
-              style: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+              style: V3Text.calHabit.copyWith(color: V3Colors.ink),
             ),
           ),
           if (people != null) ...[

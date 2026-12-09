@@ -98,6 +98,18 @@ abstract final class V3Text {
   /// Section readout, share %, and compact pills — SpaceMonoCove Medium `13`.
   static const TextStyle monoSmall = V3TypeTokens.monoSmall;
 
+  /// Calendar plan and birthday titles — Urbanist SemiBold `14` (change 31).
+  static const TextStyle calEvent = V3TypeTokens.calEvent;
+
+  /// Calendar habit titles — Urbanist Medium `14` (change 31).
+  static const TextStyle calHabit = V3TypeTokens.calHabit;
+
+  /// Calendar month dates — SpaceMonoCove Regular `16` (change 38).
+  static const TextStyle monoMonthDate = V3TypeTokens.monoMonthDate;
+
+  /// Calendar week strip dates — SpaceMonoCove Regular `17/22` (change 75).
+  static const TextStyle monoWeekDate = V3TypeTokens.monoWeekDate;
+
   /// Day of the month picker dates (mono 16, change 59).
   static const TextStyle monoDay = V3TypeTokens.monoDay;
 

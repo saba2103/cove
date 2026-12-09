@@ -702,9 +702,9 @@ class _WeekStrip extends ConsumerWidget {
       textScaler: scaler,
     )..layout()).height;
     final height =
-        V3Space.sheetTopPadding * 2 +
+        V3Space.weekStripInset * 2 +
         line(V3Text.tinyCaps) +
-        line(V3Text.monoDate) +
+        line(V3Text.monoWeekDate) +
         line(V3Text.monoCaps) +
         V3Space.navPadding * 2 +
         V3Size.hairline;
@@ -787,7 +787,7 @@ class _DayTile extends StatelessWidget {
               : null,
           // The side padding keeps scaled-down dates apart at large text.
           padding: const EdgeInsets.symmetric(
-            vertical: V3Space.sheetTopPadding,
+            vertical: V3Space.weekStripInset,
             horizontal: V3Space.xxs,
           ),
           child: FittedBox(
@@ -802,7 +802,7 @@ class _DayTile extends StatelessWidget {
                 const SizedBox(height: V3Space.navPadding),
                 Text(
                   '${day.day}',
-                  style: V3Text.monoDate.copyWith(
+                  style: V3Text.monoWeekDate.copyWith(
                     color: today
                         ? V3Colors.burnt
                         : past
