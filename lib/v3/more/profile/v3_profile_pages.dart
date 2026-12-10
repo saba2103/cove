@@ -138,8 +138,9 @@ class V3PrivacyCopy {
   static const String sharedPlans = 'Plans and routines';
   static const String sharedHabits = "Habits' streaks";
   static const String sharedTodos = 'To-do lists';
+  // NO-FRAME (PROPOSED, V3.18i): a shared paper's files go too now.
   static const String sharedPapers =
-      'Papers marked Both of you: the name, folder, dates and reminder';
+      'Papers marked Both of you: the name, folder, dates, reminder and files';
 
   /// NO-FRAME (`V3.10d`, plural since `V3.11d`): the Home photos are the
   /// home's; Ancy to confirm.
@@ -149,9 +150,11 @@ class V3PrivacyCopy {
       'Mood. You share one day at a time, or none.';
   static const String privatePapers = 'Papers marked Just you';
 
-  static const String neverPaperFiles =
-      'Paper files. They stay on the phone that added them.';
-  static const String neverMoodMedia = 'Mood photos and voice notes';
+  // NO-FRAME (PROPOSED, V3.18i): only private files never leave the phone
+  // now; shared papers' files and shared days' photos and voice notes go.
+  static const String neverPaperFiles = 'Paper files on papers marked Just you';
+  static const String neverMoodMedia =
+      'Mood photos and voice notes on days only you see';
 
   static const String sharedLabel = 'Shared with {p}';
   static const String privateLabel = 'Only you, unless you share';

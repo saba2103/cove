@@ -303,6 +303,20 @@ class FileTransfers {
         .get();
   }
 
+  /// Try again (`V3.18i`): the failed rows among [fileIds] are due now, with
+  /// no wait. Their count of tries is kept.
+  Future<int> retryNow(Iterable<String> fileIds) {
+    final ids = fileIds.toList();
+    if (ids.isEmpty) return Future.value(0);
+    return (db.update(_t)
+          ..where((r) =>
+              r.fileId.isIn(ids) & r.state.equals(FileTransferState.failed)))
+        .write(const LocalFileTransfersCompanion(
+      state: Value(FileTransferState.waiting),
+      nextTryAt: Value(null),
+    ));
+  }
+
   Future<List<LocalFileTransfer>> forParent(String parentId) =>
       (db.select(_t)
             ..where((r) => r.parentId.equals(parentId))

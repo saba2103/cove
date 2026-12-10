@@ -386,6 +386,8 @@ void main() {
             // queued removals before Delete everything.
             f.path.endsWith('more_writer.dart') ||
             f.path.endsWith('delete_data_dialog.dart') ||
+            // V3.18i: the transfer line watches a parent's rows.
+            f.path.endsWith('file_transfer_line.dart') ||
             f.path.endsWith('app_database.dart')) {
           continue;
         }

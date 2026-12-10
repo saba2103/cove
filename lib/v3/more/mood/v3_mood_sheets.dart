@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/v3_tokens.dart';
@@ -8,6 +9,27 @@ import '../../widgets/v3_widgets.dart';
 import 'mood_data.dart';
 import 'mood_providers.dart';
 
+// NO-FRAME (PROPOSED, V3.18i): the privacy line of the photo and voice note
+// sheets follows the day's share state while the sheet is open.
+abstract final class V3MoodFileCopy {
+  static const String photoJustMe = 'It stays on this phone.';
+  static const String photoShared = 'Only the two of you can see it.';
+  static const String voiceJustMe = 'Up to 60 seconds. It stays on this phone.';
+  static const String voiceShared =
+      'Up to 60 seconds. Only the two of you can hear it.';
+}
+
+/// The line [build] makes from [shared] (a "Just me" day when null), live.
+Widget _privacyLine(
+  ValueListenable<bool>? shared,
+  Widget Function(bool shared) build,
+) => shared == null
+    ? build(false)
+    : ValueListenableBuilder<bool>(
+        valueListenable: shared,
+        builder: (_, value, _) => build(value),
+      );
+
 /// Where the photo comes from (`V3.8e` item 4). A pop-up (V3.14a; frame
 /// `692:46306`); today's words stay.
 class V3MoodPhotoSheet extends StatelessWidget {
@@ -15,13 +37,21 @@ class V3MoodPhotoSheet extends StatelessWidget {
   static const ValueKey<String> cameraKey = ValueKey('v3_mood_photo_camera');
   static const ValueKey<String> galleryKey = ValueKey('v3_mood_photo_gallery');
 
-  const V3MoodPhotoSheet({super.key});
+  static const ValueKey<String> lineKey = ValueKey('v3_mood_photo_line');
+
+  /// The day's share state; null reads as "Just me".
+  final ValueListenable<bool>? shared;
+
+  const V3MoodPhotoSheet({super.key, this.shared});
 
   /// True for the camera, false for the phone's photos, null if closed.
-  static Future<bool?> show(BuildContext context) => V3Popup.show<bool>(
+  static Future<bool?> show(
+    BuildContext context, {
+    ValueListenable<bool>? shared,
+  }) => V3Popup.show<bool>(
     context: context,
     barrierLabel: 'Close',
-    builder: (_) => const V3MoodPhotoSheet(),
+    builder: (_) => V3MoodPhotoSheet(shared: shared),
   );
 
   @override
@@ -60,9 +90,13 @@ class V3MoodPhotoSheet extends StatelessWidget {
           onTap: () => Navigator.of(context).pop(false),
         ),
         const SizedBox(height: V3Space.sm),
-        Text(
-          'It stays on this phone.',
-          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        _privacyLine(
+          shared,
+          (on) => Text(
+            on ? V3MoodFileCopy.photoShared : V3MoodFileCopy.photoJustMe,
+            key: lineKey,
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
         ),
       ],
     ),
@@ -78,19 +112,30 @@ class V3MoodVoiceSheet extends StatefulWidget {
   static const ValueKey<String> recordKey = ValueKey('v3_mood_voice_record');
   static const ValueKey<String> timeKey = ValueKey('v3_mood_voice_time');
 
+  static const ValueKey<String> lineKey = ValueKey('v3_mood_voice_line');
+
   final V3MoodMedia media;
   final String path;
 
-  const V3MoodVoiceSheet({super.key, required this.media, required this.path});
+  /// The day's share state; null reads as "Just me".
+  final ValueListenable<bool>? shared;
+
+  const V3MoodVoiceSheet({
+    super.key,
+    required this.media,
+    required this.path,
+    this.shared,
+  });
 
   static Future<bool?> show(
     BuildContext context, {
     required V3MoodMedia media,
     required String path,
+    ValueListenable<bool>? shared,
   }) => V3Sheet.show<bool>(
     context: context,
     barrierLabel: 'Close',
-    builder: (_) => V3MoodVoiceSheet(media: media, path: path),
+    builder: (_) => V3MoodVoiceSheet(media: media, path: path, shared: shared),
   );
 
   @override
@@ -149,12 +194,16 @@ class _V3MoodVoiceSheetState extends State<V3MoodVoiceSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            _denied
-                ? 'Cove needs the microphone to record. You can allow it in '
-                      "your phone's settings."
-                : 'Up to 60 seconds. It stays on this phone.',
-            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          _privacyLine(
+            widget.shared,
+            (on) => Text(
+              _denied
+                  ? 'Cove needs the microphone to record. You can allow it in '
+                        "your phone's settings."
+                  : (on ? V3MoodFileCopy.voiceShared : V3MoodFileCopy.voiceJustMe),
+              key: V3MoodVoiceSheet.lineKey,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
           ),
           const SizedBox(height: V3Space.lg),
           Semantics(

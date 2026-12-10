@@ -17,6 +17,7 @@ import '../../../features/profile/edit_profile_dialog.dart'
 import '../../../features/profile/partner_profile_controller.dart';
 import '../../../features/profile/user_profile_controller.dart';
 import '../../../sync/key_management/pairing_qr_view.dart';
+import '../files/file_sync_service.dart' show StoredFilesRemoval;
 import '../../../sync/providers/active_home_provider.dart';
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../../theme/v3_tokens.dart';
@@ -354,8 +355,54 @@ class V3LeaveHomeSheet {
       line: lineFor(partner),
       confirmLabel: 'Leave',
     );
-    if (ok) await ref.read(homeControllerProvider).leaveHome(home.id);
+    if (!ok || !context.mounted) return;
+    final nav = Navigator.of(context, rootNavigator: true);
+    final files = await ref.read(homeControllerProvider).leaveHome(home.id);
+    // V3.18i: a stored copy this phone could not reach is said once.
+    if (files == null || files.allReached || !nav.mounted) return;
+    await V3Popup.show<void>(
+      context: nav.context,
+      barrierLabel: 'Done',
+      builder: (_) => const V3FilesLeftPopup(),
+    );
   }
+}
+
+/// The one line after Leave or Delete everything when a stored copy could
+/// not be reached (`V3.18i`).
+// NO-FRAME: "Some files could not be removed…" (PROPOSED wording), built
+// from the Delete everything result pop-up (V3.11j).
+class V3FilesLeftPopup extends StatelessWidget {
+  static const ValueKey<String> popupKey = ValueKey('v3_files_left');
+  static const ValueKey<String> doneKey = ValueKey('v3_files_left_done');
+  static const ValueKey<String> lineKey = ValueKey('v3_files_left_line');
+
+  /// PROPOSED, NO-FRAME (V3.18i).
+  static const String line =
+      'Some files could not be removed from the server while you were offline.';
+
+  const V3FilesLeftPopup({super.key});
+
+  @override
+  Widget build(BuildContext context) => V3Popup(
+    key: popupKey,
+    semanticLabel: line,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(line, style: V3Text.secondary.copyWith(color: V3Colors.graphite)),
+        const SizedBox(height: V3Space.pageMargin),
+        V3Button.secondary(
+          key: doneKey,
+          label: 'Done',
+          expand: true,
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    ),
+  );
 }
 
 // --- Delete everything --------------------------------------------------------------
@@ -386,8 +433,9 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   /// The word to type.
   static const String word = 'DELETE';
 
-  /// Runs the wipe; tests replace it.
-  final Future<void> Function(WidgetRef ref) onDelete;
+  /// Runs the wipe; tests replace it. A [StoredFilesRemoval] result says
+  /// what became of the stored files (`V3.18h`); anything else is ignored.
+  final Future<dynamic> Function(WidgetRef ref) onDelete;
 
   /// Whether this phone has an open invite link (V3.11j); tests replace it.
   final Future<bool> Function(WidgetRef ref) hasOpenLink;
@@ -442,6 +490,7 @@ class _V3DeleteEverythingSheetState
   bool _deleting = false;
   bool _openLink = false;
   bool _linkMayWork = false;
+  bool _filesLeft = false;
 
   @override
   void initState() {
@@ -460,10 +509,16 @@ class _V3DeleteEverythingSheetState
     setState(() => _deleting = true);
     final nav = Navigator.of(context);
     final link = await widget.cancelLink(ref);
-    await widget.onDelete(ref);
+    final files = await widget.onDelete(ref);
     if (!mounted) return;
-    if (link == InviteLinkBeforeWipe.failed) {
-      setState(() => _linkMayWork = true);
+    final linkFailed = link == InviteLinkBeforeWipe.failed;
+    // V3.18i: a stored copy that could not be reached is said once.
+    final filesLeft = files is StoredFilesRemoval && !files.allReached;
+    if (linkFailed || filesLeft) {
+      setState(() {
+        _linkMayWork = linkFailed;
+        _filesLeft = filesLeft;
+      });
       return;
     }
     nav.pop();
@@ -471,7 +526,7 @@ class _V3DeleteEverythingSheetState
 
   @override
   Widget build(BuildContext context) {
-    if (_linkMayWork) {
+    if (_linkMayWork || _filesLeft) {
       return V3Popup(
         key: V3DeleteEverythingSheet.sheetKey,
         semanticLabel: 'Delete everything?',
@@ -479,10 +534,18 @@ class _V3DeleteEverythingSheetState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              V3DeleteEverythingSheet.linkMayWorkLine,
-              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            ),
+            if (_linkMayWork)
+              Text(
+                V3DeleteEverythingSheet.linkMayWorkLine,
+                style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              ),
+            if (_linkMayWork && _filesLeft) const SizedBox(height: V3Space.sm),
+            if (_filesLeft)
+              Text(
+                V3FilesLeftPopup.line,
+                key: V3FilesLeftPopup.lineKey,
+                style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              ),
             const SizedBox(height: V3Space.pageMargin),
             V3Button.secondary(
               key: V3DeleteEverythingSheet.doneKey,

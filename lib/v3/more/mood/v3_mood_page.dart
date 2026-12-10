@@ -33,6 +33,8 @@ import 'mood_files.dart';
 import 'mood_insights.dart';
 import '../../widgets/v3_photo_loading.dart';
 import '../../widgets/v3_photo_viewer.dart';
+import '../files/file_transfer_line.dart';
+import '../files/file_transfers.dart' show FileTransferDirection;
 import 'mood_file_sync.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
@@ -47,7 +49,8 @@ import 'v3_mood_widgets.dart';
 /// - One entry per person per day. Every change saves at once (words after a
 ///   short pause in typing); there is no Save button.
 /// - A new entry is private. "only you" / "shared with Ancy" switches the
-///   whole entry, with Undo. A photo or voice note never leaves this phone.
+///   whole entry, with Undo. A photo or voice note goes to the other phone
+///   only on a shared day (`V3.18g`); its sheet says so (`V3.18i`).
 /// - A past day opens read-only.
 class V3MoodPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/more/mood';
@@ -168,6 +171,15 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   String? _playing;
   StreamSubscription<void>? _playDone;
 
+  /// Whether today's entry is shared, for the photo and voice note sheets'
+  /// privacy line while they are open (`V3.18i`).
+  final ValueNotifier<bool> _sharedNow = ValueNotifier(false);
+
+  void _noteShared() {
+    final d = _draft;
+    _sharedNow.value = d != null && d.shared && d.hasLevel;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -186,6 +198,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     }
     unawaited(_playDone?.cancel());
     unawaited(_closeFiles(stop: _playing != null));
+    _sharedNow.dispose();
     _scroll.dispose();
     _line.dispose();
     for (final c in _goods) {
@@ -238,6 +251,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
 
   void _change(MoodDraft next, {bool typing = false}) {
     setState(() => _draft = next);
+    _noteShared();
     _typing?.cancel();
     if (typing) {
       _typing = Timer(_typingPause, _save);
@@ -322,7 +336,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   // --- photo and voice ----------------------------------------------------
 
   Future<void> _addPhoto() async {
-    final camera = await V3MoodPhotoSheet.show(context);
+    final camera = await V3MoodPhotoSheet.show(context, shared: _sharedNow);
     if (camera == null || !mounted) return;
     List<int>? bytes;
     try {
@@ -380,6 +394,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       context,
       media: _media,
       path: raw.path,
+      shared: _sharedNow,
     );
     if (done != true || !mounted) {
       try {
@@ -544,6 +559,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
         ? const MoodDraft()
         : MoodDraft.fromEntry(entry, goods);
     _draft = d;
+    _noteShared();
     _exists = entry != null;
     _createdAt = entry?.createdAt;
     _line.text = d.line;
@@ -1091,10 +1107,19 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   Widget _partnerAttachments(String entryId) {
     final list =
         ref.watch(v3MoodAttachmentsProvider(entryId)).value ?? const [];
-    if (list.isEmpty) return const SizedBox.shrink();
+    // `V3.18i`: their photo or voice note still coming says "On its way".
+    final coming = V3FileTransferLineFor(
+      parentId: entryId,
+      excludeFileIds: {for (final a in list) a.id},
+      direction: FileTransferDirection.down,
+    );
+    if (list.isEmpty) return coming;
     return Padding(
       padding: const EdgeInsets.only(top: V3Space.sm),
-      child: _attachments(list, readOnly: true),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [_attachments(list, readOnly: true), coming],
+      ),
     );
   }
 
@@ -1284,7 +1309,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     ),
   );
 
-  /// The photo and voice note on the line (never synced).
+  /// The photo and voice note on the line (sent on a shared day, `V3.18g`).
   // NO-FRAME: Mood line attachments (a photo thumbnail and a voice note
   // play / delete pill), built from the chip and icon-button patterns.
   Widget _attachments(
@@ -1296,10 +1321,12 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     return Wrap(
       spacing: V3Space.sm,
       runSpacing: V3Space.sm,
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.start,
       children: [
         if (photo != null)
-          Row(
+          _withLine(
+            photo,
+            Row(
             key: V3MoodPage.photoAttachmentKey,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1313,8 +1340,11 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
                 ),
             ],
           ),
+          ),
         if (voice != null)
-          Row(
+          _withLine(
+            voice,
+            Row(
             key: V3MoodPage.voiceAttachmentKey,
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1334,9 +1364,25 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
                 ),
             ],
           ),
+          ),
       ],
     );
   }
+
+  /// [child] with the one small line of [a]'s trip under it (`V3.18i`):
+  /// nothing when all is well. Each item is at least the tap size tall and
+  /// the row is top-aligned, so a line never moves its neighbour.
+  Widget _withLine(LocalMoodAttachment a, Widget child) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+        child: child,
+      ),
+      V3FileTransferLineFor(parentId: a.entryId, fileIds: {a.id}),
+    ],
+  );
 
   // --- day one (486:36124) --------------------------------------------------
 

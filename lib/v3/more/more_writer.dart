@@ -106,7 +106,7 @@ class MoreWriter {
   }
 
   /// Saves [paper] (its `updatedAt` is stamped now). Files and versions are
-  /// never part of this; they stay on this phone.
+  /// never part of this event (they travel apart, `V3.18e`).
   Future<void> savePaper(LocalPaper paper) async {
     final stamped = paper.copyWith(updatedAt: _now().toUtc());
     final before = await _paper(paper.id);

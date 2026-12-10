@@ -56,6 +56,7 @@ List<LocalMoodEntry> moodFrameEntries() => [
 List<Override> moodGoldenOverrides(
   List<LocalMoodEntry> entries, {
   List<LocalGoodThing> goods = const [],
+  List<LocalMoodAttachment> attachments = const [],
 }) => [
   authProvider.overrideWith(_FixedAuth.new),
   activeHomeIdProvider.overrideWith(_FixedHomeId.new),
@@ -79,7 +80,10 @@ List<Override> moodGoldenOverrides(
     ]),
   ),
   v3MoodAttachmentsProvider.overrideWith(
-    (ref, id) => Stream.value(const <LocalMoodAttachment>[]),
+    (ref, id) => Stream.value([
+      for (final a in attachments)
+        if (a.entryId == id) a,
+    ]),
   ),
 ];
 

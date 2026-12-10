@@ -92,6 +92,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `HomeController.leaveHome` runs `deleteAllStoredForHome` first, while still a member, and returns its result. `purgeAllLocalData` runs `deleteAllStoredFiles` (every home on the phone, plus homes left with removals still queued) before the wipe. It returns the result for V3.18i's words, and the wipe always happens.
     - `test/v3/v3_file_take_back_test.dart` (20 tests, two phones, recording fake storage; every removed name is checked against `<home id>/`). V3.18e's "Just you" test and V3.18f's "withdrawn after arriving" test now expect V3.18h's behaviour. `v3_alpha8_release_data_test.dart` test 3 now pins the clock to its own day (it failed once the real date passed 10 Dec, because a stop is stamped with `clock.now()`).
 
+- **Phase 18 (`V3.18i`): file transfer states and the new privacy words (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - A file that has not reached the other phone yet says so in one small grey line: "Sending", "On its way", "Couldn't send. Try again" (the link tries again now), or "Stays on this phone" for a file too big to send. When all is well, nothing shows, and nothing shows on web. Never red, never a count of tries, never blocking.
+    - Mood's photo and voice note sheets say "Only the two of you can see it." / "Up to 60 seconds. Only the two of you can hear it." on a shared day and keep "It stays on this phone." on a day only you see; the line follows the day's share setting while the sheet is open. The Privacy page no longer says every paper file and Mood photo never leaves the phone.
+    - After Leave or Delete everything, if a stored file could not be reached offline, one line says "Some files could not be removed from the server while you were offline."
+    - All of these words are PROPOSED and NO-FRAME, for Ancy to confirm.
+  - *Under the Hood*:
+    - `lib/v3/more/files/file_transfer_line.dart`: `fileTransferLineFor(rows)` (a failure first, then anything moving, then refused), `FileTransferLineCopy`, `V3FileTransferLineView` (the failed line is a single button, read "Couldn't send. Try again", at least 48 square), `V3FileTransferLineFor` and `v3FileTransfersForParentProvider` (live rows of a paper or mood entry). `v3FileTransfersShownProvider` is false on web and without Supabase, the same rule as the engine.
+    - `FileTransfers.retryNow(fileIds)`: failed rows become waiting with no wait (tries kept); then `FileSyncService.run()`.
+    - Paper view: the line under the file card (your current version's 'up' rows; the rest of theirs still coming); the other person's paper with nothing here yet says "On its way" while a 'down' row is pending, else today's "The file is on <name>'s phone.".
+    - Mood: a line under your photo and voice note, and "On its way" on the partner's shared day; attachment items are at least 48 tall and top-aligned so a line never moves its neighbour. `V3MoodPhotoSheet` and `V3MoodVoiceSheet` take a `ValueListenable<bool> shared` from the page.
+    - `V3DeleteEverythingSheet.onDelete` may return a `StoredFilesRemoval`; the result pop-up shows the line. `V3LeaveHomeSheet` shows `V3FilesLeftPopup` after leaving when anything was unreachable.
+    - `V3PrivacyCopy.sharedPapers`, `neverPaperFiles`, `neverMoodMedia` reworded. Old and new strings: `build/reports/V3.18i_words.md`.
+    - Tests: `test/v3/v3_file_transfer_states_test.dart` (25) and goldens `test/golden/v3_18i_file_states_golden_test.dart` (paper sending, couldn't send, stays, on its way; a shared Mood day; 393 and 320).
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

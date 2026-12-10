@@ -12,6 +12,8 @@ import '../../core/shape/cove_shape.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart' show homeClockNowProvider;
+import '../more/files/file_transfer_line.dart';
+import '../more/files/file_transfers.dart' show FileTransferDirection;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_photo_loading.dart';
@@ -147,7 +149,11 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
     Widget? fileBlock;
     // V3.18f: the other person's paper shows its files like any other once
     // they have arrived; until then, the line says where they are.
+    // V3.18i: a file's trip shows as one small grey line, never on web.
+    final transfers = ref.watch(v3FileTransfersForParentProvider(p.id)).value ?? const [];
+    final fileIds = {for (final f in files) f.id};
     if (!mine && files.isEmpty) {
+      final coming = fileTransferLineFor(transfers.where((r) => r.direction == FileTransferDirection.down));
       fileBlock = Row(
         key: V3PaperView.fileElsewhereKey,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,10 +161,12 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
           V3Icons.of(V3IconKey.doc, size: V3Size.addHeaderChevron, color: V3Colors.graphite, excludeFromSemantics: true),
           const SizedBox(width: V3Space.sm),
           Expanded(
-            child: Text(
-              paperFileElsewhereLine(partnerName),
-              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-            ),
+            child: coming == null
+                ? Text(
+                    paperFileElsewhereLine(partnerName),
+                    style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+                  )
+                : V3FileTransferLineView(line: coming),
           ),
         ],
       );
@@ -189,6 +197,17 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
         );
       }
       fileBlock = KeyedSubtree(key: V3PaperView.fileCardKey, child: fileBlock);
+      // Yours: the current version's files going up. Theirs: the rest of
+      // the files still coming.
+      fileBlock = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          fileBlock,
+          mine
+              ? V3FileTransferLineFor(parentId: p.id, fileIds: fileIds, direction: FileTransferDirection.up)
+              : V3FileTransferLineFor(parentId: p.id, excludeFileIds: fileIds, direction: FileTransferDirection.down),
+        ],
+      );
     }
 
     Widget? dateBlock;
