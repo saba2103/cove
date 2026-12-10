@@ -120,6 +120,72 @@ class MoreWriter {
     if (before.visibility == 'both') await _withdrawPaper(before);
   }
 
+  /// Tells the other phone a sealed copy of a file is stored (`V3.18c`).
+  /// Sends one event, and only while the parent is shared (a paper with both,
+  /// a shared mood entry). Returns false, and sends nothing, when the parent
+  /// is private, deleted or not on this phone.
+  Future<bool> fileStored(StoredFileFacts facts) async {
+    final homeId = await _sharedParentHome(facts.owner, facts.parentId);
+    if (homeId == null) return false;
+    await dispatch(
+      eventType: MoreEventTypes.fileStored,
+      payload: MorePayloadCodec.encodeFileStored(homeId, facts),
+      homeId: homeId,
+    );
+    return true;
+  }
+
+  /// Tells the other phone to drop a file (and, with [versionId], that the
+  /// version is now empty). Same rule as [fileStored].
+  Future<bool> fileRemoved({
+    required String owner,
+    required String parentId,
+    required String fileId,
+    String? versionId,
+  }) async {
+    final homeId = await _sharedParentHome(owner, parentId);
+    if (homeId == null) return false;
+    await dispatch(
+      eventType: MoreEventTypes.fileRemoved,
+      payload: MorePayloadCodec.encodeFileRemoved(fileId, versionId: versionId),
+      homeId: homeId,
+    );
+    return true;
+  }
+
+  /// Written by the phone that downloaded and stored [fileId]. Same rule as
+  /// [fileStored].
+  Future<bool> fileReceived({
+    required String owner,
+    required String parentId,
+    required String fileId,
+  }) async {
+    final homeId = await _sharedParentHome(owner, parentId);
+    if (homeId == null) return false;
+    await dispatch(
+      eventType: MoreEventTypes.fileReceived,
+      payload: MorePayloadCodec.encodeFileReceived(fileId),
+      homeId: homeId,
+    );
+    return true;
+  }
+
+  /// The home of a shared parent, or null when it is private, deleted or
+  /// missing.
+  Future<String?> _sharedParentHome(String owner, String parentId) async {
+    if (owner == 'paper') {
+      final p = await _paper(parentId);
+      return (p != null && p.visibility == 'both' && p.deletedAt == null)
+          ? p.homeId
+          : null;
+    }
+    if (owner == 'mood') {
+      final e = await _moodEntry(parentId);
+      return (e != null && e.isShared) ? e.homeId : null;
+    }
+    return null;
+  }
+
   Future<void> _withdrawMood(LocalMoodEntry entry) => dispatch(
         eventType: MoreEventTypes.moodEntryWithdrawn,
         payload: MorePayloadCodec.encodeWithdrawn(entry.id),

@@ -17,8 +17,8 @@
 //     leaves the phone), the plan title only as `subject_title`; the relay's
 //     push says "<name> asked you" with no title.
 //
-// The diff runs from the base to the working tree; pin an end here when
-// Phase 18 starts (as V3.17j pinned the Phase 16 test to bcc42f68).
+// The diff runs from the base to f5473cd8 (release 3.1.0-alpha.8, the end of
+// Phase 17), pinned in V3.18c so Phase 18 strings are not read here.
 import 'dart:io';
 
 import 'package:cove/features/notifications/notification_copy.dart';
@@ -30,6 +30,7 @@ import 'package:cove/v3/time/time_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = 'bcc42f68'; // release 3.1.0-alpha.7
+const _end = 'f5473cd8'; // release 3.1.0-alpha.8
 
 const _banned = <String>[
   'overdue',
@@ -72,6 +73,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -146,6 +148,7 @@ List<String> _newFiles() {
     '--name-only',
     '--diff-filter=A',
     _base,
+    _end,
     '--',
     'lib',
   ]);

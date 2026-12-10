@@ -26666,6 +26666,17 @@ class $LocalFileTransfersTable extends LocalFileTransfers
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _factsJsonMeta = const VerificationMeta(
+    'factsJson',
+  );
+  @override
+  late final GeneratedColumn<String> factsJson = GeneratedColumn<String>(
+    'facts_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     fileId,
@@ -26680,6 +26691,7 @@ class $LocalFileTransfersTable extends LocalFileTransfers
     storedAt,
     receivedAt,
     reason,
+    factsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -26775,6 +26787,12 @@ class $LocalFileTransfersTable extends LocalFileTransfers
         reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
       );
     }
+    if (data.containsKey('facts_json')) {
+      context.handle(
+        _factsJsonMeta,
+        factsJson.isAcceptableOrUnknown(data['facts_json']!, _factsJsonMeta),
+      );
+    }
     return context;
   }
 
@@ -26832,6 +26850,10 @@ class $LocalFileTransfersTable extends LocalFileTransfers
         DriftSqlType.string,
         data['${effectivePrefix}reason'],
       ),
+      factsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}facts_json'],
+      ),
     );
   }
 
@@ -26855,6 +26877,7 @@ class LocalFileTransfer extends DataClass
   final DateTime? storedAt;
   final DateTime? receivedAt;
   final String? reason;
+  final String? factsJson;
   const LocalFileTransfer({
     required this.fileId,
     required this.owner,
@@ -26868,6 +26891,7 @@ class LocalFileTransfer extends DataClass
     this.storedAt,
     this.receivedAt,
     this.reason,
+    this.factsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -26893,6 +26917,9 @@ class LocalFileTransfer extends DataClass
     }
     if (!nullToAbsent || reason != null) {
       map['reason'] = Variable<String>(reason);
+    }
+    if (!nullToAbsent || factsJson != null) {
+      map['facts_json'] = Variable<String>(factsJson);
     }
     return map;
   }
@@ -26921,6 +26948,9 @@ class LocalFileTransfer extends DataClass
       reason: reason == null && nullToAbsent
           ? const Value.absent()
           : Value(reason),
+      factsJson: factsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(factsJson),
     );
   }
 
@@ -26942,6 +26972,7 @@ class LocalFileTransfer extends DataClass
       storedAt: serializer.fromJson<DateTime?>(json['storedAt']),
       receivedAt: serializer.fromJson<DateTime?>(json['receivedAt']),
       reason: serializer.fromJson<String?>(json['reason']),
+      factsJson: serializer.fromJson<String?>(json['factsJson']),
     );
   }
   @override
@@ -26960,6 +26991,7 @@ class LocalFileTransfer extends DataClass
       'storedAt': serializer.toJson<DateTime?>(storedAt),
       'receivedAt': serializer.toJson<DateTime?>(receivedAt),
       'reason': serializer.toJson<String?>(reason),
+      'factsJson': serializer.toJson<String?>(factsJson),
     };
   }
 
@@ -26976,6 +27008,7 @@ class LocalFileTransfer extends DataClass
     Value<DateTime?> storedAt = const Value.absent(),
     Value<DateTime?> receivedAt = const Value.absent(),
     Value<String?> reason = const Value.absent(),
+    Value<String?> factsJson = const Value.absent(),
   }) => LocalFileTransfer(
     fileId: fileId ?? this.fileId,
     owner: owner ?? this.owner,
@@ -26989,6 +27022,7 @@ class LocalFileTransfer extends DataClass
     storedAt: storedAt.present ? storedAt.value : this.storedAt,
     receivedAt: receivedAt.present ? receivedAt.value : this.receivedAt,
     reason: reason.present ? reason.value : this.reason,
+    factsJson: factsJson.present ? factsJson.value : this.factsJson,
   );
   LocalFileTransfer copyWithCompanion(LocalFileTransfersCompanion data) {
     return LocalFileTransfer(
@@ -27006,6 +27040,7 @@ class LocalFileTransfer extends DataClass
           ? data.receivedAt.value
           : this.receivedAt,
       reason: data.reason.present ? data.reason.value : this.reason,
+      factsJson: data.factsJson.present ? data.factsJson.value : this.factsJson,
     );
   }
 
@@ -27023,7 +27058,8 @@ class LocalFileTransfer extends DataClass
           ..write('nextTryAt: $nextTryAt, ')
           ..write('storedAt: $storedAt, ')
           ..write('receivedAt: $receivedAt, ')
-          ..write('reason: $reason')
+          ..write('reason: $reason, ')
+          ..write('factsJson: $factsJson')
           ..write(')'))
         .toString();
   }
@@ -27042,6 +27078,7 @@ class LocalFileTransfer extends DataClass
     storedAt,
     receivedAt,
     reason,
+    factsJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -27058,7 +27095,8 @@ class LocalFileTransfer extends DataClass
           other.nextTryAt == this.nextTryAt &&
           other.storedAt == this.storedAt &&
           other.receivedAt == this.receivedAt &&
-          other.reason == this.reason);
+          other.reason == this.reason &&
+          other.factsJson == this.factsJson);
 }
 
 class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
@@ -27074,6 +27112,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
   final Value<DateTime?> storedAt;
   final Value<DateTime?> receivedAt;
   final Value<String?> reason;
+  final Value<String?> factsJson;
   final Value<int> rowid;
   const LocalFileTransfersCompanion({
     this.fileId = const Value.absent(),
@@ -27088,6 +27127,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
     this.storedAt = const Value.absent(),
     this.receivedAt = const Value.absent(),
     this.reason = const Value.absent(),
+    this.factsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalFileTransfersCompanion.insert({
@@ -27103,6 +27143,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
     this.storedAt = const Value.absent(),
     this.receivedAt = const Value.absent(),
     this.reason = const Value.absent(),
+    this.factsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : fileId = Value(fileId),
        owner = Value(owner),
@@ -27122,6 +27163,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
     Expression<DateTime>? storedAt,
     Expression<DateTime>? receivedAt,
     Expression<String>? reason,
+    Expression<String>? factsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -27137,6 +27179,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
       if (storedAt != null) 'stored_at': storedAt,
       if (receivedAt != null) 'received_at': receivedAt,
       if (reason != null) 'reason': reason,
+      if (factsJson != null) 'facts_json': factsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -27154,6 +27197,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
     Value<DateTime?>? storedAt,
     Value<DateTime?>? receivedAt,
     Value<String?>? reason,
+    Value<String?>? factsJson,
     Value<int>? rowid,
   }) {
     return LocalFileTransfersCompanion(
@@ -27169,6 +27213,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
       storedAt: storedAt ?? this.storedAt,
       receivedAt: receivedAt ?? this.receivedAt,
       reason: reason ?? this.reason,
+      factsJson: factsJson ?? this.factsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -27212,6 +27257,9 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
     if (reason.present) {
       map['reason'] = Variable<String>(reason.value);
     }
+    if (factsJson.present) {
+      map['facts_json'] = Variable<String>(factsJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -27233,6 +27281,7 @@ class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
           ..write('storedAt: $storedAt, ')
           ..write('receivedAt: $receivedAt, ')
           ..write('reason: $reason, ')
+          ..write('factsJson: $factsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -41455,6 +41504,7 @@ typedef $$LocalFileTransfersTableCreateCompanionBuilder =
       Value<DateTime?> storedAt,
       Value<DateTime?> receivedAt,
       Value<String?> reason,
+      Value<String?> factsJson,
       Value<int> rowid,
     });
 typedef $$LocalFileTransfersTableUpdateCompanionBuilder =
@@ -41471,6 +41521,7 @@ typedef $$LocalFileTransfersTableUpdateCompanionBuilder =
       Value<DateTime?> storedAt,
       Value<DateTime?> receivedAt,
       Value<String?> reason,
+      Value<String?> factsJson,
       Value<int> rowid,
     });
 
@@ -41540,6 +41591,11 @@ class $$LocalFileTransfersTableFilterComposer
 
   ColumnFilters<String> get reason => $composableBuilder(
     column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get factsJson => $composableBuilder(
+    column: $table.factsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -41612,6 +41668,11 @@ class $$LocalFileTransfersTableOrderingComposer
     column: $table.reason,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get factsJson => $composableBuilder(
+    column: $table.factsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalFileTransfersTableAnnotationComposer
@@ -41660,6 +41721,9 @@ class $$LocalFileTransfersTableAnnotationComposer
 
   GeneratedColumn<String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get factsJson =>
+      $composableBuilder(column: $table.factsJson, builder: (column) => column);
 }
 
 class $$LocalFileTransfersTableTableManager
@@ -41714,6 +41778,7 @@ class $$LocalFileTransfersTableTableManager
                 Value<DateTime?> storedAt = const Value.absent(),
                 Value<DateTime?> receivedAt = const Value.absent(),
                 Value<String?> reason = const Value.absent(),
+                Value<String?> factsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalFileTransfersCompanion(
                 fileId: fileId,
@@ -41728,6 +41793,7 @@ class $$LocalFileTransfersTableTableManager
                 storedAt: storedAt,
                 receivedAt: receivedAt,
                 reason: reason,
+                factsJson: factsJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -41744,6 +41810,7 @@ class $$LocalFileTransfersTableTableManager
                 Value<DateTime?> storedAt = const Value.absent(),
                 Value<DateTime?> receivedAt = const Value.absent(),
                 Value<String?> reason = const Value.absent(),
+                Value<String?> factsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalFileTransfersCompanion.insert(
                 fileId: fileId,
@@ -41758,6 +41825,7 @@ class $$LocalFileTransfersTableTableManager
                 storedAt: storedAt,
                 receivedAt: receivedAt,
                 reason: reason,
+                factsJson: factsJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

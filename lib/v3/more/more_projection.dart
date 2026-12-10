@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../sync/db/app_database.dart';
+import 'files/file_transfers.dart';
 import 'more_data.dart';
 
 // Applies Cove v3 More events (`V3.8a`, schema v21) to the local database.
@@ -93,7 +94,8 @@ Future<bool> applyMoreListFieldPatch(
   return false;
 }
 
-/// Applies one of [MoreEventTypes.all]. Returns false for any other kind.
+/// Applies one of [MoreEventTypes.all] except the file kinds (see
+/// [applyMoreFileEvent]). Returns false for any other kind.
 Future<bool> applyMoreEvent(
   AppDatabase db, {
   required String homeId,
@@ -120,6 +122,7 @@ Future<bool> applyMoreEvent(
             ..where((t) => t.id.equals(id) & t.isShared.equals(true)))
           .getSingleOrNull();
       if (shared != null) await _deleteMoodEntryRows(db, id);
+      await _dropDownTransfers(db, id);
       return true;
     case MoreEventTypes.paperSaved:
       await _applyPaperSaved(db, homeId, payload, timestamp, authorId);
@@ -145,6 +148,7 @@ Future<bool> applyMoreEvent(
       if (shared != null) {
         await (db.delete(db.localPapers)..where((t) => t.id.equals(id))).go();
       }
+      await _dropDownTransfers(db, id);
       return true;
   }
   return false;
@@ -338,4 +342,199 @@ Future<void> _applyPaperSaved(
           updatedAt: updatedAt,
         ),
       );
+}
+
+/// A withdrawn paper or entry takes its incoming files with it.
+Future<void> _dropDownTransfers(AppDatabase db, String parentId) =>
+    (db.delete(db.localFileTransfers)
+          ..where((t) =>
+              t.parentId.equals(parentId) &
+              t.direction.equals(FileTransferDirection.down)))
+        .go();
+
+// File events (`V3.18c`). Nothing here downloads, uploads or names a file.
+//
+// The order rule, since a file event can arrive before what it belongs to:
+// 1. `file_stored` always leaves a 'down' row 'waiting', even when this phone
+//    does not have the paper or entry yet; V3.18f places it once it arrives.
+// 2. `file_removed` leaves the marker `file:<id>`: a later `file_stored` for
+//    that file is ignored, whichever order the two arrived in.
+// 3. A parent withdrawn after the event (its tombstone is newer) or deleted
+//    here ignores `file_stored`; a withdrawal drops the parent's 'down' rows.
+
+/// Applies one of [MoreEventTypes.fileKinds]. Returns the relative paths of
+/// files to delete once the transaction commits (only `file_removed` has
+/// any); empty for anything else.
+Future<List<String>> applyMoreFileEvent(
+  AppDatabase db, {
+  required String homeId,
+  required String eventType,
+  required Map<String, dynamic> payload,
+  required DateTime timestamp,
+}) async {
+  switch (eventType) {
+    case MoreEventTypes.fileStored:
+      await _applyFileStored(db, homeId, payload, timestamp);
+      return const <String>[];
+    case MoreEventTypes.fileRemoved:
+      return _applyFileRemoved(db, payload, timestamp);
+    case MoreEventTypes.fileReceived:
+      final id = MorePayloadCodec.fileIdOf(payload);
+      if (id == null) return const <String>[];
+      await (db.update(db.localFileTransfers)
+            ..where((t) =>
+                t.fileId.equals(id) &
+                t.direction.equals(FileTransferDirection.up) &
+                t.receivedAt.isNull()))
+          .write(LocalFileTransfersCompanion(
+        receivedAt: Value(timestamp.toUtc()),
+      ));
+      return const <String>[];
+  }
+  return const <String>[];
+}
+
+Future<void> _applyFileStored(
+  AppDatabase db,
+  String homeId,
+  Map<String, dynamic> payload,
+  DateTime timestamp,
+) async {
+  final f = MorePayloadCodec.decodeFileStored(payload, homeId: homeId);
+  if (f == null) return;
+  if (await db.isTombstoned(fileTombstoneId(f.fileId))) return;
+
+  // This phone already has the file (the sender's own copy, or one placed
+  // already) or already has a row for it: nothing to fetch.
+  final have = f.owner == FileTransferOwner.paper
+      ? await (db.select(db.localPaperFiles)
+            ..where((t) => t.id.equals(f.fileId)))
+          .getSingleOrNull()
+      : await (db.select(db.localMoodAttachments)
+            ..where((t) => t.id.equals(f.fileId)))
+          .getSingleOrNull();
+  if (have != null) return;
+  final row = await (db.select(db.localFileTransfers)
+        ..where((t) => t.fileId.equals(f.fileId)))
+      .getSingleOrNull();
+  if (row != null) return;
+
+  final String tombId;
+  if (f.owner == FileTransferOwner.paper) {
+    final paper = await (db.select(db.localPapers)
+          ..where((t) => t.id.equals(f.parentId)))
+        .getSingleOrNull();
+    if (paper != null &&
+        (paper.deletedAt != null || paper.visibility != 'both')) {
+      return;
+    }
+    tombId = paperTombstoneId(f.parentId);
+  } else {
+    final entry = await (db.select(db.localMoodEntries)
+          ..where((t) => t.id.equals(f.parentId)))
+        .getSingleOrNull();
+    if (entry != null && !entry.isShared) return;
+    tombId = moodEntryTombstoneId(f.parentId);
+  }
+  final tomb = await db.getTombstone(tombId);
+  if (tomb != null && _sec(timestamp) < _sec(tomb.deletedAt)) return;
+
+  await db.into(db.localFileTransfers).insert(
+        LocalFileTransfersCompanion.insert(
+          fileId: f.fileId,
+          owner: f.owner,
+          parentId: f.parentId,
+          direction: FileTransferDirection.down,
+          bytes: f.bytes,
+          factsJson: Value(
+            jsonEncode(MorePayloadCodec.encodeFileStored(homeId, f)),
+          ),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+}
+
+Future<List<String>> _applyFileRemoved(
+  AppDatabase db,
+  Map<String, dynamic> payload,
+  DateTime timestamp,
+) async {
+  final id = MorePayloadCodec.fileIdOf(payload);
+  if (id == null) return const <String>[];
+  await db.recordTombstone(fileTombstoneId(id), 'file', deletedAt: timestamp);
+
+  final paperFile = await (db.select(db.localPaperFiles)
+        ..where((t) => t.id.equals(id)))
+      .getSingleOrNull();
+  final versionId =
+      paperFile?.versionId ?? MorePayloadCodec.versionIdOf(payload);
+  final version = versionId == null
+      ? null
+      : await (db.select(db.localPaperVersions)
+            ..where((t) => t.id.equals(versionId)))
+          .getSingleOrNull();
+  final attachment = await (db.select(db.localMoodAttachments)
+        ..where((t) => t.id.equals(id)))
+      .getSingleOrNull();
+
+  // Only a shared copy is dropped, as with `*_withdrawn`: a paper that is
+  // just its owner's, or a "Just me" entry, keeps its files here.
+  if (version != null) {
+    final paper = await (db.select(db.localPapers)
+          ..where((t) => t.id.equals(version.paperId)))
+        .getSingleOrNull();
+    if (paper != null && paper.visibility != 'both') return const <String>[];
+  }
+  if (attachment != null) {
+    final entry = await (db.select(db.localMoodEntries)
+          ..where((t) => t.id.equals(attachment.entryId)))
+        .getSingleOrNull();
+    if (entry != null && !entry.isShared) return const <String>[];
+  }
+
+  // The sender keeps its 'up' row: it still has a stored copy to delete.
+  await (db.delete(db.localFileTransfers)
+        ..where((t) =>
+            t.fileId.equals(id) &
+            t.direction.equals(FileTransferDirection.down)))
+      .go();
+  final paths = <String>[
+    if (paperFile != null) paperFile.localPath,
+    if (attachment != null) attachment.localPath,
+  ];
+  if (paperFile != null) {
+    await (db.delete(db.localPaperFiles)..where((t) => t.id.equals(id))).go();
+  }
+  if (attachment != null) {
+    await (db.delete(db.localMoodAttachments)..where((t) => t.id.equals(id)))
+        .go();
+  }
+  if (version != null) await _tidyVersion(db, version);
+  return paths;
+}
+
+/// Deletes [version] when it has no files left; if it was current, the
+/// newest remaining version of its paper becomes current.
+Future<void> _tidyVersion(AppDatabase db, LocalPaperVersion version) async {
+  final left = await (db.select(db.localPaperFiles)
+        ..where((t) => t.versionId.equals(version.id)))
+      .get();
+  if (left.isNotEmpty) return;
+  await (db.delete(db.localPaperVersions)
+        ..where((t) => t.id.equals(version.id)))
+      .go();
+  if (!version.isCurrent) return;
+  final newest = await (db.select(db.localPaperVersions)
+        ..where((t) => t.paperId.equals(version.paperId))
+        ..orderBy([
+          (t) => OrderingTerm.desc(t.addedAt),
+          (t) => OrderingTerm.desc(t.id),
+        ])
+        ..limit(1))
+      .getSingleOrNull();
+  if (newest != null) {
+    await (db.update(db.localPaperVersions)
+          ..where((t) => t.id.equals(newest.id)))
+        .write(const LocalPaperVersionsCompanion(isCurrent: Value(true)));
+  }
 }

@@ -26,6 +26,13 @@ Taking a file back ("Just you", "Just me"), deleting a paper, version, entry or 
 
 Never a file name, never a path on the phone. Older phones ignore all three kinds. A `file_stored` that arrives before its paper or entry waits; a `file_removed` that arrives first stops the later `file_stored`.
 
+Built in V3.18c (`more_data.dart`, `more_writer.dart`, `more_projection.dart`). The writer sends a file event only while the parent is shared (a paper with both and not deleted, a shared mood entry). If not, it sends nothing and returns `false`. On arrival:
+- **`file_stored`** makes a 'down' row, 'waiting', and keeps the event's facts in `facts_json` for V3.18f. If this phone already has the file (the sender itself), nothing happens.
+- **`file_removed`** drops the 'down' row, the file row and the bytes, and deletes a version left empty, making the newest remaining version current. A paper kept "Just you" or a "Just me" entry keeps its files. The sender keeps its 'up' row, because it still has a stored copy to delete (V3.18h).
+- **`file_received`** stamps `receivedAt` on the sender's 'up' row.
+
+Order: `file_removed` leaves the marker `file:<id>`. A parent withdrawn after the event, or deleted on this phone, makes `file_stored` a no-op, and a withdrawal drops that parent's 'down' rows. A v22 phone records the three kinds as seen and changes nothing else.
+
 ## Transfer states (V3.18b, local table `LocalFileTransfers`, schema v23)
 One row per file and direction ('up' or 'down'). States: `waiting`, `working`, `failed`, `done`, `refused`. A failed try waits 30 s, then 2 min, 10 min, 1 h, then 6 h each time after that. `refused` means the file is over the size cap and is never tried again. The table is local only. It is not backed up or exported, and after a restore, transfers start again from the files on disk.
 

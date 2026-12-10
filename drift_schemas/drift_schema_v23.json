@@ -5344,6 +5344,16 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "facts_json",
+            "getter_name": "factsJson",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -6157,7 +6167,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"local_file_transfers\" (\"file_id\" TEXT NOT NULL, \"owner\" TEXT NOT NULL, \"parent_id\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"state\" TEXT NOT NULL DEFAULT 'waiting', \"bytes\" INTEGER NOT NULL, \"tries\" INTEGER NOT NULL DEFAULT 0, \"last_try_at\" INTEGER NULL, \"next_try_at\" INTEGER NULL, \"stored_at\" INTEGER NULL, \"received_at\" INTEGER NULL, \"reason\" TEXT NULL, PRIMARY KEY (\"file_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"local_file_transfers\" (\"file_id\" TEXT NOT NULL, \"owner\" TEXT NOT NULL, \"parent_id\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"state\" TEXT NOT NULL DEFAULT 'waiting', \"bytes\" INTEGER NOT NULL, \"tries\" INTEGER NOT NULL DEFAULT 0, \"last_try_at\" INTEGER NULL, \"next_try_at\" INTEGER NULL, \"stored_at\" INTEGER NULL, \"received_at\" INTEGER NULL, \"reason\" TEXT NULL, \"facts_json\" TEXT NULL, PRIMARY KEY (\"file_id\"));"
         }
       ]
     },

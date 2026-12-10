@@ -121,6 +121,11 @@ export const SILENT_SYNC_EVENTS = new Set([
   "home_photo_removed",
   "home_photo_order",
 
+  // V3.18c: file sync never pushes (redeploy needed; Saba does it)
+  "file_stored",
+  "file_removed",
+  "file_received",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",

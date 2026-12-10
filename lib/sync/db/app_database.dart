@@ -555,6 +555,9 @@ class LocalFileTransfers extends Table {
   DateTimeColumn get storedAt => dateTime().nullable()(); // 'up' only
   DateTimeColumn get receivedAt => dateTime().nullable()(); // 'up' only
   TextColumn get reason => text().nullable()(); // short code, never user text
+  // 'down' only (`V3.18c`): the file facts from the `file_stored` event
+  // (`StoredFileFacts`), never a name or a path on the phone.
+  TextColumn get factsJson => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {fileId};

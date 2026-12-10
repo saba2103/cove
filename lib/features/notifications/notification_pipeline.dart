@@ -539,6 +539,10 @@ class NotificationPipeline {
     'home_photo_set',
     'home_photo_removed',
     'home_photo_order',
+    // V3.18c: file sync never notifies (the function needs a redeploy).
+    'file_stored',
+    'file_removed',
+    'file_received',
   };
 
   final AppDatabase? database;

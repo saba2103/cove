@@ -113,6 +113,11 @@ void main() {
       }
       expect(before['local_expenses'], hasLength(25));
       expect(await db.select(db.localFileTransfers).get(), isEmpty);
+      // V3.18c added `facts_json` inside v23 (no v24).
+      final cols = await db
+          .customSelect("PRAGMA table_info('local_file_transfers');")
+          .get();
+      expect(cols.map((r) => r.data['name']), contains('facts_json'));
 
       final idx = await db.customSelect(
           "SELECT name FROM sqlite_master WHERE type='index' AND "
@@ -360,12 +365,14 @@ void main() {
       expect(await db.select(db.localFileTransfers).get(), isEmpty);
     });
 
-    test('nothing outside tests reads the table yet', () async {
+    test('only the file-event projection (V3.18c) reads the table so far',
+        () async {
       final hits = <String>[];
       for (final f in Directory('lib').listSync(recursive: true)) {
         if (f is! File || !f.path.endsWith('.dart')) continue;
         if (f.path.endsWith('.g.dart') ||
             f.path.endsWith('file_transfers.dart') ||
+            f.path.endsWith('more_projection.dart') ||
             f.path.endsWith('app_database.dart')) {
           continue;
         }

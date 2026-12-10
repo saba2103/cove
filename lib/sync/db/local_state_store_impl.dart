@@ -18,6 +18,7 @@ import '../../v3/spends/budget_months.dart';
 import '../../v3/time/time_data.dart';
 import '../../v3/time/time_projection.dart';
 import '../../v3/more/more_data.dart';
+import '../../v3/more/more_files.dart';
 import '../../v3/more/more_projection.dart';
 import '../../v3/home/home_photo_store.dart';
 import '../local_state_store.dart';
@@ -31,10 +32,16 @@ class LocalStateStoreImpl implements LocalStateStore {
   /// recorded and ignored, as on a v21 phone.
   final HomePhotoStore? homePhotoStore;
 
+  /// Where paper files and mood attachments live (`V3.18c`): a `file_removed`
+  /// deletes the bytes here after the commit. Null (tests, web): only the
+  /// rows change.
+  final MoreFilesRoot? moreFilesRoot;
+
   LocalStateStoreImpl(
     this.db, {
     this.storage = const FlutterSecureStorage(),
     this.homePhotoStore,
+    this.moreFilesRoot,
   });
 
   @override
@@ -2934,6 +2941,33 @@ class LocalStateStoreImpl implements LocalStateStore {
             timestamp: timestamp,
             authorId: authorId,
           );
+          break;
+
+        case MoreEventTypes.fileStored:
+        case MoreEventTypes.fileRemoved:
+        case MoreEventTypes.fileReceived:
+          final gone = await applyMoreFileEvent(
+            db,
+            homeId: homeId,
+            eventType: eventType,
+            payload: payload,
+            timestamp: timestamp,
+          );
+          final root = moreFilesRoot;
+          if (gone.isNotEmpty && root != null) {
+            postCommit = () async {
+              try {
+                final dir = await root();
+                if (dir == null) return;
+                for (final raw in gone) {
+                  final rel = safeMoreRelativePath(raw);
+                  if (rel == null) continue;
+                  final f = moreFileAt(dir, rel);
+                  if (await f.exists()) await f.delete();
+                }
+              } catch (_) {}
+            };
+          }
           break;
 
         case TimeEventTypes.askCreated:
