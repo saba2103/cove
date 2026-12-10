@@ -19,6 +19,7 @@ import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
+import 'package:cove/v3/documents/v3_documents_stack.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/more/export/cove_export.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
@@ -354,7 +355,7 @@ void main() {
           find.textContaining('${V3MorePerfFixtures.paperCount} papers'),
           findsWidgets,
         );
-        expect(find.byKey(V3DocumentsPage.comingUpKey), findsOneWidget);
+        expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
         await bench.scroll('documents_page_scroll_100_papers');
       });
     },

@@ -17,11 +17,10 @@ import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
 import 'paper_lock.dart';
-import 'papers_repository.dart';
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
+import 'v3_documents_stack.dart';
 import 'v3_folder_page.dart';
-import 'v3_paper_item_sheet.dart';
 
 /// "Other papers": shared papers whose folder this phone does not have (a
 /// folder the other phone added). NO-FRAME; flagged in the report.
@@ -34,8 +33,8 @@ const String kDocumentsFootLine = "Locked with your phone's lock. You pick who s
 /// Cove v3 **Documents** (`V3.8h` item 1, Figma 486:33563; day one 486:36175).
 ///
 /// The phone's lock runs first; nothing of the papers shows until it opens.
-/// Then: the count, "Coming up" (within 90 days or past, soonest first),
-/// "Folders" with "Edit" (rename, reorder, add), and the foot line. Leaving
+/// Then the count and due line, the folder stack (`V3.19a`, 692:44177; due
+/// dates show on the folders' tabs, nowhere else) and the foot line. Leaving
 /// Documents locks it again.
 class V3DocumentsPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/more/documents';
@@ -43,7 +42,6 @@ class V3DocumentsPage extends ConsumerStatefulWidget {
   static const ValueKey<String> plusKey = ValueKey('v3_documents_plus');
   static const ValueKey<String> backKey = ValueKey('v3_documents_back');
   static const ValueKey<String> countKey = ValueKey('v3_documents_count');
-  static const ValueKey<String> comingUpKey = ValueKey('v3_documents_coming_up');
   static const ValueKey<String> editFoldersKey = ValueKey('v3_documents_edit_folders');
   static const ValueKey<String> footKey = ValueKey('v3_documents_foot');
   static const ValueKey<String> dayOneKey = ValueKey('v3_documents_day_one');
@@ -121,10 +119,6 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
         V3FolderPage.push(context, folderId: folderId, hasBottomNav: widget.hasBottomNav, onSelectNavPlace: widget.onSelectNavPlace),
       );
 
-  void _openPaper(BuildContext context, String paperId) => unawaited(
-        V3PaperItem.open(context, paperId),
-      );
-
   Widget _buildPage(BuildContext context, Widget? bottomBar) {
     final papers = ref.watch(v3VisiblePapersProvider).value;
     final folders = ref.watch(v3DocFoldersProvider).value;
@@ -143,14 +137,20 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
     if (papers.isEmpty) return _dayOne(context, bottomBar);
 
     final today = ref.watch(homeClockNowProvider);
-    final counts = ref.watch(v3PaperFolderCountsProvider).value ?? const {};
-    final soon = ref.watch(v3PapersComingUpProvider).value ?? const <LocalPaper>[];
-    final known = {for (final f in folders) f.id};
-    final other = papers.where((p) => !known.contains(p.folderId)).toList();
+    final viewer = ref.watch(v3PaperViewerIdProvider);
+    final due = papersDue(papers, viewerId: viewer, today: today).length;
+    final stack = docStackFolders(
+      folders: folders,
+      papers: papers,
+      viewerId: viewer,
+      today: today,
+      extra: (id: kOtherPapersFolderId, name: kOtherPapersFolderName),
+    );
 
     Widget sorted(double order, Widget child) =>
         Semantics(sortKey: OrdinalSortKey(order), container: true, explicitChildNodes: true, child: child);
 
+    final line = paperStackCountLine(papers.length, due);
     final header = sorted(
       1,
       _header(
@@ -164,73 +164,38 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
         ),
         sub: V3InlineMonoText(
           key: V3DocumentsPage.countKey,
-          text: paperCountLine(papers.length),
+          text: line,
           proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
           monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
         ),
       ),
     );
 
-    final soonRows = [
-      for (var i = 0; i < soon.length; i++) _comingUpRow(context, soon[i], today, last: i == soon.length - 1),
-    ];
-
-    final folderRows = <Widget>[
-      for (final f in folders)
-        _folderRow(context, id: f.id, name: f.name, count: counts[f.id] ?? PaperFolderCount.zero),
-      if (other.isNotEmpty)
-        _folderRow(
-          context,
-          id: kOtherPapersFolderId,
-          name: kOtherPapersFolderName,
-          count: PaperFolderCount(
-            papers: other.length,
-            private: other.where((p) => p.visibility == 'justOwner').length,
-          ),
-        ),
-    ];
-
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (soon.isNotEmpty)
-          sorted(
-            2,
-            Column(
-              key: V3DocumentsPage.comingUpKey,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                V3Section(label: 'Coming up', readout: '${soon.length}'),
-                ...soonRows,
-                const SizedBox(height: V3Space.lg + V3Space.xs),
-              ],
-            ),
-          ),
+        sorted(2, V3DocStack(folders: stack, onOpen: (id) => _openFolder(context, id))),
+        const SizedBox(height: V3Space.lg),
         sorted(
           3,
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              V3Section(
-                label: 'Folders',
-                trailing: V3Button.quiet(
-                  key: V3DocumentsPage.editFoldersKey,
-                  label: 'Edit',
-                  semanticLabel: 'Edit folders',
-                  onPressed: () => unawaited(V3EditFoldersSheet.show(context)),
-                ),
-              ),
-              ...folderRows,
-            ],
-          ),
-        ),
-        const SizedBox(height: V3Space.gridGap),
-        sorted(
-          4,
           Text(
             kDocumentsFootLine,
             key: V3DocumentsPage.footKey,
             style: V3Text.small.copyWith(color: V3Colors.graphite),
+          ),
+        ),
+        // NO-FRAME (V3.19a): 692:44177 drops the "Folders" section and its
+        // "Edit"; until V3.19c says where Edit folders opens from, a quiet
+        // link under the foot line keeps it reachable.
+        sorted(
+          4,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: V3Button.quiet(
+              key: V3DocumentsPage.editFoldersKey,
+              label: 'Edit folders',
+              onPressed: () => unawaited(V3EditFoldersSheet.show(context)),
+            ),
           ),
         ),
       ],
@@ -245,54 +210,6 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
       bottomBar: bottomBar,
       header: header,
       body: body,
-    );
-  }
-
-  Widget _comingUpRow(BuildContext context, LocalPaper p, DateTime today, {required bool last}) {
-    final ends = parsePaperDate(p.endsOn)!;
-    final days = paperDaysLeft(ends, today);
-    final line = paperComingUpLine(p, today: today);
-    final date = Text(
-      paperDayMonth(ends),
-      style: V3Text.monoSmall.copyWith(
-        fontWeight: FontWeight.w400,
-        color: paperIsUrgent(days) ? V3Colors.burnt : V3Colors.ink,
-      ),
-    );
-    return V3Row(
-      key: V3DocumentsPage.comingUpRowKey(p.id),
-      title: p.name,
-      leading: SizedBox(width: V3Size.iconPlate + V3Space.gridGap + V3Space.xs, child: date),
-      subLine: line,
-      subLineWidget: V3InlineMonoText(
-        text: line,
-        proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-        monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
-      ),
-      trailing: _chevron,
-      showSeparator: !last,
-      semanticLabel: '${p.name}, ${paperDateSemantics(p, ends, days)}. $line',
-      excludeSemanticsWhenLabeled: true,
-      onTap: () => _openPaper(context, p.id),
-    );
-  }
-
-  Widget _folderRow(BuildContext context, {required String id, required String name, required PaperFolderCount count}) {
-    final line = folderCountLine(count.papers, count.private);
-    return V3Row(
-      key: V3DocumentsPage.folderRowKey(id),
-      title: name,
-      leadingIcon: V3Icons.of(V3IconKey.folder, size: V3Space.pageMargin, color: V3Colors.ink, excludeFromSemantics: true),
-      subLine: line,
-      subLineWidget: V3InlineMonoText(
-        text: line,
-        proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-        monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
-      ),
-      trailing: _chevron,
-      semanticLabel: '$name, $line',
-      excludeSemanticsWhenLabeled: true,
-      onTap: () => _openFolder(context, id),
     );
   }
 
@@ -342,13 +259,6 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
     );
   }
 }
-
-final Widget _chevron = V3Icons.of(
-  V3IconKey.chevronRight,
-  size: V3Size.addHeaderChevron,
-  color: V3Colors.midMark,
-  excludeFromSemantics: true,
-);
 
 /// "Edit" on Folders: rename, reorder and add a folder.
 // NO-FRAME: the frame shows only the "Edit" link; this sheet is built from

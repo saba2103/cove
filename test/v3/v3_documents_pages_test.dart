@@ -22,6 +22,7 @@ import 'package:cove/v3/documents/papers_repository.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
+import 'package:cove/v3/documents/v3_documents_stack.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/documents/v3_paper_item_sheet.dart';
 import 'package:cove/v3/documents/v3_paper_view.dart';
@@ -386,7 +387,7 @@ void main() {
       );
       await _pump(tester, phone, opener);
       await _tap(tester, find.text('Open'));
-      expect(find.byKey(V3DocumentsPage.comingUpKey), findsOneWidget);
+      expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
       expect(phone.lock.prompts, 1);
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await _settle(tester);
@@ -401,43 +402,41 @@ void main() {
       final saba = await _Phone.create(tester);
       await _pump(tester, saba, const V3DocumentsPage(hasBottomNav: false));
       // 19 papers in the fixture; Ancy's 2 private ones never count for Saba.
-      expect(find.text('17 papers · locked'), findsOneWidget);
+      // Due (30 days or past): the laptop and the PUC.
+      expect(find.text('17 papers · 2 due'), findsOneWidget);
       expect(find.byKey(V3DocumentsPage.folderRowKey('doc_folder:$_home:ids')), findsOneWidget);
-      expect(find.text('4 papers · 1 private'), findsOneWidget); // IDs
-      expect(find.text('3 papers · 1 private'), findsOneWidget); // Insurance
-      expect(find.text('1 paper · 1 private'), findsOneWidget); // Work
+      expect(find.byKey(V3DocStack.lockKey('doc_folder:$_home:ids')), findsOneWidget);
+      expect(find.byKey(V3DocStack.lockKey('doc_folder:$_home:home')), findsNothing);
       expect(find.text(kDocumentsFootLine), findsOneWidget);
+      // The dates show on the tabs only ("Coming up" is gone).
+      expect(find.text('Coming up'), findsNothing);
+      expect(find.text('14 Oct'), findsOneWidget);
+      expect(find.text('22 Nov'), findsNothing, reason: '32 days away');
 
       final ancy = await _Phone.create(tester, viewer: _ancy);
       await _pump(tester, ancy, const V3DocumentsPage(hasBottomNav: false));
       // Saba's 3 private papers never count for Ancy.
-      expect(find.text('16 papers · locked'), findsOneWidget);
+      expect(find.text('16 papers · 2 due'), findsOneWidget);
     });
 
-    _tw('Coming up: within 90 days or past, soonest first, with the days', (tester) async {
+    _tw('a folder opens its page; it is one button with its words', (tester) async {
       final phone = await _Phone.create(tester);
       final handle = tester.ensureSemantics();
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
-      final ids = ['paper_laptop', 'paper_puc', 'paper_car_insurance', 'paper_fridge'];
-      final ys = [for (final id in ids) tester.getTopLeft(find.byKey(V3DocumentsPage.comingUpRowKey(id))).dy];
-      expect([...ys]..sort(), ys);
-      expect(find.text('Renews in 32 days. Cove reminds you both.'), findsOneWidget);
-      expect(find.text('Ends in 54 days.'), findsOneWidget);
-      expect(find.text('Ran out on 14 Oct 2026.'), findsOneWidget);
-      // Rent ends in 102 days: not coming up.
-      expect(find.byKey(V3DocumentsPage.comingUpRowKey('paper_rent')), findsNothing);
-      // The screen reader hears the days, not only the colour.
       expect(
-        tester.getSemantics(find.byKey(V3DocumentsPage.comingUpRowKey('paper_car_insurance'))),
+        tester.getSemantics(find.descendant(
+          of: find.byKey(V3DocStack.folderKey('doc_folder:$_home:vehicle')),
+          matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true),
+        )),
         matchesSemantics(
-          label: 'Car insurance, Renews 22 Nov 2026, in 32 days. Renews in 32 days. Cove reminds you both.',
+          label: 'Vehicle, 2 papers, next due 14 Oct',
           isButton: true,
           hasTapAction: true,
-          hasEnabledState: true,
-          isEnabled: true,
         ),
       );
       handle.dispose();
+      await _tap(tester, find.byKey(V3DocStack.nameKey(_insurance)));
+      expect(find.byType(V3FolderPage), findsOneWidget);
     });
 
     _tw('day one when the viewer has no papers', (tester) async {
@@ -1011,11 +1010,13 @@ void main() {
     // Documents does not change with the money states; each is built as a
     // fixture day and checked for its own lines.
     final states = <String, (DateTime, V3MoreFixture Function(), String)>{
-      'Today': (V3MoreFixture.now, V3MoreFixture.today, 'Renews in 32 days. Cove reminds you both.'),
+      // V3.19a: the due dates moved onto the folder tabs; each day checks
+      // the header's count (car insurance, 22 Nov, enters the 30 days on 23 Oct).
+      'Today': (V3MoreFixture.now, V3MoreFixture.today, '17 papers · 2 due'),
       'Day one': (V3MoreFixture.now, V3MoreFixture.dayOne, 'Papers, safe and findable'),
-      'Missed a payment': (DateTime(2026, 10, 5, 9), V3MoreFixture.today, 'Ends in 70 days.'),
-      'Over budget': (DateTime(2026, 10, 25, 9), V3MoreFixture.today, 'Renews in 28 days. Cove reminds you both.'),
-      'Month end': (DateTime(2026, 10, 31, 9), V3MoreFixture.today, 'Renews in 22 days. Cove reminds you both.'),
+      'Missed a payment': (DateTime(2026, 10, 5, 9), V3MoreFixture.today, '17 papers · 2 due'),
+      'Over budget': (DateTime(2026, 10, 25, 9), V3MoreFixture.today, '17 papers · 3 due'),
+      'Month end': (DateTime(2026, 10, 31, 9), V3MoreFixture.today, '17 papers · 3 due'),
     };
     for (final e in states.entries) {
       _tw('five states: ${e.key}', (tester) async {
@@ -1058,7 +1059,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    _tw('screen reader order on Documents: header, Coming up, Folders, foot', (tester) async {
+    _tw('screen reader order on Documents: header, the folders top down, foot', (tester) async {
       final phone = await _Phone.create(tester);
       final handle = tester.ensureSemantics();
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
@@ -1072,9 +1073,10 @@ void main() {
 
       walk(tester.getSemantics(find.byKey(V3DocumentsPage.pageKey)));
       int at(String s) => order.indexWhere((l) => l.contains(s));
-      expect(at('Documents'), lessThan(at('Coming up')));
-      expect(at('Coming up'), lessThan(at('Folders')));
-      expect(at('Folders'), lessThan(at(kDocumentsFootLine)));
+      expect(at('Documents'), lessThan(at('IDs, 4 papers')));
+      expect(at('IDs, 4 papers'), lessThan(at('Insurance, 3 papers')));
+      expect(at('Insurance, 3 papers'), lessThan(at('Warranties, 2 papers, next due 1 May')));
+      expect(at('Warranties, 2 papers'), lessThan(at(kDocumentsFootLine)));
       handle.dispose();
     });
   });
@@ -1099,15 +1101,6 @@ void main() {
         expect(v.showChevron, isFalse);
       }
       expect(find.byType(V3SecureScope), findsWidgets);
-    });
-
-    _tw('opens over Documents from Coming up', (tester) async {
-      final phone = await _Phone.create(tester);
-      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
-      await _tap(tester, find.text('Car insurance').first);
-      expect(find.byType(V3ItemSheet), findsOneWidget);
-      expect(find.byType(V3DocumentsPage), findsOneWidget);
-      expect(find.byKey(V3PaperView.pageKey), findsOneWidget);
     });
 
     _tw('the pencil makes the same sheet Edit paper; Save lands on the view', (tester) async {

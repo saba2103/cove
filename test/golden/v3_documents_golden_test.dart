@@ -18,6 +18,7 @@ import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -54,6 +55,7 @@ List<Override> documentsGoldenOverrides(
   String? filesMime,
   PaperPdfRenderer? pdfRenderer,
   bool filesArrived = false,
+  DateTime? now,
 }) {
   final you = viewerId == V3MoreFixture.youId;
   // V3.18f: the other person's files are on this phone only once they have
@@ -65,7 +67,7 @@ List<Override> documentsGoldenOverrides(
   return [
     authProvider.overrideWith(() => _Auth(viewerId)),
     activeHomeIdProvider.overrideWith(_HomeId.new),
-    homeClockNowProvider.overrideWithValue(V3MoreFixture.now),
+    homeClockNowProvider.overrideWithValue(now ?? V3MoreFixture.now),
     v3HomeHeaderProvider.overrideWithValue(
       V3HomeHeaderData(
         viewer: V3AvatarPerson(name: you ? 'Saba' : 'Ancy'),
@@ -100,6 +102,26 @@ List<Override> documentsGoldenOverrides(
       ]),
     ),
   ];
+}
+
+/// V3.19a: a day when three folders have a paper due (Insurance, Vehicle,
+/// Warranties), as in 692:44177.
+final DateTime kDocumentsDueDay = DateTime(2026, 10, 25, 9);
+
+/// V3.19a: today's papers with no date inside 90 days (no due tabs).
+V3MoreFixture documentsNoDueFixture() {
+  final t = V3MoreFixture.today();
+  return V3MoreFixture(
+    lists: t.lists,
+    items: t.items,
+    moodEntries: t.moodEntries,
+    goodThings: t.goodThings,
+    moodAttachments: t.moodAttachments,
+    folders: t.folders,
+    papers: [for (final p in t.papers) p.endsOn == null ? p : p.copyWith(endsOn: const Value('2030-01-01'))],
+    paperVersions: t.paperVersions,
+    paperFiles: t.paperFiles,
+  );
 }
 
 /// A photo of a page: white paper, a heading bar and lines of text.
@@ -152,8 +174,11 @@ void main() {
   const widths = [Size(393, 852), Size(320, 700)];
   final today = V3MoreFixture.today();
   final cases = <String, (Widget, List<Override>)>{
-    // 486:33563
-    'v3_documents': (const V3DocumentsPage(), documentsGoldenOverrides(today)),
+    // 692:44177 (V3.19a): the stack with due tabs; on 25 Oct car insurance
+    // (22 Nov) is inside the 30 days too, so three folders carry a date.
+    'v3_documents': (const V3DocumentsPage(), documentsGoldenOverrides(today, now: kDocumentsDueDay)),
+    // V3.19a: the stack with no due tabs.
+    'v3_documents_no_due': (const V3DocumentsPage(), documentsGoldenOverrides(documentsNoDueFixture())),
     // 486:33676
     'v3_documents_insurance': (
       const V3FolderPage(folderId: 'doc_folder:${V3MoreFixture.homeId}:insurance'),

@@ -133,6 +133,12 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - **Add a paper.** Each "Take a photo" or "Pick a file" adds a page, listed as "Page N · PDF/Photo" with a remove button. A picked file's name suggests the paper name until you type one. "Just you" is the default (decision 5). "Runs out on" is optional. Closing with anything entered asks "Discard this?". In renew mode the sheet is "Add the new policy": pages and date only.
 - **Pickers.** `image_picker` (camera, 2,000 px, quality 85) deletes its cache copy; `file_picker` (PDF, JPG, PNG, `withData`) has its cache cleared right after reading.
 
+## Documents stack (V3.19a, frames 692:44177, 692:44459; change log 03 and 76)
+- **The page is a stack of folders**, one per folder in `local_doc_folders` in order, then "Other papers" when a shared paper's folder is not on this phone. Measures from the prototype `DK`: tab 32 (name centred, 16 from the left), 70 between folder tops, the count 44 from the folder top and 16 from the right, the last folder's body 72, folder corners 12. At large text the tab and the strip grow to fit their text; the tab name ellipsizes rather than run under the due tab.
+- **Due** (PROPOSED, Saba to confirm): a paper is due when it has ended or ends within 30 days (`kPaperUrgentDays`, the first reminder), the same window as the More card's "N due". The header says "N papers · M due" (no due part at 0). A folder's due tab shows the earliest due date; the date shows nowhere else on the page. The 90-day "Coming up" rule stays only for the Home Documents widget.
+- **Lock** on a folder when the viewer has a "Just you" paper in it. The other person's private papers never reach this phone, so they never count or show a lock.
+- **Edit folders** has no place in 692:44177; a quiet "Edit folders" link under the foot line keeps the V3.8h sheet reachable until V3.19c (NO-FRAME).
+
 ## Photo previews (V3.10f, no frame)
 - One full-screen viewer for every photo (`V3PhotoViewerPage`): Mood's photo and a photo paper's pages. Ink ground, Close top left (the back pattern), swipe down or Back closes, no share. Decrypted bytes stay in memory; nothing decrypted is written.
 - A paper's page previews its file in place: photos on a white card (strip with "Page N of M" and dots when several), a PDF as a card with its first page when a renderer is present (`pdfrx` is). The other phone keeps "The file is on <name>'s phone."

@@ -49,6 +49,12 @@ String _inDays(int n) => n == 1 ? 'in 1 day' : 'in $n days';
 /// "19 papers · locked" (486:33563).
 String paperCountLine(int n) => '$n ${n == 1 ? 'paper' : 'papers'} · locked';
 
+/// "19 papers · 3 due" over the stack (692:44177); no due part when none is.
+String paperStackCountLine(int n, int due) {
+  final base = '$n ${n == 1 ? 'paper' : 'papers'}';
+  return due == 0 ? base : '$base · $due due';
+}
+
 /// "4 papers · 1 private" (486:33563); an empty folder says "Empty"
 /// (prototype).
 String folderCountLine(int papers, int private) {

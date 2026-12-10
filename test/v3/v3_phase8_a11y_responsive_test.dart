@@ -540,23 +540,20 @@ void main() {
       h.dispose();
     });
 
-    testWidgets('Documents: coming-up rows read the date state in words and '
-        'days, then the folders with their counts', (tester) async {
+    testWidgets('Documents: each folder in the stack reads its count and '
+        'its next due date (V3.19a)', (tester) async {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_documents_page'), size: tall);
       _expectInOrder(_traversal(tester), [
         _is('Back'),
         _is('Documents'),
         _is('Add a paper'),
-        _is('Coming up'),
-        _starts('Laptop warranty, Ran out 1 May 2026, 173 days ago.'),
-        _starts('Pollution certificate, Ran out 14 Oct 2026, 7 days ago.'),
-        _starts('Car insurance, Renews 22 Nov 2026, in 32 days.'),
-        _starts('Fridge warranty, Ends 14 Dec 2026, in 54 days.'),
-        _is('Folders'),
+        _is('IDs, 4 papers'),
+        _is('Insurance, 3 papers'),
+        _is('Vehicle, 2 papers, next due 14 Oct'),
+        _is('Warranties, 2 papers, next due 1 May'),
+        _is("Locked with your phone's lock. You pick who sees each paper."),
         _is('Edit folders'),
-        _is('IDs, 4 papers · 1 private'),
-        _is('Warranties, 2 papers'),
       ]);
       h.dispose();
     });
@@ -893,15 +890,12 @@ void main() {
             .value,
         'Meh, 30 out of 100',
       );
-      // Every dated paper in Coming up says how many days.
+      // V3.19a: a black due tab is also said in words on its folder.
       await _pumpSurface(tester, byId('v3_documents_page'), size: tall);
       final dated = _traversal(
         tester,
-      ).where((l) => RegExp(r'^[^,]+, (Ran out|Renews|Ends) ').hasMatch(l));
-      expect(dated, hasLength(4));
-      for (final l in dated) {
-        expect(l, matches(RegExp(r'(in \d+ days?|\d+ days? ago|today)')));
-      }
+      ).where((l) => l.contains(', next due '));
+      expect(dated, hasLength(2));
       await _pumpSurface(tester, byId('v3_todo_goa_packing'), size: tall);
       expect(_traversal(tester), contains('2 of 4 done'));
       h.dispose();
@@ -967,8 +961,23 @@ void main() {
       final f = _longPaperNames();
       for (final size in _kWidths) {
         final view = Size(size.width, 3000);
+        // V3.19a: on the stack a folder's tab ellipsizes its name (the
+        // prompt allows it); the folder's button still reads it whole.
+        final h = tester.ensureSemantics();
+        await _pumpPage(
+          tester,
+          const V3DocumentsPage(hasBottomNav: false),
+          documentsGoldenOverrides(f),
+          size: view,
+        );
+        expect(tester.takeException(), isNull, reason: 'Documents @ $size');
+        expect(
+          find.bySemanticsLabel(RegExp('^${RegExp.escape(_kLongName)}, 3 papers')),
+          findsOneWidget,
+          reason: 'Documents @ $size',
+        );
+        h.dispose();
         for (final (name, page) in <(String, Widget)>[
-          ('Documents', const V3DocumentsPage(hasBottomNav: false)),
           (
             'Folder',
             const V3FolderPage(folderId: _insurance, hasBottomNav: false),

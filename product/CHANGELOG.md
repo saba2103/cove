@@ -4,6 +4,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.10] — in progress
+
+### Changed
+- **Phase 19 (`V3.19a`): the Documents stack, as the frame shows it (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - Documents is a filing drawer: one white folder per folder you made, stacked and overlapping, each with its name on a tab and its count on the right ("3 papers", "Empty" when none). A small lock shows when you keep a "Just you" paper in it.
+    - A folder with a paper that runs out soon carries a black tab on the right with the earliest date ("22 Nov"). That is the only place the date shows on this page: the "Coming up" list and the "Folders" list are gone.
+    - The header reads "19 papers · 3 due". "Due" means ended or ending within 30 days, the same as the More card (PROPOSED).
+    - The foot line ("Locked with your phone's lock. You pick who sees each paper.") sits 24 below the stack. **Edit folders** is a quiet link under it until V3.19c builds its page (NO-FRAME).
+    - Each folder is one button for a screen reader: "Insurance, 3 papers, next due 22 Nov". Tapping it still opens the folder page (V3.19b opens it in place).
+  - *Under the Hood*:
+    - New `lib/v3/documents/v3_documents_stack.dart`: `V3DocStack` (drawn with a `CustomPainter` from the prototype's `dkSvg` path), `V3DocStackMetrics` (tab 32, step 70, count at 44, last body 72; the tab and strip grow with large text so nothing touches), `docStackFolders()` and `papersDue()`.
+    - `paperStackCountLine()` in `documents_copy.dart`. Counts follow `paperVisibleTo` as before (the other person's "Just them" papers never count).
+    - Tests: `test/v3/v3_documents_stack_test.dart` (spacing and heights read from the render, due/no due/lock/empty, 8 and 12 folders, 200% on 320 x 568). Goldens `v3_documents` (now on 25 Oct, three due tabs) and the new `v3_documents_no_due`, at 393 and 320, 1x and 2x. The Phase 8 Documents tests now read the stack instead of "Coming up".
+
 ## [3.1.0-alpha.9] — 2026-12-11
 
 ### Release Summary — Cove 3.1.0-alpha.9 (`3.1.0-alpha.9+23`, display `v3.1-alpha.9`)
