@@ -4,7 +4,28 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.9] — in progress
+## [3.1.0-alpha.9] — 2026-12-11
+
+### Release Summary — Cove 3.1.0-alpha.9 (`3.1.0-alpha.9+23`, display `v3.1-alpha.9`)
+- **Outcome**:
+  - **Papers shared with both of you now reach the other phone with their files**, and so do **Mood photos and voice notes on days you share**. Every file is sealed on this phone before it leaves. It goes through a private store that sees only sealed bytes under a random name, and is removed from the store once the other phone has it.
+  - **"Just you" papers and "Just me" days never leave the phone**, files included.
+  - **Taking something back or deleting it removes the stored copy**: making a paper "Just you" or a day "Just me", deleting a paper, a version, a day or a file, Leave and Delete everything. The other phone loses what it was no longer shown.
+  - **A quiet line says when a file is on the move**: "Sending", "On its way", "Couldn't send. Try again" or, for a file over 10 MB, "Stays on this phone". When all is well, nothing shows.
+  - **The old "never leaves this phone" words are corrected**: on a shared day the Mood photo and voice note lines say only the two of you can see or hear it; a "Just me" day still says it stays on this phone; the Privacy page says the same.
+  - The first start after the update sends the files of papers and days already shared (PROPOSED, switch `kUploadExistingMoodFiles` for Mood).
+  - **Still to come in 3.1:** Documents, Accounts, Mood, To-do and the empty states (Phase 19); joining, sign-up and Delete everything's confirmation from the other phone (Phase 20).
+- **Under the Hood**:
+  - Version `3.1.0-alpha.9+23`, `kCoveCurrentAppVersion = '3.1.0-alpha.9'`; About reads `Cove v3.1-alpha.9 (23) · Designed for Two`, Profile `v3.1-alpha.9`. `tool/check_version.dart` passes.
+  - Database schema **v23**: one new local-only table, `local_file_transfers`. No existing column changes. It is in no backup and no export.
+  - Supabase: `supabase/migrations/20261210000000_v3_file_sync.sql` (one private bucket `cove-files` and its rules) is **NOT APPLIED**. Saba runs it by hand, and redeploys `notify-partner` for the three new silent kinds (`file_stored`, `file_removed`, `file_received`). Until then uploads fail quietly and files stay on the phone ("Couldn't send. Try again").
+  - The changes are V3.18a to V3.18j (below). V3.18k adds `test/v3/v3_alpha9_release_data_test.dart`. It takes two copies of the lived-in v22 phone, each holding only its own files, and checks:
+    - v22 upgrades to v23 with every row and file kept.
+    - Documents, a shared paper, a "Just you" paper, and Mood on a shared and a "Just me" day are drawn on both copies before the pass, after the pass and after the sync.
+    - Each phone sends 8 paper files and 14 Mood files through a fake bucket that applies the SQL rules, and receives the other's. Each file arrives byte-identical and sealed, nothing private moves, and the bucket ends empty.
+    - The only screen changes are the V3.18i lines, and the partner's file arriving in place of "The file is on <name>'s phone.".
+
+    It also adds `test/compare/v3_18k_unframed_render.dart`. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA9.md`](./ROLLOUT_V3_1_ALPHA9.md).
 
 ### Added
 - **Phase 18 (`V3.18a`): file sync storage bucket and rules, not applied (`Dec 10, 2026`)**:

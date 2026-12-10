@@ -402,6 +402,9 @@ const _wording = <String>{
   'Mood photos and voice notes on days only you see',
   // V3.18i, Delete everything and Leave (PROPOSED, NO-FRAME).
   'Some files could not be removed from the server while you were offline.',
+  // V3.18k, the release label only.
+  '3.1.0-alpha.9',
+  'Cove v3.1-alpha.9 (23) · Designed for Two',
 };
 
 /// New literals that never reach the screen: SQL, codes, the bucket name
