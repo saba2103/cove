@@ -52,6 +52,7 @@ These relay migrations are checked in but **not applied** to live Supabase yet. 
 | [`migrations/20261204000000_v3_time_events.sql`](./migrations/20261204000000_v3_time_events.sql) | Time |
 | [`migrations/20261205000000_v3_more_events.sql`](./migrations/20261205000000_v3_more_events.sql) | More (Mood, Documents, to-do estimates) |
 | [`migrations/20261206000000_v3_invite_links.sql`](./migrations/20261206000000_v3_invite_links.sql) | Invite link (`V3.10h`): a new table and four functions, not only indexes |
+| [`migrations/20261210000000_v3_file_sync.sql`](./migrations/20261210000000_v3_file_sync.sql) | File sync (`V3.18a`): the private Storage bucket `cove-files` and its three rules. Until it is run, uploads fail and files stay on the phone. Read [`product/FILE_SYNC.md`](../product/FILE_SYNC.md) first; optional check on a scratch project: [`tests/file_sync_policies_test.sql`](./tests/file_sync_policies_test.sql) |
 
 `notify-partner` also needs a redeploy for the v3 silent event lists (see §5).
 

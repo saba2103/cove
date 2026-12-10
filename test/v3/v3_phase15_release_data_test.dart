@@ -42,6 +42,8 @@ import '../helpers/phase12_figures.dart';
 import '../helpers/phase15_figures.dart';
 
 const String _base = '526a3721'; // release 3.1.0-alpha.5
+// Pinned end (V3.18a): Phase 18 adds a Supabase migration.
+const String _end = '219079e9'; // release 3.1.0-alpha.6
 
 typedef _Dump = Map<String, List<Map<String, Object?>>>;
 
@@ -129,6 +131,7 @@ void main() {
           'diff',
           '--name-only',
           _base,
+          _end,
           '--',
           'lib/sync/db',
           'drift_schemas',

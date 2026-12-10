@@ -4,6 +4,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.9] — in progress
+
+### Added
+- **Phase 18 (`V3.18a`): file sync storage bucket and rules, not applied (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - Nothing changes on the phone yet. This prepares the server side so papers' files and Mood photos and voice notes can reach the other phone, sealed, in later Phase 18 prompts.
+  - *Under the Hood*:
+    - New `supabase/migrations/20261210000000_v3_file_sync.sql` (**NOT APPLIED**): a private Storage bucket `cove-files` (11 MB a file, `application/octet-stream` only) and three rules on `storage.objects` for that bucket only. A signed-in member of the home named in `<home_id>/<lowercase uuid>` may read, add and remove. There is no update rule and nothing for anon. It is idempotent and touches no data, with a rollback in comments.
+    - `supabase/tests/file_sync_policies_test.sql`: checks to run by hand on a scratch project (member, other home, bad name, anon, no update); everything rolls back.
+    - Design note [`FILE_SYNC.md`](./FILE_SYNC.md): the flow, event shapes, transfer states, what the server sees, limits, offline, the PROPOSED choices and their switches, and Saba's four manual steps. `supabase/README.md` lists the migration.
+    - `test/v3/v3_file_sync_migration_test.dart` reads the SQL. The Phase 10 to 17 release tests that diff `supabase/` now stop at their own release commit (Phase 10 and 11 at alpha.8, Phase 14 to 17 at the next alpha), so Phase 18 changes do not fail them.
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

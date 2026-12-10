@@ -1112,7 +1112,9 @@ void main() {
     // added below and to the release notes.
     final committed = await Process.run(
       'git',
-      ['diff', '--name-only', '71e8c1ef', 'HEAD', '--', 'supabase'],
+      // Pinned to the alpha.8 release (V3.18a): Phase 18 adds its own
+      // migration, checked by v3_file_sync_migration_test.dart.
+      ['diff', '--name-only', '71e8c1ef', 'f5473cd8', '--', 'supabase'],
     );
     expect(committed.exitCode, 0, reason: '${committed.stderr}');
     expect(
@@ -1126,7 +1128,8 @@ void main() {
     // Nothing more waiting in the working tree.
     final pending = await Process.run(
       'git',
-      ['status', '--porcelain', '--untracked-files=all', '--', 'supabase'],
+      ['status', '--porcelain', '--untracked-files=all', '--',
+        'supabase/migrations/20261206000000_v3_invite_links.sql'],
     );
     expect((pending.stdout as String).trim(), isEmpty);
 

@@ -721,7 +721,8 @@ void main() {
   test('4. Phase 11 relay files: no migration; notify-partner changed for '
       'home_photo_order (none applied from here)', () {
     final r = Process.runSync('git', [
-      'diff', '--name-only', '7f6e5d03', '--', 'supabase/migrations', 'supabase/functions',
+      // Pinned to the alpha.8 release (V3.18a adds a Phase 18 migration).
+      'diff', '--name-only', '7f6e5d03', 'f5473cd8', '--', 'supabase/migrations', 'supabase/functions',
     ]);
     expect(r.exitCode, 0, reason: '${r.stderr}');
     final changed = (r.stdout as String).split('\n').where((l) => l.trim().isNotEmpty).toSet();

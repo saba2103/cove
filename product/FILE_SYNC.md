@@ -1,0 +1,64 @@
+# File sync (Phase 18)
+
+*10 Dec 2026, V3.18a.* How a paper's files and a Mood entry's photos and voice notes reach the other phone. The server works like the event relay: it holds sealed bytes for a short time and never a name, a kind or a meaning.
+
+## What travels
+- **Papers:** every file of every version of a paper shared with both. A "Just you" paper never uploads anything.
+- **Mood:** photos and voice notes on a shared entry. A "Just me" entry never uploads anything.
+- Web has no files (`cove_private` is null there), so none of this runs on web.
+
+## The flow
+1. **Seal.** Files are already sealed on disk (`CVF1` + 12-byte nonce + AES-256-GCM, key from the home key, label `cove-paper-files/v1`, `paper_crypto.dart`). The sealed bytes are uploaded unchanged. Nothing is opened to send it.
+2. **Upload.** The sender's `FileSyncService` puts the bytes in the private bucket `cove-files` under `<home_id>/<file_id>`. The file id is a random lowercase UUID, the same id as the local `LocalPaperFiles` or `LocalMoodAttachments` row.
+3. **`file_stored` event.** Once the upload succeeds, an encrypted event through `home_events` tells the other phone what the file belongs to and where it is.
+4. **Download.** The partner's phone creates a 'down' transfer, downloads the bytes, checks the size against the event and `PaperCrypto.isSealed`, and writes them sealed into `cove_private`.
+5. **`file_received` event.** The partner's phone confirms it has the file.
+6. **Delete the stored copy.** On `file_received` the sender removes the object (PROPOSED 1). The 'up' row stays 'done' with `receivedAt`, as the record that the partner has it.
+
+Taking a file back ("Just you", "Just me"), deleting a paper, version, entry or attachment, **Leave** and **Delete everything** all remove the stored copy (`file_removed`, then delete the object). Delete everything calls `FileSyncService.deleteAllStoredForHome(homeId)`; Phase 20 adds the other phone's confirmation.
+
+## Event shapes (V3.18c, encrypted like every event, all silent for push)
+| Kind | Payload |
+|---|---|
+| `file_stored` | `file_id`, `owner` ('paper' or 'mood'), `parent_id`, `position`, `bytes`, `mime`, `remote_name` (`<home_id>/<file_id>`), `added_at`; for a paper also `version_id`, `version_added_at`, `version_ends_on`, `is_current`; for Mood also `kind` ('photo' or 'voice') |
+| `file_removed` | `file_id` (and `version_id` when a paper version is emptied) |
+| `file_received` | `file_id`, written by the phone that stored the download |
+
+Never a file name, never a path on the phone. Older phones ignore all three kinds. A `file_stored` that arrives before its paper or entry waits; a `file_removed` that arrives first stops the later `file_stored`.
+
+## Transfer states (V3.18b, local table `LocalFileTransfers`, schema v23)
+One row per file and direction ('up' or 'down'). States: `waiting`, `working`, `failed`, `done`, `refused`. A failed try waits 30 s, then 2 min, 10 min, 1 h, then 6 h each time after that. `refused` means the file is over the size cap and is never tried again. The table is local only. It is not backed up or exported, and after a restore, transfers start again from the files on disk.
+
+What the person sees (V3.18i, PROPOSED, NO-FRAME): "Sending", "On its way", "Couldn't send. Try again", "Stays on this phone", "On <name>'s phone". When all is well, nothing shows.
+
+## What the server can and cannot see
+- **Can see:** each object's size, its upload time, the home id, the random file id, and who uploaded it (Storage's owner column).
+- **Cannot see:** the content, the file name, whether it is a paper, a photo or a voice note, which paper or entry it belongs to, or any date it is about. Those facts travel only inside the encrypted `file_stored` event.
+
+## Rules on the server (`supabase/migrations/20261210000000_v3_file_sync.sql`)
+- Bucket `cove-files`: private, 11 MB a file (10 MB plus the seal), `application/octet-stream` only.
+- `storage.objects` rules for this bucket only, for signed-in users only: **read, add, remove** when the first part of the name is a home you belong to (`public.is_home_member`, the same test the relay tables use) and the name has the shape `<home_id>/<lowercase uuid>`. The home part allows letters, digits, `_` and `-`, because older home ids such as `home_nest` are not UUIDs. There is **no update rule**: a file is written once, and a replaced file gets a new id. Nothing is allowed for anon.
+
+## Limits
+- Papers 10 MB a file (`PaperFileLimits.maxBytes`). A bigger file is `refused`, stays on its phone and keeps working there.
+- Mood voice notes up to 60 seconds; photos as today.
+- **300 MB per home waiting to be received** (PROPOSED 3). Over that, uploads stay "waiting" until the partner's `file_received` brings the total down.
+
+## Offline
+Nothing is lost. Files stay on the phone and the rows stay `waiting`. Being offline or signed out does not count as a try. The engine runs on app start, when a file is queued, when the connection comes back, when `file_received` arrives, and once from the existing background task (PROPOSED 6). It never runs twice at the same time. If a removal can't reach the server, it is retried with the same backoff and never blocks the person.
+
+## PROPOSED choices and the constants that flip them (tracker p18a)
+| # | Choice | Switch |
+|---|---|---|
+| 1 | Delete the stored copy once the partner confirms it | `kKeepStoredCopyAfterReceipt` (default `false`) |
+| 2 | Files that already exist upload after the update, including Mood files on entries already shared | `kUploadExistingMoodFiles` (default `true`) |
+| 3 | 300 MB per-home ceiling of files waiting to be received | the ceiling constant in `FileSyncService` (V3.18d) |
+| 4 | New privacy words for Mood and papers | words list in `build/reports/V3.18j_wording.md` for Ancy |
+| 5 | Transfer state is kept in schema v23 (not in memory) | none |
+| 6 | Runs while the app is open, on start, and once from the background task | none |
+
+## What Saba does by hand
+1. **Check your Supabase plan's Storage limits.** Free allows 1 GB in total and 50 MB a file; Pro allows 100 GB. Cove's files are at most 11 MB each, and the stored copies are removed once received, so Free should be enough. Say which plan you are on.
+2. **Read `supabase/migrations/20261210000000_v3_file_sync.sql`, then run it yourself in the SQL editor.** Claude never applies it. **Until you run it, every upload fails:** the app keeps the files on the phone and shows "Couldn't send" with Try again (V3.18i). Nothing is lost, and the files send once the bucket exists.
+3. **Optional:** run `supabase/tests/file_sync_policies_test.sql` on a **scratch** project, after the migration. It ends with "all checks passed" and rolls everything back.
+4. **Redeploy `notify-partner` after V3.18c** so the three new kinds stay silent.
