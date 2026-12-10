@@ -303,6 +303,15 @@ class FileTransfers {
         .get();
   }
 
+  /// On app start (`V3.18j`): a row left 'working' was cut off when the app
+  /// closed (nothing can be moving yet), so it is due again now rather than
+  /// after [staleWorking]. No try is counted. Returns how many.
+  Future<int> resumeCutOff() => (db.update(_t)
+        ..where((r) => r.state.equals(FileTransferState.working)))
+      .write(const LocalFileTransfersCompanion(
+    state: Value(FileTransferState.waiting),
+  ));
+
   /// Try again (`V3.18i`): the failed rows among [fileIds] are due now, with
   /// no wait. Their count of tries is kept.
   Future<int> retryNow(Iterable<String> fileIds) {

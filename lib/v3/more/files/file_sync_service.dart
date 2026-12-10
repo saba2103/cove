@@ -108,20 +108,36 @@ class FileSyncService {
   bool _again = false;
   Timer? _timer;
   bool _stopped = false;
+  bool _backgrounded = false;
   final Map<String, int> _inFlightUp = <String, int>{};
 
   /// Works every due row. Never more than one run at a time: a call while a
-  /// run is going joins it (and makes it look once more at the end).
+  /// run is going joins it (and makes it look once more at the end). Does
+  /// nothing while the app is in the background ([appBackgrounded]).
   Future<void> run() {
     final current = _running;
     if (current != null) {
       _again = true;
       return current;
     }
+    if (_backgrounded) return Future<void>.value();
     final f = _loop().whenComplete(() => _running = null);
     _running = f;
     return f;
   }
+
+  /// The app went to the background (`V3.18j`): no new file starts, the
+  /// ones moving finish, and no retry is timed. Only the background task's
+  /// own run (`FileSyncBackground`, a separate service) works files then.
+  void appBackgrounded() {
+    _backgrounded = true;
+    _stopped = true;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// Back in the foreground: [run] works again.
+  void appResumed() => _backgrounded = false;
 
   /// Stops the retry timer (the app is going away).
   void dispose() {
@@ -133,10 +149,11 @@ class FileSyncService {
     _timer?.cancel();
     do {
       _again = false;
-      _stopped = false;
+      _stopped = _backgrounded;
+      if (_stopped) break;
       await _pass();
     } while (_again && !_stopped);
-    if (retryTimers) await _scheduleNext();
+    if (retryTimers && !_backgrounded) await _scheduleNext();
   }
 
   Future<void> _pass() async {

@@ -107,6 +107,28 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3PrivacyCopy.sharedPapers`, `neverPaperFiles`, `neverMoodMedia` reworded. Old and new strings: `build/reports/V3.18i_words.md`.
     - Tests: `test/v3/v3_file_transfer_states_test.dart` (25) and goldens `test/golden/v3_18i_file_states_golden_test.dart` (paper sending, couldn't send, stays, on its way; a shared Mood day; 393 and 320).
 
+- **Phase 18 (`V3.18j`): Phase 18 hardening (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - File sending now stops when Cove goes to the background and starts again when you come back. Only the nightly background task sends files while the app is closed.
+    - If Cove was closed while a file was sending, the file sends again as soon as Cove opens. Before, it waited 15 minutes.
+  - *Under the Hood*:
+    - `FileSyncService.appBackgrounded()` / `appResumed()`: in the background, no new file starts, the files already moving finish, and no retry timer is set. `run()` does nothing until the app resumes. `app_shell.dart` calls them on `paused`/`hidden` and `resumed`. `FileSyncBackground` builds its own service, so the background task is not affected.
+    - `FileTransfers.resumeCutOff()`: on app start, rows left 'working' go back to 'waiting'. No try is counted. A copy already stored counts as done, because the same name is not stored twice.
+    - `test/helpers/phase18_two_phones.dart`: two phones over one bucket that applies the rules of `20261210000000_v3_file_sync.sql` (name shape, membership, 11 MB, no overwrite).
+    - `test/v3/v3_phase18_files_e2e_test.dart` (10 tests) covers:
+      - a paper: two files, a new version, "Just you", shared again, deleted
+      - a mood entry: photo and voice note, "Just me", shared again, withdrawn
+      - Leave and Delete everything
+      - offline, then back online
+      - the app closed mid-upload and reopened
+      - an event delivered twice, and events delivered in the wrong order
+      - a partner on the old build
+      - what the server can see: the name `<home id>/<uuid>`, `CVF1`, no plain text or name, and another home key cannot open the file
+      - every test ends by checking that the bucket holds nothing nobody wants
+    - `test/v3/v3_phase18_privacy_tone_test.dart` (13 tests): banned words, the wording list, no log or analytics call, errors limited to the enum, writes only under `cove_private` and to the transfers table, the table in no backup or export.
+    - `test/v3/v3_phase18_release_data_test.dart`: a realistic v22 phone upgrades to v23 with every row and file unchanged. The first-run pass queues 4 papers / 8 files and 12 days / 14 attachments, and skips 14 attachments on "Just me" days. It runs once.
+    - `test/performance/v3_phase18_perf_test.dart`: 20 files of 5 MB, never more than two transfers at once, event-loop gaps measured (desktop), and the stop when backgrounded.
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

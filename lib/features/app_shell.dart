@@ -295,13 +295,24 @@ class _AppShellState extends ConsumerState<AppShell>
         ref.read(userProfileProvider.notifier).announceProfile();
       }
       // Back in the app, possibly back online (`V3.18d`).
-      unawaited(ref.read(fileSyncServiceProvider)?.run());
+      final files = ref.read(fileSyncServiceProvider);
+      files?.appResumed();
+      unawaited(files?.run());
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      // `V3.18j`: files stop in the background; only the background task
+      // works them then.
+      ref.read(fileSyncServiceProvider)?.appBackgrounded();
     }
   }
 
   Future<void> _startFileSync() async {
     final service = ref.read(fileSyncServiceProvider);
     if (service == null) return;
+    // `V3.18j`: a file cut off when the app closed goes again now.
+    try {
+      await service.transfers.resumeCutOff();
+    } catch (_) {}
     // Signed in only: the pass needs to know whose papers these are.
     if (ref.read(authProvider).value != null) {
       try {
