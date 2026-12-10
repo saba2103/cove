@@ -42,7 +42,13 @@ for attempt in 1 2 3; do
 done
 if [ "$perf_ok" -ne 1 ]; then
   echo "performance benchmarks failed 3 times in a row"
-  exit 1
+  if [ "${COVE_PERF_ADVISORY:-0}" = "1" ]; then
+    # Unattended runs on a busy Mac: say so loudly, but do not block. Run
+    # ./tool/check.sh without this variable on a quiet machine before a release.
+    echo "WARNING: COVE_PERF_ADVISORY=1, so the performance stage is advisory this run"
+  else
+    exit 1
+  fi
 fi
 
 echo "all green"
