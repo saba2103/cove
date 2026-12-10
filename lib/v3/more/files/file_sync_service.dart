@@ -16,10 +16,26 @@ import '../more_writer.dart';
 import 'file_sync_storage.dart';
 import 'file_transfers.dart';
 
+/// What a [FilePlacer] did with a downloaded file.
+enum FilePlaced {
+  /// The rows exist; the file is here.
+  placed,
+
+  /// The parent is not on this phone yet: the row stays 'waiting'.
+  notYet,
+
+  /// The parent was withdrawn or deleted, or the file removed: the row and
+  /// the bytes go.
+  dropped,
+
+  /// The bytes do not open with the home key: deleted, failed `badFile`.
+  badFile,
+}
+
 /// Places a downloaded file (V3.18f for papers, V3.18g for mood): the sealed
-/// bytes are already at [relativePath]. Returns false when the parent is not
-/// on this phone yet; the row then stays 'waiting'.
-typedef FilePlacer = Future<bool> Function(
+/// bytes are already at [relativePath]. For anything but
+/// [FilePlaced.placed] the engine deletes the bytes.
+typedef FilePlacer = Future<FilePlaced> Function(
   LocalFileTransfer row,
   StoredFileFacts facts,
   String relativePath,
@@ -36,6 +52,7 @@ class FileSyncService {
     DateTime Function()? clock,
     int parallel = 2,
     this.retryTimers = false,
+    this.writeBytes = _writeBytes,
   })  : transfers = transfers ?? FileTransfers(db, clock: clock),
         _clock = clock ?? DateTime.now,
         parallel = parallel.clamp(1, 2);
@@ -54,6 +71,9 @@ class FileSyncService {
   /// While the app is open: run again when a stop for being offline or a
   /// backoff is over. Off in tests and in the background task.
   final bool retryTimers;
+
+  /// Writes the bytes of a temp file (a test makes it run out of room).
+  final Future<void> Function(File file, Uint8List bytes) writeBytes;
 
   /// A sealed file above this never uploads (10 MB plus the seal).
   static const int maxSealedBytes = MorePayloadCodec.maxStoredBytes;
@@ -214,11 +234,28 @@ class FileSyncService {
       return;
     }
     final rel = downloadPathFor(facts);
-    await _writeAtomically(root, rel, bytes);
-    final place = placer;
-    if (place != null && !await place(row, facts, rel)) {
-      await transfers.markPaused(row.fileId, FileTransferState.waiting);
+    try {
+      await _writeAtomically(root, rel, bytes, writeBytes);
+    } on FileSystemException catch (e) {
+      // Nothing partial is left: the temp file is gone.
+      await transfers.markFailed(row.fileId, isNoRoom(e) ? 'noRoom' : 'error');
       return;
+    }
+    final place = placer;
+    final placed = place == null ? FilePlaced.placed : await place(row, facts, rel);
+    if (placed != FilePlaced.placed) await _deleteQuietly(root, rel);
+    switch (placed) {
+      case FilePlaced.placed:
+        break;
+      case FilePlaced.notYet:
+        await transfers.markPaused(row.fileId, FileTransferState.waiting);
+        return;
+      case FilePlaced.dropped:
+        await transfers.drop(row.fileId);
+        return;
+      case FilePlaced.badFile:
+        await transfers.markFailed(row.fileId, 'badFile');
+        return;
     }
     await transfers.markDone(row.fileId);
     await writer.fileReceived(
@@ -227,6 +264,23 @@ class FileSyncService {
       fileId: row.fileId,
     );
   }
+
+  /// The phone is out of room (ENOSPC on Android, iOS and macOS; disk full
+  /// on Windows).
+  static bool isNoRoom(FileSystemException e) {
+    final code = e.osError?.errorCode;
+    return code == 28 || code == 112 || code == 39;
+  }
+
+  static Future<void> _deleteQuietly(Directory root, String rel) async {
+    try {
+      final f = moreFileAt(root, rel);
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+
+  static Future<void> _writeBytes(File file, Uint8List bytes) =>
+      file.writeAsBytes(bytes, flush: true);
 
   Future<void> _remove(LocalFileTransfer row) async {
     final name = FileTransfers.remoteNameOf(row);
@@ -239,7 +293,8 @@ class FileSyncService {
     await transfers.drop(row.fileId);
   }
 
-  /// Where a downloaded file goes, by the app's existing path rules.
+  /// Where a downloaded file goes, by the app's existing path rules (a paper
+  /// file as `PaperFileStore.relativePathFor`).
   static String downloadPathFor(StoredFileFacts f) =>
       f.owner == FileTransferOwner.paper
           ? 'papers/${f.parentId}/${f.fileId}.enc'
@@ -251,6 +306,7 @@ class FileSyncService {
     Directory root,
     String rel,
     Uint8List bytes,
+    Future<void> Function(File, Uint8List) writeBytes,
   ) async {
     final safe = safeMoreRelativePath(rel);
     if (safe == null) throw const FileSystemException('bad path');
@@ -258,7 +314,7 @@ class FileSyncService {
     await target.parent.create(recursive: true);
     final tmp = File('${target.path}.part');
     try {
-      await tmp.writeAsBytes(bytes, flush: true);
+      await writeBytes(tmp, bytes);
       await tmp.rename(target.path);
     } catch (_) {
       if (await tmp.exists()) await tmp.delete();

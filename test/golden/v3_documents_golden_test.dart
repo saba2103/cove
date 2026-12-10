@@ -53,8 +53,15 @@ List<Override> documentsGoldenOverrides(
   String viewerId = V3MoreFixture.youId,
   String? filesMime,
   PaperPdfRenderer? pdfRenderer,
+  bool filesArrived = false,
 }) {
   final you = viewerId == V3MoreFixture.youId;
+  // V3.18f: the other person's files are on this phone only once they have
+  // arrived; before that the phone has no file rows for them.
+  final ownerOf = {for (final p in f.papers) p.id: p.ownerMemberId};
+  final versionOwner = {for (final v in f.paperVersions) v.id: ownerOf[v.paperId]};
+  bool here(LocalPaperFile file) =>
+      filesArrived || versionOwner[file.versionId] == viewerId;
   return [
     authProvider.overrideWith(() => _Auth(viewerId)),
     activeHomeIdProvider.overrideWith(_HomeId.new),
@@ -89,7 +96,7 @@ List<Override> documentsGoldenOverrides(
     v3PaperVersionFilesProvider.overrideWith(
       (ref, id) => Stream.value([
         for (final file in f.paperFiles)
-          if (file.versionId == id) filesMime == null ? file : file.copyWith(mime: filesMime),
+          if (file.versionId == id && here(file)) filesMime == null ? file : file.copyWith(mime: filesMime),
       ]),
     ),
   ];
@@ -161,6 +168,12 @@ void main() {
     'v3_documents_car_insurance_partner': (
       paperSheetPreview('paper_car_insurance'),
       documentsGoldenOverrides(today, viewerId: V3MoreFixture.ancyId),
+    ),
+    // V3.18f, no frame: Ancy's phone once Saba's files have arrived; the
+    // paper looks like any other.
+    'v3_documents_car_insurance_partner_arrived': (
+      paperSheetPreview('paper_car_insurance'),
+      documentsGoldenOverrides(today, viewerId: V3MoreFixture.ancyId, filesArrived: true),
     ),
     // V3.10f, no frame: a photo paper's pages on its page.
     'v3_documents_paper_photo': (

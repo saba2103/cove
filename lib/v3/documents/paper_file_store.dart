@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
 
@@ -61,6 +60,14 @@ enum PaperFileStatus {
   /// The file should be here (this phone owns the paper) but is missing or
   /// failed its check after a restore: "The file did not come back".
   didNotComeBack,
+
+  /// The other person's file is on its way to this phone now (`V3.18f`; the
+  /// words are `V3.18i`).
+  comingNow,
+
+  /// The other person's file is queued to come here, or will be tried again
+  /// (`V3.18f`; the words are `V3.18i`).
+  waiting,
 }
 
 /// The type of [bytes] read from their first bytes, never from a name.
@@ -180,6 +187,38 @@ class PaperFileStore {
     return paper.ownerMemberId == viewerId
         ? PaperFileStatus.didNotComeBack
         : PaperFileStatus.onOtherPhone;
+  }
+
+  /// Where the files of [paper] stand when they are not here yet and the
+  /// paper is the other person's (`V3.18f`): [PaperFileStatus.comingNow] while
+  /// one is downloading, [PaperFileStatus.waiting] while one is queued or
+  /// will be tried again, otherwise [PaperFileStatus.onOtherPhone].
+  Future<PaperFileStatus> incomingStatus(LocalPaper paper) async {
+    final rows = await (db.select(db.localFileTransfers)
+          ..where((t) =>
+              t.parentId.equals(paper.id) &
+              t.owner.equals('paper') &
+              t.direction.equals('down')))
+        .get();
+    if (rows.any((r) => r.state == 'working')) return PaperFileStatus.comingNow;
+    if (rows.any((r) => r.state == 'waiting' || r.state == 'failed')) {
+      return PaperFileStatus.waiting;
+    }
+    return PaperFileStatus.onOtherPhone;
+  }
+
+  /// True when the sealed file at [relativePath] opens with [homeId]'s key
+  /// (`V3.18f`). The opened bytes are dropped at once.
+  Future<bool> opens(String relativePath, {required String homeId}) async {
+    try {
+      final rel = safeMoreRelativePath(relativePath);
+      if (rel == null) return false;
+      final f = moreFileAt(await _root(), rel);
+      await PaperCrypto.openInBackground(await _key(homeId), await f.readAsBytes());
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<File?> _fileOf(LocalPaperFile file) async {

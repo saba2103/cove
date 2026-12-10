@@ -56,6 +56,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - App start (`app_shell.dart`): the first-run pass runs, when signed in, before the engine's run.
     - `test/v3/v3_paper_files_up_test.dart` (8 tests, two phones over the fake storage).
 
+- **Phase 18 (`V3.18f`): a shared paper's files arrive on the other phone (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - The other person opens a shared paper and its files are there, like any other file, with every version in History and the newest one current. Until they arrive, the paper shows "on <name>'s phone" as before. A damaged file, a phone with no room or a paper taken back leaves nothing behind and the paper keeps working.
+  - *Under the Hood*:
+    - `lib/v3/documents/paper_file_downloads.dart` (`PaperFileDownloads.place`, the engine's paper `FilePlacer`): opens the downloaded sealed file once with the home key (`PaperFileStore.opens`, off-thread, bytes dropped) or returns `badFile`; then in one transaction re-checks the paper (withdrawn: dropped, not here yet: waits, deleted or "Just you" or file removed: dropped), inserts the `LocalPaperVersions` row if missing (id, paper, added-at, ends-on from the event) and the `LocalPaperFiles` row (plain size: the event's sealed size minus `PaperCrypto.overhead`), and sets the current version.
+    - `markCurrentVersion`: the version with the latest `addedAt` on this phone is current (ties: larger id); the event's `is_current` is only a hint, so an old version arriving late never takes over.
+    - `FileSyncService`: `FilePlacer` now returns `FilePlaced` (`placed`, `notYet`, `dropped`, `badFile`); the engine deletes the bytes for anything but `placed`. A write that runs out of room (ENOSPC) fails with `noRoom`; the temp file is removed. A test seam `writeBytes`. The placer is wired in `fileSyncServiceProvider` and `FileSyncBackground`.
+    - `paper_saved` now starts the engine (`LocalStateStoreImpl.onFileEvent`) so files that came before their paper are picked up.
+    - `PaperFileStatus.comingNow` and `waiting`, and `PaperFileStore.incomingStatus(paper)` (working: coming now; waiting or failed: waiting; else on the other phone). Words are V3.18i's; nothing shows them yet.
+    - `V3PaperView`: the other person's paper shows its files once they are here; the "on <name>'s phone" line stays while there are none.
+    - `test/v3/v3_paper_files_down_test.dart` (14 tests, two phones over the fake storage).
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

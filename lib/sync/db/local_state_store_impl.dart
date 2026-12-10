@@ -2945,6 +2945,11 @@ class LocalStateStoreImpl implements LocalStateStore {
             timestamp: timestamp,
             authorId: authorId,
           );
+          // V3.18f: a paper's files that came before it are picked up now.
+          final kickFiles = onFileEvent;
+          if (kickFiles != null && eventType == MoreEventTypes.paperSaved) {
+            postCommit = () async => kickFiles();
+          }
           break;
 
         case MoreEventTypes.fileStored:

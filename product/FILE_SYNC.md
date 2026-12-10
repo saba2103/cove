@@ -73,6 +73,13 @@ Nothing is lost. Files stay on the phone and the rows stay `waiting`. Being offl
 - **Order:** `FileTransfers.due` now goes by due time, then the order rows were queued (`rowid`), so the current version goes first.
 - **Files from before the update** (PROPOSED 2): on the first start while signed in, `queueExistingOnce` queues the files of every paper shared with both that this phone owns, and sets the settings flag `cove_v3_18e_shared_paper_files_queued` (SharedPreferences). A file not on disk (`didNotComeBack`) is skipped; a file over 10 MB gets a 'refused' row (`enqueueRefused`) and never goes.
 
+## Papers coming down (V3.18f)
+- `PaperFileDownloads.place` is the engine's placer for papers. The sealed bytes go to `papers/<paper id>/<file id>.enc` (the path `PaperFileStore` already uses, so deleting a paper still removes its folder), are opened once with the home key to prove they are good (a file that does not open is deleted, `failed` with `badFile`), then the version row (if new) and the file row are written in one transaction.
+- **Current version:** the one with the latest `addedAt` on this phone (ties: larger id). `is_current` in the event is a hint only.
+- **Order:** files before their paper wait (no try counted) and `paper_saved` starts the engine. A paper withdrawn while a file is on the way: the row and bytes go. A paper deleted or "Just you" here, or a file removed: the same.
+- **No room:** `failed` with `noRoom`, nothing partial left (temp file and rename).
+- **Status:** `PaperFileStatus.comingNow` (a 'working' row), `waiting` ('waiting' or 'failed'), `onOtherPhone` (nothing queued); a placed file is `here`.
+
 ## PROPOSED choices and the constants that flip them (tracker p18a)
 | # | Choice | Switch |
 |---|---|---|

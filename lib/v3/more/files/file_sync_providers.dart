@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../sync/providers/cove_sync_providers.dart';
+import '../../documents/paper_file_downloads.dart';
+import '../../documents/paper_file_store.dart';
 import '../more_files.dart';
 import '../more_writer.dart';
 import 'file_sync_service.dart';
@@ -20,6 +22,10 @@ final fileSyncServiceProvider = Provider<FileSyncService?>((ref) {
     storage: SupabaseFileSyncStorage(client),
     writer: MoreWriter(db: db, dispatch: engine.dispatchLocalEvent),
     filesRoot: defaultMoreFilesRoot,
+    placer: PaperFileDownloads(
+      db: db,
+      store: PaperFileStore(db: db, keyStore: ref.watch(homeKeyStoreProvider)),
+    ).place,
     retryTimers: true,
   );
   final store = ref.watch(localStateStoreProvider);

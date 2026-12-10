@@ -145,7 +145,9 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
     );
 
     Widget? fileBlock;
-    if (!mine) {
+    // V3.18f: the other person's paper shows its files like any other once
+    // they have arrived; until then, the line says where they are.
+    if (!mine && files.isEmpty) {
       fileBlock = Row(
         key: V3PaperView.fileElsewhereKey,
         crossAxisAlignment: CrossAxisAlignment.start,
