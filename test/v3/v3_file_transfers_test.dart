@@ -367,7 +367,7 @@ void main() {
       expect(await db.select(db.localFileTransfers).get(), isEmpty);
     });
 
-    test('only the projection (V3.18c), the engine (V3.18d) and papers (V3.18f) read the table',
+    test('only the projection (V3.18c), the engine (V3.18d), papers (V3.18f) and mood (V3.18g) read the table',
         () async {
       final hits = <String>[];
       for (final f in Directory('lib').listSync(recursive: true)) {
@@ -380,6 +380,8 @@ void main() {
             // V3.18f: the paper placer and the incoming status.
             f.path.endsWith('paper_file_downloads.dart') ||
             f.path.endsWith('paper_file_store.dart') ||
+            // V3.18g: the mood placer re-checks its 'down' row.
+            f.path.endsWith('mood_file_sync.dart') ||
             f.path.endsWith('app_database.dart')) {
           continue;
         }

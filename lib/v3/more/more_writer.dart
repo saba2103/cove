@@ -24,10 +24,15 @@ class MoreWriter {
   final MoreDispatch dispatch;
   final DateTime Function() _now;
 
+  /// Runs after every mood entry save (`V3.18g`: queues or takes back its
+  /// attachments). Never fails the save.
+  final Future<void> Function(LocalMoodEntry saved)? afterMoodSaved;
+
   MoreWriter({
     required this.db,
     required this.dispatch,
     DateTime Function()? now,
+    this.afterMoodSaved,
   }) : _now = now ?? DateTime.now;
 
   /// Saves [entry] (its `updatedAt` is stamped now) with up to three good
@@ -55,6 +60,7 @@ class MoreWriter {
         payload: MorePayloadCodec.encodeMoodEntry(stamped, goods),
         homeId: entry.homeId,
       );
+      await _afterMood(stamped);
       return;
     }
 
@@ -70,6 +76,13 @@ class MoreWriter {
     if (before?.isShared == true) {
       await _withdrawMood(entry);
     }
+    await _afterMood(stamped);
+  }
+
+  Future<void> _afterMood(LocalMoodEntry saved) async {
+    try {
+      await afterMoodSaved?.call(saved);
+    } catch (_) {}
   }
 
   /// Deletes a mood entry with its good things and attachment rows.

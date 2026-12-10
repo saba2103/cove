@@ -68,6 +68,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3PaperView`: the other person's paper shows its files once they are here; the "on <name>'s phone" line stays while there are none.
     - `test/v3/v3_paper_files_down_test.dart` (14 tests, two phones over the fake storage).
 
+- **Phase 18 (`V3.18g`): Mood photos and voice notes on shared days reach the other phone (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - A photo or voice note on a day you share reaches the other phone, sealed, and shows in their view of your day where your own would, read only, with no sign it travelled. A voice note plays the same way as your own and leaves nothing decrypted. A "Just me" day never uploads anything; sharing it later sends its files then. Photos and voice notes on days already shared go once after the update.
+  - *Under the Hood*:
+    - `lib/v3/more/mood/mood_file_sync.dart`: `MoodFileUploads` (`entrySaved`, `queueEntry`, `queueExistingOnce` behind `kUploadExistingMoodFiles`, default true, flag `cove_v3_18g_shared_mood_files_queued`) queues the sealed attachments of the author's shared entries; over 11 MB sealed is 'refused'. "Just me" takes back anything not yet stored. The existing pass runs `MoodFileVault.migrate` first and does not mark itself done while a shared file is still plain. `MoodFileDownloads.place` re-checks the entry (missing: waits; withdrawn, "Just me" or file removed: dropped), opens the file once in memory with the home key (else `badFile`), and inserts the `LocalMoodAttachments` row at `mood/<entry id>/<file id>.enc`. A newer photo or voice note replaces the older one of the same kind. `fileSyncPlacer` routes each file to the paper or mood placer (`fileSyncServiceProvider`, `FileSyncBackground`).
+    - `MoreWriter.afterMoodSaved` (set in `v3MoodWriterProvider`) runs after every mood save, covering the Mood page and the day sheet. The Mood page queues after a photo or voice note is added or its removal undone; `_removeAttachment` only acts on the viewer's own entry.
+    - Engine: a mood file's `position` is its order (photo 0, voice 1). `mood_entry_saved` now starts the engine, like `paper_saved`.
+    - Mood partner view: the partner's attachments for today under TODAY, read only (no remove), playing through `playbackCopy`. NO-FRAME (same as the existing attachment row).
+    - App start: the mood existing pass runs after the paper one, before the engine.
+    - `test/v3/v3_mood_files_sync_test.dart` (11 tests, two phones over the fake storage, plus the partner view).
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

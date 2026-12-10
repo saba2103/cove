@@ -358,7 +358,12 @@ class FileSyncService {
     } else {
       final all = await (db.select(db.localMoodAttachments)
             ..where((t) => t.entryId.equals(row.parentId))
-            ..orderBy([(t) => OrderingTerm(expression: t.id)]))
+            // The attachment's order (`V3.18g`): the photo, then the voice
+            // note (as `moodAttachmentsInOrder`).
+            ..orderBy([
+              (t) => OrderingTerm(expression: t.kind),
+              (t) => OrderingTerm(expression: t.id),
+            ]))
           .get();
       final i = all.indexWhere((a) => a.id == row.fileId);
       if (i < 0) return null;

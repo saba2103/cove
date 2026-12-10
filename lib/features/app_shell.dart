@@ -51,6 +51,7 @@ import 'widgets/cove_widget_tick_service.dart';
 import 'auth/auth_controller.dart';
 import '../v3/documents/documents_providers.dart' show v3PaperFileUploadsProvider;
 import '../v3/more/files/file_sync_providers.dart';
+import '../v3/more/mood/mood_providers.dart' show v3MoodFileUploadsProvider;
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -305,6 +306,10 @@ class _AppShellState extends ConsumerState<AppShell>
     if (ref.read(authProvider).value != null) {
       try {
         await ref.read(v3PaperFileUploadsProvider)?.queueExistingOnce();
+      } catch (_) {}
+      // `V3.18g`: and the photos and voice notes of shared mood days.
+      try {
+        await ref.read(v3MoodFileUploadsProvider)?.queueExistingOnce();
       } catch (_) {}
     }
     if (!mounted) return;

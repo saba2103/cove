@@ -80,6 +80,11 @@ Nothing is lost. Files stay on the phone and the rows stay `waiting`. Being offl
 - **No room:** `failed` with `noRoom`, nothing partial left (temp file and rename).
 - **Status:** `PaperFileStatus.comingNow` (a 'working' row), `waiting` ('waiting' or 'failed'), `onOtherPhone` (nothing queued); a placed file is `here`.
 
+## Mood files (V3.18g)
+- **Up:** only the entry's author queues, and only while the entry is shared (`MoreWriter.afterMoodSaved` after every save, and the Mood page after adding a photo or voice note). "Just me" takes back anything not yet stored. Position is photo 0, voice 1.
+- **Down:** `MoodFileDownloads.place` writes the row at `mood/<entry id>/<file id>.enc`. The bytes stay sealed and are only opened in memory or in the playback scratch copy. An entry not here yet waits; a withdrawn one drops the file. A newer photo or voice note replaces the older one of the same kind.
+- **Existing files** (PROPOSED 2, `kUploadExistingMoodFiles`): seals plain files first (`MoodFileVault.migrate`), then queues the author's shared entries once. Never "Just me" entries.
+
 ## PROPOSED choices and the constants that flip them (tracker p18a)
 | # | Choice | Switch |
 |---|---|---|

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:record/record.dart';
@@ -15,10 +15,12 @@ import '../../home/home_headline.dart' show homeClockNowProvider;
 import '../../home/v3_home_data.dart';
 import '../../view/v3_view.dart';
 import '../../widgets/v3_avatar_stack.dart' show V3AvatarPerson;
+import '../files/file_sync_providers.dart' show fileTransfersProvider;
 import '../more_files.dart';
 import '../more_page_providers.dart';
 import '../more_writer.dart';
 import 'mood_data.dart';
+import 'mood_file_sync.dart';
 import 'mood_files.dart';
 import 'mood_insights.dart';
 
@@ -158,8 +160,27 @@ final v3MoodInsightsProvider = Provider<AsyncValue<MoodInsights>>((ref) {
 final v3MoodWriterProvider = Provider<MoreWriter>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final engine = ref.watch(syncEngineProvider);
-  return MoreWriter(db: db, dispatch: engine.dispatchLocalEvent);
+  final uploads = ref.watch(v3MoodFileUploadsProvider);
+  return MoreWriter(
+    db: db,
+    dispatch: engine.dispatchLocalEvent,
+    afterMoodSaved: uploads?.entrySaved,
+  );
 });
+
+/// Queues a shared entry's photo and voice note to go up (`V3.18g`). Null
+/// on web.
+final v3MoodFileUploadsProvider = Provider<MoodFileUploads?>(
+  (ref) => kIsWeb
+      ? null
+      : MoodFileUploads(
+          db: ref.watch(appDatabaseProvider),
+          transfers: ref.watch(fileTransfersProvider),
+          root: ref.watch(v3MoodFilesRootProvider),
+          vault: ref.watch(v3MoodFileVaultProvider),
+          viewerId: () => ref.read(v3MoodPeopleProvider).viewerId,
+        ),
+);
 
 /// The app's private folder for photos and voice notes (tests use a temp one).
 final v3MoodFilesRootProvider = Provider<MoreFilesRoot>(

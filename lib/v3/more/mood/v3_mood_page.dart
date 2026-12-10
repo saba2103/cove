@@ -343,6 +343,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
             ),
           );
     });
+    _queueUp(entryId);
     if (mounted) _toast('Photo added');
   }
 
@@ -394,10 +395,15 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
             ),
           );
     });
+    _queueUp(entryId);
     if (mounted) _toast('Voice note added');
   }
 
   Future<void> _removeAttachment(LocalMoodAttachment a) async {
+    // Only the author removes or replaces their own attachment (`V3.18g`).
+    final me = _viewerId;
+    final key = _dateKey;
+    if (me == null || key == null || a.entryId != moodEntryId(me, key)) return;
     final db = ref.read(appDatabaseProvider);
     if (_playing == a.id) {
       await _media.stopPlaying();
@@ -414,8 +420,17 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       onUndo: () async {
         _removed.remove(a.id);
         await db.into(db.localMoodAttachments).insertOnConflictUpdate(a);
+        _queueUp(a.entryId);
       },
     );
+  }
+
+  /// A shared day's attachment goes to the other phone (`V3.18g`); a "Just
+  /// me" day queues nothing. Never waits for the network.
+  void _queueUp(String entryId) {
+    final uploads = ref.read(v3MoodFileUploadsProvider);
+    if (uploads == null) return;
+    unawaited(uploads.queueEntry(entryId).then((_) {}, onError: (_) {}));
   }
 
   Future<void> _togglePlay(LocalMoodAttachment a) async {
@@ -979,6 +994,9 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
                 const SizedBox(height: V3Space.xxs),
                 Text('It shows here once $name saves it.', style: graphite),
               ],
+              // `V3.18g`: their photo and voice note on a shared day, where
+              // your own would be, read only (only the author removes it).
+              if (todayEntry != null) _partnerAttachments(todayEntry.id),
             ],
           ),
         ),
@@ -1047,6 +1065,16 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
         _header(people, view: V3View.partner, day: day),
       ),
       body: body,
+    );
+  }
+
+  Widget _partnerAttachments(String entryId) {
+    final list =
+        ref.watch(v3MoodAttachmentsProvider(entryId)).value ?? const [];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: V3Space.sm),
+      child: _attachments(list, readOnly: true),
     );
   }
 

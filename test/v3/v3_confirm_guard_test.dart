@@ -78,6 +78,9 @@ const Map<String, String> _allow = {
   'lib/v3/more/files/file_transfers.dart::unqueueUp::dbDelete':
       'Takes back not-yet-sent uploads of a paper made "Just you" (V3.18e); '
           'no file or record goes.',
+  'lib/v3/more/mood/mood_file_sync.dart::place::dbDelete':
+      'A received photo or voice note takes the place of the one its author '
+          'replaced (V3.18g); the person sees no delete.',
   'lib/v3/more/files/file_transfers.dart::drop::dbDelete':
       'Drops one finished or moot transfer row (V3.18d); no file or record '
           'goes.',

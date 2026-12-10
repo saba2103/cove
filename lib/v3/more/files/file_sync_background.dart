@@ -12,6 +12,8 @@ import '../../../sync/sync_engine_impl.dart';
 import '../../documents/paper_file_downloads.dart';
 import '../../documents/paper_file_store.dart';
 import '../../home/home_photo_store.dart';
+import '../mood/mood_file_sync.dart';
+import '../mood/mood_files.dart';
 import '../more_files.dart';
 import '../more_writer.dart';
 import 'file_sync_service.dart';
@@ -55,10 +57,16 @@ abstract final class FileSyncBackground {
         storage: SupabaseFileSyncStorage(client),
         writer: MoreWriter(db: db, dispatch: engine.dispatchLocalEvent),
         filesRoot: defaultMoreFilesRoot,
-        placer: PaperFileDownloads(
-          db: db,
-          store: PaperFileStore(db: db, keyStore: keyStore),
-        ).place,
+        placer: fileSyncPlacer(
+          paper: PaperFileDownloads(
+            db: db,
+            store: PaperFileStore(db: db, keyStore: keyStore),
+          ).place,
+          mood: MoodFileDownloads(
+            db: db,
+            vault: MoodFileVault(keyStore: keyStore),
+          ).place,
+        ),
       );
       await service.run().timeout(budget);
       await engine.flushOutbox().timeout(const Duration(seconds: 30));
