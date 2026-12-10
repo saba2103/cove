@@ -545,7 +545,7 @@ class LocalFileTransfers extends Table {
   TextColumn get fileId => text()();
   TextColumn get owner => text()(); // 'paper' | 'mood'
   TextColumn get parentId => text()(); // paper id or mood entry id
-  TextColumn get direction => text()(); // 'up' | 'down'
+  TextColumn get direction => text()(); // 'up' | 'down' | 'remove'
   TextColumn get state => text().withDefault(const Constant('waiting'))();
   // 'waiting' | 'working' | 'failed' | 'done' | 'refused'
   IntColumn get bytes => integer()();
@@ -555,8 +555,9 @@ class LocalFileTransfers extends Table {
   DateTimeColumn get storedAt => dateTime().nullable()(); // 'up' only
   DateTimeColumn get receivedAt => dateTime().nullable()(); // 'up' only
   TextColumn get reason => text().nullable()(); // short code, never user text
-  // 'down' only (`V3.18c`): the file facts from the `file_stored` event
-  // (`StoredFileFacts`), never a name or a path on the phone.
+  // 'down' (`V3.18c`): the file facts from the `file_stored` event
+  // (`StoredFileFacts`), never a name or a path on the phone. 'remove'
+  // (`V3.18d`): `{"remote_name": "<home_id>/<file_id>"}`.
   TextColumn get factsJson => text().nullable()();
 
   @override

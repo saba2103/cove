@@ -37,6 +37,10 @@ class LocalStateStoreImpl implements LocalStateStore {
   /// rows change.
   final MoreFilesRoot? moreFilesRoot;
 
+  /// Called after a `file_stored` or `file_received` is applied, so the file
+  /// sync engine runs (`V3.18d`). Set by `fileSyncServiceProvider`.
+  void Function()? onFileEvent;
+
   LocalStateStoreImpl(
     this.db, {
     this.storage = const FlutterSecureStorage(),
@@ -2954,6 +2958,10 @@ class LocalStateStoreImpl implements LocalStateStore {
             timestamp: timestamp,
           );
           final root = moreFilesRoot;
+          final kick = onFileEvent;
+          if (kick != null && eventType != MoreEventTypes.fileRemoved) {
+            postCommit = () async => kick();
+          }
           if (gone.isNotEmpty && root != null) {
             postCommit = () async {
               try {

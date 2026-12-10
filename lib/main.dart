@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/supabase/supabase_init.dart';
 import 'core/theme/cove_font_licenses.dart';
 import 'core/theme/cove_theme.dart';
 import 'core/theme/theme_provider.dart';
@@ -52,34 +52,7 @@ import 'v3/joining/v3_invite_link_screens.dart' show V3WebInviteGate;
 import 'v3/shell/v3_shell_flag.dart';
 import 'v3/more/mood/mood_providers.dart' show tidyMoodFiles, v3MoodFileVaultProvider;
 
-const String _kSupabaseUrl = String.fromEnvironment(
-  'SUPABASE_URL',
-  defaultValue: 'https://dklecfmiccevnkhxnwmo.supabase.co',
-);
-const String _kSupabaseKey = String.fromEnvironment(
-  'SUPABASE_PUBLISHABLE_KEY',
-  defaultValue: String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: 'sb_publishable_ZyWIEhlCfe_GkrpnK0T3EQ_YqYW0_Jw',
-  ),
-);
-
-Future<void> _ensureSupabaseInitialized() async {
-  if (_kSupabaseUrl.isEmpty || _kSupabaseKey.isEmpty) return;
-  try {
-    Supabase.instance.client;
-    return;
-  } catch (_) {}
-  try {
-    await Supabase.initialize(
-      url: _kSupabaseUrl,
-      // ignore: deprecated_member_use
-      anonKey: _kSupabaseKey,
-    );
-  } catch (e) {
-    debugPrint('Supabase initialization failed: $e');
-  }
-}
+Future<void> _ensureSupabaseInitialized() => ensureCoveSupabaseInitialized();
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {

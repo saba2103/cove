@@ -48,6 +48,7 @@ import 'weather/weather_controller.dart';
 import 'widgets/cove_slip_widget.dart';
 import 'widgets/cove_widget_service.dart';
 import 'widgets/cove_widget_tick_service.dart';
+import '../v3/more/files/file_sync_providers.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -168,6 +169,9 @@ class _AppShellState extends ConsumerState<AppShell>
         });
       }
 
+      // File sync (`V3.18d`): work any transfers left from last time.
+      unawaited(ref.read(fileSyncServiceProvider)?.run());
+
       // Check and present What's Fresh modal once per new release (only if not navigating via notification)
       if (pendingPayload == null && pendingModule == null) {
         WhatsFreshModal.checkAndShow(context);
@@ -286,6 +290,8 @@ class _AppShellState extends ConsumerState<AppShell>
         ref.read(syncEngineProvider).pullLatestEvents(homeId: activeHomeId);
         ref.read(userProfileProvider.notifier).announceProfile();
       }
+      // Back in the app, possibly back online (`V3.18d`).
+      unawaited(ref.read(fileSyncServiceProvider)?.run());
     }
   }
 

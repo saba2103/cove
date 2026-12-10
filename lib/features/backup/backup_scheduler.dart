@@ -6,6 +6,7 @@ import 'package:workmanager/workmanager.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../sync/pending_delete_service.dart';
+import '../../v3/more/files/file_sync_background.dart';
 import '../widgets/cove_widget_service.dart';
 import 'backup_service.dart';
 import 'backup_snapshot_service.dart';
@@ -101,6 +102,8 @@ class BackgroundBackupRunner {
         remote: GoogleDriveBackupRemote(),
       );
       final result = await service.run(automatic: true);
+      // PROPOSED 6 (`V3.18d`): one file sync run from this task.
+      await FileSyncBackground.runOnce(db);
       debugPrint('[NightlyBackup] ${result.outcome.name}'
           '${result.error != null ? ': ${result.error}' : ''}');
       // Transient failures ask WorkManager to retry with backoff; so does a

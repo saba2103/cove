@@ -75,6 +75,9 @@ const Map<String, String> _allow = {
           'v3_todo_sheets.dart, V3.14j), then a toast with Undo.',
   'lib/v3/more/files/file_transfers.dart::removeForParent::dbDelete':
       'Drops local transfer bookkeeping (V3.18b); no file or record goes.',
+  'lib/v3/more/files/file_transfers.dart::drop::dbDelete':
+      'Drops one finished or moot transfer row (V3.18d); no file or record '
+          'goes.',
   'lib/v3/more/mood/v3_mood_page.dart::_addPhoto::dbDelete':
       'A new photo replaces the old one while editing a mood day.',
   'lib/v3/more/mood/v3_mood_page.dart::_addVoice::dbDelete':

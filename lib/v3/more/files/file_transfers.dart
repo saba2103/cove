@@ -1,6 +1,8 @@
 // Local file transfer state (`V3.18b`, schema v23): where each paper file or
 // mood photo / voice note is in its trip between the two phones. Pure Dart
 // over Drift; local only (never in an event, never backed up or exported).
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../sync/db/app_database.dart';
@@ -13,6 +15,10 @@ abstract final class FileTransferOwner {
 abstract final class FileTransferDirection {
   static const up = 'up';
   static const down = 'down';
+
+  /// The sender's stored copy is to be deleted (`V3.18d`). The row's
+  /// `factsJson` holds `{"remote_name": ...}`, since its parent may be gone.
+  static const remove = 'remove';
 }
 
 abstract final class FileTransferState {
@@ -24,11 +30,14 @@ abstract final class FileTransferState {
 }
 
 class FileTransfers {
-  FileTransfers(this.db, {DateTime Function()? clock})
+  FileTransfers(this.db, {DateTime Function()? clock, this.onQueued})
       : _clock = clock ?? DateTime.now;
 
   final AppDatabase db;
   final DateTime Function() _clock;
+
+  /// Called after anything is queued, so the engine can start (`V3.18d`).
+  final void Function()? onQueued;
 
   /// Wait after the 1st, 2nd, 3rd, 4th failed try; the last step repeats.
   static const List<Duration> backoff = [
@@ -46,7 +55,8 @@ class FileTransfers {
   static Duration backoffAfter(int tries) =>
       backoff[tries.clamp(1, backoff.length) - 1];
 
-  static final RegExp _code = RegExp(r'^[a-z0-9_]{1,32}$');
+  // Codes such as `too_big` or `badFile` (`V3.18d`); never a sentence.
+  static final RegExp _code = RegExp(r'^[a-z][A-Za-z0-9_]{0,31}$');
 
   /// Only short codes are kept; anything else becomes 'error'.
   static String _safeReason(String reason) =>
@@ -84,7 +94,55 @@ class FileTransfers {
           ),
           mode: InsertMode.insertOrIgnore,
         );
+    onQueued?.call();
   }
+
+  /// Queues the deletion of a stored copy (`V3.18d`). Becomes the file's one
+  /// row, whatever it was, with a fresh count of tries.
+  Future<void> enqueueRemove({
+    required String fileId,
+    required String owner,
+    required String parentId,
+    required String remoteName,
+  }) async {
+    await db.into(_t).insertOnConflictUpdate(
+          LocalFileTransfersCompanion.insert(
+            fileId: fileId,
+            owner: owner,
+            parentId: parentId,
+            direction: FileTransferDirection.remove,
+            bytes: 0,
+            state: const Value(FileTransferState.waiting),
+            tries: const Value(0),
+            nextTryAt: const Value(null),
+            reason: const Value(null),
+            factsJson: Value(jsonEncode({'remote_name': remoteName})),
+          ),
+        );
+    onQueued?.call();
+  }
+
+  /// The stored name of a 'remove' row, or null.
+  static String? remoteNameOf(LocalFileTransfer row) {
+    final raw = row.factsJson;
+    if (raw == null) return null;
+    try {
+      final v = (jsonDecode(raw) as Map<String, dynamic>)['remote_name'];
+      return v is String ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Puts a 'working' row back as it was, without counting a try (offline,
+  /// not signed in, or held by the ceiling).
+  Future<void> markPaused(String fileId, String state) => _update(
+        fileId,
+        LocalFileTransfersCompanion(state: Value(state)),
+      );
+
+  Future<int> drop(String fileId) =>
+      (db.delete(_t)..where((r) => r.fileId.equals(fileId))).go();
 
   Future<LocalFileTransfer?> get(String fileId) =>
       (db.select(_t)..where((r) => r.fileId.equals(fileId))).getSingleOrNull();

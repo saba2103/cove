@@ -290,6 +290,8 @@ void main() {
       expect((await ft.get('a'))!.reason, 'error');
       await ft.markFailed('a', 'http_503');
       expect((await ft.get('a'))!.reason, 'http_503');
+      await ft.markFailed('a', 'badFile');
+      expect((await ft.get('a'))!.reason, 'badFile');
     });
 
     test('markRefused is never due', () async {
@@ -365,7 +367,7 @@ void main() {
       expect(await db.select(db.localFileTransfers).get(), isEmpty);
     });
 
-    test('only the file-event projection (V3.18c) reads the table so far',
+    test('only the projection (V3.18c) and the engine (V3.18d) read the table',
         () async {
       final hits = <String>[];
       for (final f in Directory('lib').listSync(recursive: true)) {
@@ -373,6 +375,8 @@ void main() {
         if (f.path.endsWith('.g.dart') ||
             f.path.endsWith('file_transfers.dart') ||
             f.path.endsWith('more_projection.dart') ||
+            f.path.endsWith('file_sync_service.dart') ||
+            f.path.endsWith('file_sync_providers.dart') ||
             f.path.endsWith('app_database.dart')) {
           continue;
         }

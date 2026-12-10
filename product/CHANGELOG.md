@@ -36,6 +36,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Silent: added to `NotificationPipeline.unconditionallySilentEventTypes` and `SILENT_SYNC_EVENTS` in `supabase/functions/notify-partner/index.ts`. **Not deployed**: Saba redeploys `notify-partner` (V3.18k).
     - `test/v3/v3_file_sync_events_test.dart` (18 tests): round trips, refused shapes, no path or name, the private-parent writer rule, the order cases, `file_removed` and `file_received`, replay after a restart, a v22 phone, and the silent lists. The V3.18b upgrade test also checks `facts_json`.
 
+- **Phase 18 (`V3.18d`): file sync storage client and engine (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - Nothing changes on screen yet. The phone now has one small, tested place that moves sealed files to and from the relay's Storage, with retries, the 11 MB cap and the 300 MB per-home ceiling. Nothing queues a file yet: papers come in V3.18e and V3.18f, Mood in V3.18g.
+  - *Under the Hood*:
+    - `lib/v3/more/files/file_sync_storage.dart`: the `FileSyncStorage` interface, `SupabaseFileSyncStorage` for the bucket `cove-files` (no upsert, a duplicate counts as done, errors mapped to the enum `FileSyncError`, logs nothing) and `FakeFileSyncStorage` for tests.
+    - `lib/v3/more/files/file_sync_service.dart`: `FileSyncService.run()` (one run at a time, at most two transfers at once). Up: the parent must still be shared, over 11 MB is `refused`, the ceiling holds without counting a try, then upload and `file_stored`. Down: size and seal are checked (`badFile` otherwise, nothing kept), the file is written through temp and rename, an optional `FilePlacer` runs, then `file_received`. Remove: a `remove` direction on the same row, with the same backoff. Offline or signed out stops the run with no try counted. Nothing is decrypted.
+    - `FileTransfers`: `enqueueRemove`, `markPaused`, `drop`, an `onQueued` hook, and reason codes may now be camelCase (`badFile`).
+    - Triggers: app start and resume (`app_shell.dart`), `fileTransfersProvider.onQueued`, `LocalStateStoreImpl.onFileEvent` (after `file_stored` and `file_received`), and once after the nightly backup (`FileSyncBackground.runOnce`; PROPOSED 6). Supabase start-up moved from `main.dart` to `lib/core/supabase/supabase_init.dart` so the background task can share it; its one failure line is dropped, because the log ratchet allows no new log call.
+    - `test/v3/v3_file_sync_service_test.dart`: round trip, a mood voice note, offline, signed out and time-out not counting a try, backoff, refused over 11 MB and exactly 11 MB going, ceiling hold and release, bad downloads dropped, two `run()` calls making one run, two at most in flight, removal retry, a paper gone private, captured logs and error text free of ids, names and sizes, and Storage error mapping with no network.
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)
