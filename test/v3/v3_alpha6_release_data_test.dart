@@ -196,7 +196,7 @@ void main() {
 
   test('1 and 2. nothing lost; on both phones Saba + Ancy = Together on every '
       'page, and a person\'s view is the same on both phones', () async {
-    expect(AppDatabase.currentSchemaVersion, 22);
+    expect(AppDatabase.currentSchemaVersion, 23);
     final file = await phase12V22File(dir, 'phone.sqlite');
     final db = AppDatabase(NativeDatabase(file));
     final before = await _dump(db);
@@ -205,7 +205,7 @@ void main() {
           .data
           .values
           .single,
-      22,
+      23,
     );
 
     final figs = <(_Phone, String?), Map<String, int>>{};

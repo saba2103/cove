@@ -167,7 +167,8 @@ void main() {
   testWidgets('1 and 2. nothing lost; one back arrow beside the title on every '
       'page reached from a tab', (tester) async {
     final p = await _open(tester, _nov28);
-    expect(AppDatabase.currentSchemaVersion, 22, reason: 'no migration in Phase 13');
+    expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(22),
+        reason: 'no migration in Phase 13; v23 came in V3.18b');
     final pages = <String, Widget Function()>{
       'Spends': () => const V3SpendsPage(hasBottomNav: false),
       'Income': () => const V3IncomePage(hasBottomNav: false),

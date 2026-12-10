@@ -194,7 +194,8 @@ void main() {
   group('1. the lived-in v22 phone', () {
     testWidgets('28 Nov: Spent over budget, as an error, with real numbers', (tester) async {
       await drawHome(tester, _nov28, 'nov28', (c) async {
-        expect(AppDatabase.currentSchemaVersion, 22, reason: 'no migration in Phase 12');
+        expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(22),
+        reason: 'no migration in Phase 12; v23 came in V3.18b');
         final spent = c.read(v3SpentWidgetDataProvider);
         expect(spent.isOverBudget, isTrue);
         expect(spent.spent, greaterThan(spent.budget!));

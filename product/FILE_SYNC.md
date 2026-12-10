@@ -29,6 +29,8 @@ Never a file name, never a path on the phone. Older phones ignore all three kind
 ## Transfer states (V3.18b, local table `LocalFileTransfers`, schema v23)
 One row per file and direction ('up' or 'down'). States: `waiting`, `working`, `failed`, `done`, `refused`. A failed try waits 30 s, then 2 min, 10 min, 1 h, then 6 h each time after that. `refused` means the file is over the size cap and is never tried again. The table is local only. It is not backed up or exported, and after a restore, transfers start again from the files on disk.
 
+Built in V3.18b as `lib/v3/more/files/file_transfers.dart` (`FileTransfers`). One row per file on each phone (`fileId` is the primary key; the sender's row is 'up', the receiver's 'down'). Enqueueing the same file again keeps its one row as it is. `due(now)` returns waiting and failed rows whose time has come, plus a 'working' row whose try started 15 minutes ago or more (the app closed mid-try), so a transfer survives the app being closed. `reason` keeps only a short code (`[a-z0-9_]`, at most 32), anything else is stored as `error`. `outstandingBytes(homeId)` counts the stored copies of that home the partner has not confirmed: 'up' rows with `storedAt` and no `receivedAt`. Rows not yet uploaded are left out so the 300 MB ceiling cannot block itself (PROPOSED: the prompt said every 'up' row without `receivedAt`). The home comes from the paper or mood entry the row belongs to. `AppDatabase.notBackedUpTables` lists the table; the backup skips it and a restore empties it.
+
 What the person sees (V3.18i, PROPOSED, NO-FRAME): "Sending", "On its way", "Couldn't send. Try again", "Stays on this phone", "On <name>'s phone". When all is well, nothing shows.
 
 ## What the server can and cannot see

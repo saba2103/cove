@@ -530,6 +530,36 @@ class LocalPaperFiles extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Where one paper file or mood photo / voice note is in its trip between the
+/// two phones (`V3.18b`, schema v23). `fileId` is the id of the
+/// [LocalPaperFiles] or [LocalMoodAttachments] row. Local only: never in an
+/// event, NOT in the backup and NOT in the export
+/// ([AppDatabase.notBackedUpTables]). A restored phone starts with it empty
+/// and builds its transfers again from the files on disk.
+@TableIndex(
+  name: 'idx_local_file_transfers_state_next',
+  columns: {#state, #nextTryAt},
+)
+@TableIndex(name: 'idx_local_file_transfers_parent', columns: {#parentId})
+class LocalFileTransfers extends Table {
+  TextColumn get fileId => text()();
+  TextColumn get owner => text()(); // 'paper' | 'mood'
+  TextColumn get parentId => text()(); // paper id or mood entry id
+  TextColumn get direction => text()(); // 'up' | 'down'
+  TextColumn get state => text().withDefault(const Constant('waiting'))();
+  // 'waiting' | 'working' | 'failed' | 'done' | 'refused'
+  IntColumn get bytes => integer()();
+  IntColumn get tries => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastTryAt => dateTime().nullable()();
+  DateTimeColumn get nextTryAt => dateTime().nullable()();
+  DateTimeColumn get storedAt => dateTime().nullable()(); // 'up' only
+  DateTimeColumn get receivedAt => dateTime().nullable()(); // 'up' only
+  TextColumn get reason => text().nullable()(); // short code, never user text
+
+  @override
+  Set<Column> get primaryKey => {fileId};
+}
+
 class LocalAppliedEvents extends Table {
   TextColumn get id => text()();
   DateTimeColumn get appliedAt => dateTime()();
@@ -1138,6 +1168,7 @@ class FirstRunCounts {
   LocalPapers,
   LocalPaperVersions,
   LocalPaperFiles,
+  LocalFileTransfers,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -1208,7 +1239,12 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 22;
+  static const int currentSchemaVersion = 23;
+
+  /// Tables that are never written into a backup and never restored from
+  /// one (`V3.18b`). A restore empties them, so a new phone starts its file
+  /// transfers again from the files on disk.
+  static const Set<String> notBackedUpTables = {'local_file_transfers'};
 
   /// Opens an unshared, strictly read-only SQLite connection (`OpenMode.readOnly` +
   /// `PRAGMA busy_timeout = 5000`, `enableMigrations: false`) for a background
@@ -1488,6 +1524,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 22 && to >= 22) {
             await _migrateToV22(m);
           }
+          if (from < 23 && to >= 23) {
+            await _migrateToV23(m);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
@@ -1669,9 +1708,24 @@ class AppDatabase extends _$AppDatabase {
   }
 
 
-  /// Additive schema v21 migration (`V3.8a`): to-do estimates and order, Mood
-  /// and Documents tables, the order back-fills and the default folders. Every
-  /// step checks before it adds, so a second run changes nothing.
+  /// Additive schema v23 migration (`V3.18b`): the local file transfer table
+  /// and its two indexes, nothing else. Safe to run twice.
+  Future<void> _migrateToV23(Migrator m) async {
+    final existing = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name=?1;",
+      variables: [Variable.withString(localFileTransfers.actualTableName)],
+    ).get();
+    if (existing.isEmpty) {
+      await m.createTable(localFileTransfers);
+    }
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_local_file_transfers_state_next ON local_file_transfers (state, next_try_at);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_local_file_transfers_parent ON local_file_transfers (parent_id);',
+    );
+  }
+
   /// Additive schema v22 migration (`V3.10c`): when a salary counts. Every
   /// existing income gets `paid_for = 'same_month'` from the column default,
   /// so its numbers stay exactly as they were. Safe to run twice.
@@ -1687,6 +1741,9 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// Additive schema v21 migration (`V3.8a`): to-do estimates and order, Mood
+  /// and Documents tables, the order back-fills and the default folders. Every
+  /// step checks before it adds, so a second run changes nothing.
   Future<void> _migrateToV21(Migrator m) async {
     Future<void> addColumnsIfMissing(
       TableInfo<Table, Object?> table,

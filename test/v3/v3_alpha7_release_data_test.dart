@@ -330,7 +330,7 @@ void main() {
 
   test('1. nothing lost: both phones open every page in every view; the '
       'totals above each list add up; Saba + Ancy = Together', () async {
-    expect(AppDatabase.currentSchemaVersion, 22);
+    expect(AppDatabase.currentSchemaVersion, 23);
     final file = await phase16V22File(dir, 'phone.sqlite');
     final db = AppDatabase(NativeDatabase(file));
     final before = await _dump(db);
@@ -339,7 +339,7 @@ void main() {
           .data
           .values
           .single,
-      22,
+      23,
     );
 
     for (final now in [_nov28, _dec5]) {

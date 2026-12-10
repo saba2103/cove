@@ -73,6 +73,8 @@ const Map<String, String> _allow = {
   'lib/v3/more/v3_todo_page.dart::_deleteItem::scheduleDelete':
       'Runs after the item sheet\'s "Delete this to-do?" (V3DeleteConfirm in '
           'v3_todo_sheets.dart, V3.14j), then a toast with Undo.',
+  'lib/v3/more/files/file_transfers.dart::removeForParent::dbDelete':
+      'Drops local transfer bookkeeping (V3.18b); no file or record goes.',
   'lib/v3/more/mood/v3_mood_page.dart::_addPhoto::dbDelete':
       'A new photo replaces the old one while editing a mood day.',
   'lib/v3/more/mood/v3_mood_page.dart::_addVoice::dbDelete':

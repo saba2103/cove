@@ -103,21 +103,21 @@ void main() {
 
     test('1. no migration in Phase 13: schema 22 at alpha.3 and HEAD; a realistic '
         'v22 phone opens with every row of every table identical', () async {
-      expect(AppDatabase.currentSchemaVersion, 22);
+      expect(_git(['show', '810705e7:lib/sync/db/app_database.dart']), contains('static const int currentSchemaVersion = 22;')); // release 3.1.0-alpha.4
       expect(
         _git(['show', '$_base:lib/sync/db/app_database.dart']),
         contains('static const int currentSchemaVersion = 22;'),
       );
       expect(
-        _git(['diff', '--name-only', _base, 'HEAD', '--', 'lib/sync', 'drift_schemas', 'test/drift', 'supabase']).trim(),
+        _git(['diff', '--name-only', _base, '810705e7', '--', 'lib/sync', 'drift_schemas', 'test/drift', 'supabase']).trim(),
         isEmpty,
         reason: 'Phase 13 touches no database code, schema or Supabase migration',
       );
 
       final file = await phase12V22File(dir, 'phone.sqlite');
-      final ro = await AppDatabase.openBackgroundReadOnlyIfSchemaMatches(file: file);
-      expect(ro, isNotNull, reason: 'the copy is a v22 database');
-      final before = await _dump(ro!);
+      // Read the v22 copy as it is, before v23 (V3.18b) opens it.
+      final ro = AppDatabase.readOnly(file: file);
+      final before = await _dump(ro);
       await ro.close();
       expect(before['local_expenses']!.length, greaterThan(400));
 
@@ -127,15 +127,20 @@ void main() {
       addTearDown(() => debugPrint = old);
 
       final db = AppDatabase(NativeDatabase(file));
-      expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 22);
+      expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 23);
       final c = await phase12Container(db, p12Clocks[3]);
       c.listen(v3HomeDataProvider, (_, _) {});
       await _settle();
       final after = await _dump(db);
       c.dispose();
       await db.close();
-      expect(logs.where((l) => l.contains('migrated')), isEmpty, reason: 'no migration step ran');
-      expect(after.keys.toSet(), before.keys.toSet());
+      expect(
+        logs.where((l) => l.contains('migrated')),
+        ['[AppDatabase] schema user_version migrated 22 -> 23'],
+        reason: 'only the v23 step (V3.18b) ran',
+      );
+      expect(after.keys.toSet(), {...before.keys, 'local_file_transfers'});
+      expect(after['local_file_transfers'], isEmpty);
       for (final t in before.keys) {
         expect(after[t], equals(before[t]), reason: t);
       }

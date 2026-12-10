@@ -167,9 +167,17 @@ Future<File> phase12V22File(Directory dir, String name) async {
   raw.execute("VACUUM INTO '${file.path}';");
   raw.close();
   final db = AppDatabase(NativeDatabase(file));
-  await db.customSelect('SELECT 1;').get(); // runs v21 -> v22 once
-  await db.close();
+  await db.customSelect('SELECT 1;').get(); // runs v21 -> today's schema once
+  await closeAsV22(db);
   return file;
+}
+
+/// Closes [db] as a true v22 phone: drops what v23 (`V3.18b`) added, so the
+/// next open runs the real 22 -> 23 step.
+Future<void> closeAsV22(AppDatabase db) async {
+  await db.customStatement('DROP TABLE IF EXISTS local_file_transfers;');
+  await db.customStatement('PRAGMA user_version = 22;');
+  await db.close();
 }
 
 // -----------------------------------------------------------------------------

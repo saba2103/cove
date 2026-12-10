@@ -129,7 +129,7 @@ void main() {
     'v22 phone with skipped months and an expected income opens with every '
     'row of every table identical',
     () async {
-      expect(AppDatabase.currentSchemaVersion, 22);
+      expect(_git(['show', '$_end:lib/sync/db/app_database.dart']), contains('static const int currentSchemaVersion = 22;'));
       expect(
         _git(['show', '$_base:lib/sync/db/app_database.dart']),
         contains('static const int currentSchemaVersion = 22;'),
@@ -151,11 +151,9 @@ void main() {
       );
 
       final file = await phase16V22File(dir, 'phone.sqlite');
-      final ro = await AppDatabase.openBackgroundReadOnlyIfSchemaMatches(
-        file: file,
-      );
-      expect(ro, isNotNull, reason: 'the copy is a v22 database');
-      final before = await _dump(ro!);
+      // Read the v22 copy as it is, before v23 (V3.18b) opens it.
+      final ro = AppDatabase.readOnly(file: file);
+      final before = await _dump(ro);
       await ro.close();
       expect(before['local_expenses']!.length, greaterThan(400));
       expect(
@@ -183,7 +181,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version;').getSingle()).read<int>(
           'user_version',
         ),
-        22,
+        23,
       );
       final c = await phase12Container(db, p12Clocks[3]);
       // Open what Phase 16 reads: Bills (Skipped in), Loans (Get loan-free
@@ -197,10 +195,11 @@ void main() {
       await db.close();
       expect(
         logs.where((l) => l.contains('migrated')),
-        isEmpty,
-        reason: 'no migration step ran',
+        ['[AppDatabase] schema user_version migrated 22 -> 23'],
+        reason: 'only the v23 step (V3.18b) ran',
       );
-      expect(after.keys.toSet(), before.keys.toSet());
+      expect(after.keys.toSet(), {...before.keys, 'local_file_transfers'});
+      expect(after['local_file_transfers'], isEmpty);
       for (final t in before.keys) {
         expect(after[t], equals(before[t]), reason: t);
       }

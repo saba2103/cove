@@ -363,8 +363,8 @@ void main() {
     test('schema is v21 with 46 tables and a v21 snapshot', () async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 22);
-      expect(db.allTables.length, 46);
+      expect(db.schemaVersion, 23);
+      expect(db.allTables.length, 47);
       expect(File('drift_schemas/drift_schema_v21.json').existsSync(), isTrue);
       expect(GeneratedHelper.versions, contains(21));
     });
@@ -375,7 +375,7 @@ void main() {
         addTearDown(db.close);
         await verifier.migrateAndValidate(
           db,
-          22,
+          23,
           options: const ValidationOptions(validateDropped: true),
         );
       });
@@ -404,7 +404,7 @@ void main() {
         final db = AppDatabase(NativeDatabase(file));
         final version =
             await db.customSelect('PRAGMA user_version;').getSingle();
-        expect(version.read<int>('user_version'), 22);
+        expect(version.read<int>('user_version'), 23);
         final after = await _dump(db, _v2Tables);
         for (final t in _v2Tables) {
           expect(after[t], hasLength(before[t]!.length), reason: t);
@@ -425,7 +425,7 @@ void main() {
         expect(
           (await again.customSelect('PRAGMA user_version;').getSingle())
               .read<int>('user_version'),
-          22,
+          23,
         );
         expect(await _dumpAll(again), equals(firstRun));
       });
@@ -1036,7 +1036,7 @@ void main() {
         keyStore: keys,
         filesRoot: () async => sourceRoot,
       ).export();
-      expect(payload['schemaVersion'], 22);
+      expect(payload['schemaVersion'], 23);
       for (final t in _v21Tables) {
         expect((payload['tables'] as Map)[t], isNotEmpty, reason: t);
       }

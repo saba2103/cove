@@ -131,13 +131,13 @@ void main() {
       'migration runs, every row of every table identical', () async {
     // No migration in Phase 12: the version is 22 at 3.0.0 and at HEAD, and
     // nothing under the database code or the drift schemas changed.
-    expect(AppDatabase.currentSchemaVersion, 22);
+    expect(_git(['show', '98d58160:lib/sync/db/app_database.dart']), contains('static const int currentSchemaVersion = 22;')); // release 3.1.0-alpha.3
     expect(
       _git(['show', '$_base:lib/sync/db/app_database.dart']),
       contains('static const int currentSchemaVersion = 22;'),
     );
     expect(
-      _git(['diff', '--name-only', _base, 'HEAD', '--', 'lib/sync', 'drift_schemas', 'test/drift']).trim(),
+      _git(['diff', '--name-only', _base, '98d58160', '--', 'lib/sync', 'drift_schemas', 'test/drift']).trim(),
       isEmpty,
       reason: 'Phase 12 touches no database code or schema',
     );
@@ -145,9 +145,9 @@ void main() {
     final file = await phase12V22File(dir, 'phone.sqlite');
 
     // Before: read-only, migrations off, and only if user_version is 22.
-    final ro = await AppDatabase.openBackgroundReadOnlyIfSchemaMatches(file: file);
-    expect(ro, isNotNull, reason: 'the copy is a v22 database');
-    final before = await _dump(ro!);
+    // Read the v22 copy as it is, before v23 (V3.18b) opens it.
+      final ro = AppDatabase.readOnly(file: file);
+    final before = await _dump(ro);
     await ro.close();
     expect(before.values.fold<int>(0, (n, t) => n + t.length), greaterThan(1300));
     for (final t in [
@@ -164,7 +164,7 @@ void main() {
     // Loans and Savings read it.
     final logs = _captureLogs();
     final db = AppDatabase(NativeDatabase(file));
-    expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 22);
+    expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 23);
     final c = await phase12Container(db, p12Clocks[3]);
     for (final p in [v3HomeDataProvider, v3HomeMissedStackProvider, v3LoansOverviewProvider]) {
       c.listen(p, (_, _) {});
@@ -174,9 +174,14 @@ void main() {
     final after = await _dump(db);
     c.dispose();
     await db.close();
-    expect(logs.where((l) => l.contains('migrated')), isEmpty, reason: 'no migration step ran');
+    expect(
+        logs.where((l) => l.contains('migrated')),
+        ['[AppDatabase] schema user_version migrated 22 -> 23'],
+        reason: 'only the v23 step (V3.18b) ran',
+      );
 
-    expect(after.keys.toSet(), before.keys.toSet());
+    expect(after.keys.toSet(), {...before.keys, 'local_file_transfers'});
+      expect(after['local_file_transfers'], isEmpty);
     for (final t in before.keys) {
       expect(after[t], equals(before[t]), reason: t);
     }

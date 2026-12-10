@@ -161,7 +161,8 @@ void main() {
 
   testWidgets('1. nothing lost; eight kinds open as sheets with real data', (tester) async {
     final p = await _open(tester, _nov28);
-    expect(AppDatabase.currentSchemaVersion, 22, reason: 'no migration in Phase 14');
+    expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(22),
+        reason: 'no migration in Phase 14; v23 came in V3.18b');
     final db = p.db;
     final creator = p.c.read(v3SafeActiveHomeCreatorIdProvider);
     late final Map<String, (V3ItemPage, String)> kinds;

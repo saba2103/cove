@@ -16,6 +16,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Design note [`FILE_SYNC.md`](./FILE_SYNC.md): the flow, event shapes, transfer states, what the server sees, limits, offline, the PROPOSED choices and their switches, and Saba's four manual steps. `supabase/README.md` lists the migration.
     - `test/v3/v3_file_sync_migration_test.dart` reads the SQL. The Phase 10 to 17 release tests that diff `supabase/` now stop at their own release commit (Phase 10 and 11 at alpha.8, Phase 14 to 17 at the next alpha), so Phase 18 changes do not fail them.
 
+- **Phase 18 (`V3.18b`): local file transfer state, schema v23 (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - Nothing changes on screen. The phone can now remember, across closing the app, which files are waiting to go to the other phone or come from it, and which stored copies are its own to delete later.
+  - *Under the Hood*:
+    - Schema **v23**: one new local-only table `LocalFileTransfers` (`fileId` primary key, `owner`, `parentId`, `direction`, `state`, `bytes`, `tries`, `lastTryAt`, `nextTryAt`, `storedAt`, `receivedAt`, `reason`) with indexes on (`state`, `next_try_at`) and `parent_id`. `_migrateToV23` creates the table and the two indexes only, safe to run twice. Snapshot `drift_schemas/drift_schema_v23.json` and `test/drift/generated/schema_v23.dart`.
+    - Never in an event, not backed up, not exported: `AppDatabase.notBackedUpTables`. `BackupSnapshotService.export` skips it; `restore` empties it and never fills it, so a restored phone starts its transfers again from the files on disk. The CSV export lists its own tables and does not include it.
+    - `lib/v3/more/files/file_transfers.dart` (`FileTransfers`): `enqueueUp`, `enqueueDown` (idempotent), `markWorking`, `markDone` (sets `storedAt` for 'up'), `markFailed` (backoff 30 s, 2 min, 10 min, 1 h, then 6 h), `markRefused` (never due), `due(now)` (also picks up a 'working' row cut off 15 minutes or more ago), `forParent`, `outstandingBytes(homeId)` (stored and not yet received), `removeForParent`, `clearAll`. Nothing in the app reads it yet.
+    - `test/v3/v3_file_transfers_test.dart`: the v22 to v23 upgrade of a lived-in copy (every row of every table equal, the new table empty, both indexes), the schema check against the v23 snapshot, backup and restore, and every repository method. Older tests that pinned schema 22 or 46 tables now say 23 and 47; the Phase 12 to 17 release tests read the v22 copy read-only and expect only the 22 to 23 step.
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

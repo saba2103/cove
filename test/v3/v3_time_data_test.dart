@@ -328,7 +328,8 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(db.close);
       expect(db.schemaVersion, AppDatabase.currentSchemaVersion);
-      expect(db.allTables.length, 46, reason: 'v21 added 7 tables (V3.8a)');
+      expect(db.allTables.length, 47,
+          reason: 'v21 added 7 tables (V3.8a), v23 one (V3.18b)');
       expect(File('drift_schemas/drift_schema_v20.json').existsSync(), isTrue);
       expect(GeneratedHelper.versions, contains(20));
     });
@@ -368,7 +369,7 @@ void main() {
         final db = AppDatabase(NativeDatabase(file));
         final version =
             await db.customSelect('PRAGMA user_version;').getSingle();
-        expect(version.read<int>('user_version'), 22);
+        expect(version.read<int>('user_version'), 23);
         final after = await _dump(db, _v2Tables);
         for (final t in _v2Tables) {
           expect(after[t], hasLength(before[t]!.length), reason: t);
@@ -395,7 +396,7 @@ void main() {
         expect(
           (await again.customSelect('PRAGMA user_version;').getSingle())
               .read<int>('user_version'),
-          22,
+          23,
         );
         expect(await _dumpAll(again), equals(firstRun));
       });
@@ -918,7 +919,7 @@ void main() {
 
       final payload =
           await BackupSnapshotService(db: source, keyStore: keys).export();
-      expect(payload['schemaVersion'], 22);
+      expect(payload['schemaVersion'], 23);
       for (final t in _v20Tables) {
         expect((payload['tables'] as Map)[t], isNotEmpty, reason: t);
       }

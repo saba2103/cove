@@ -81,6 +81,8 @@ class BackupSnapshotService {
     await db.transaction(() async {
       for (final table in db.allTables) {
         final name = table.actualTableName;
+        // File transfer state is per phone and never backed up (`V3.18b`).
+        if (AppDatabase.notBackedUpTables.contains(name)) continue;
         final rows = await db.customSelect('SELECT * FROM "$name"').get();
         tables[name] = rows.map((r) => _encodeRow(r.data)).toList();
       }
@@ -174,6 +176,9 @@ class BackupSnapshotService {
       for (final table in db.allTables) {
         final name = table.actualTableName;
         await db.customStatement('DELETE FROM "$name"');
+        // Emptied, never filled (`V3.18b`): the restored phone builds its file
+        // transfers again from the files on disk.
+        if (AppDatabase.notBackedUpTables.contains(name)) continue;
 
         final rows = tables[name] as List?;
         if (rows == null || rows.isEmpty) continue;

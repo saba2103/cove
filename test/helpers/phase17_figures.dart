@@ -422,7 +422,7 @@ Future<File> phase17V22File(Directory dir, String name) async {
   final file = await phase16V22File(dir, name);
   final db = AppDatabase(NativeDatabase(file));
   await seedPhase17Extras(db);
-  await db.close();
+  await closeAsV22(db);
   return file;
 }
 

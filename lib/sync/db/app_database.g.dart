@@ -26538,6 +26538,707 @@ class LocalPaperFilesCompanion extends UpdateCompanion<LocalPaperFile> {
   }
 }
 
+class $LocalFileTransfersTable extends LocalFileTransfers
+    with TableInfo<$LocalFileTransfersTable, LocalFileTransfer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LocalFileTransfersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _fileIdMeta = const VerificationMeta('fileId');
+  @override
+  late final GeneratedColumn<String> fileId = GeneratedColumn<String>(
+    'file_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerMeta = const VerificationMeta('owner');
+  @override
+  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
+    'owner',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _parentIdMeta = const VerificationMeta(
+    'parentId',
+  );
+  @override
+  late final GeneratedColumn<String> parentId = GeneratedColumn<String>(
+    'parent_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _directionMeta = const VerificationMeta(
+    'direction',
+  );
+  @override
+  late final GeneratedColumn<String> direction = GeneratedColumn<String>(
+    'direction',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('waiting'),
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<int> bytes = GeneratedColumn<int>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _triesMeta = const VerificationMeta('tries');
+  @override
+  late final GeneratedColumn<int> tries = GeneratedColumn<int>(
+    'tries',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastTryAtMeta = const VerificationMeta(
+    'lastTryAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastTryAt = GeneratedColumn<DateTime>(
+    'last_try_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nextTryAtMeta = const VerificationMeta(
+    'nextTryAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextTryAt = GeneratedColumn<DateTime>(
+    'next_try_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _storedAtMeta = const VerificationMeta(
+    'storedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> storedAt = GeneratedColumn<DateTime>(
+    'stored_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> receivedAt = GeneratedColumn<DateTime>(
+    'received_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    fileId,
+    owner,
+    parentId,
+    direction,
+    state,
+    bytes,
+    tries,
+    lastTryAt,
+    nextTryAt,
+    storedAt,
+    receivedAt,
+    reason,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'local_file_transfers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LocalFileTransfer> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('file_id')) {
+      context.handle(
+        _fileIdMeta,
+        fileId.isAcceptableOrUnknown(data['file_id']!, _fileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileIdMeta);
+    }
+    if (data.containsKey('owner')) {
+      context.handle(
+        _ownerMeta,
+        owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerMeta);
+    }
+    if (data.containsKey('parent_id')) {
+      context.handle(
+        _parentIdMeta,
+        parentId.isAcceptableOrUnknown(data['parent_id']!, _parentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_parentIdMeta);
+    }
+    if (data.containsKey('direction')) {
+      context.handle(
+        _directionMeta,
+        direction.isAcceptableOrUnknown(data['direction']!, _directionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_directionMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    if (data.containsKey('tries')) {
+      context.handle(
+        _triesMeta,
+        tries.isAcceptableOrUnknown(data['tries']!, _triesMeta),
+      );
+    }
+    if (data.containsKey('last_try_at')) {
+      context.handle(
+        _lastTryAtMeta,
+        lastTryAt.isAcceptableOrUnknown(data['last_try_at']!, _lastTryAtMeta),
+      );
+    }
+    if (data.containsKey('next_try_at')) {
+      context.handle(
+        _nextTryAtMeta,
+        nextTryAt.isAcceptableOrUnknown(data['next_try_at']!, _nextTryAtMeta),
+      );
+    }
+    if (data.containsKey('stored_at')) {
+      context.handle(
+        _storedAtMeta,
+        storedAt.isAcceptableOrUnknown(data['stored_at']!, _storedAtMeta),
+      );
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {fileId};
+  @override
+  LocalFileTransfer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LocalFileTransfer(
+      fileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_id'],
+      )!,
+      owner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner'],
+      )!,
+      parentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_id'],
+      )!,
+      direction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}direction'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes'],
+      )!,
+      tries: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}tries'],
+      )!,
+      lastTryAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_try_at'],
+      ),
+      nextTryAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_try_at'],
+      ),
+      storedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}stored_at'],
+      ),
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}received_at'],
+      ),
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
+    );
+  }
+
+  @override
+  $LocalFileTransfersTable createAlias(String alias) {
+    return $LocalFileTransfersTable(attachedDatabase, alias);
+  }
+}
+
+class LocalFileTransfer extends DataClass
+    implements Insertable<LocalFileTransfer> {
+  final String fileId;
+  final String owner;
+  final String parentId;
+  final String direction;
+  final String state;
+  final int bytes;
+  final int tries;
+  final DateTime? lastTryAt;
+  final DateTime? nextTryAt;
+  final DateTime? storedAt;
+  final DateTime? receivedAt;
+  final String? reason;
+  const LocalFileTransfer({
+    required this.fileId,
+    required this.owner,
+    required this.parentId,
+    required this.direction,
+    required this.state,
+    required this.bytes,
+    required this.tries,
+    this.lastTryAt,
+    this.nextTryAt,
+    this.storedAt,
+    this.receivedAt,
+    this.reason,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['file_id'] = Variable<String>(fileId);
+    map['owner'] = Variable<String>(owner);
+    map['parent_id'] = Variable<String>(parentId);
+    map['direction'] = Variable<String>(direction);
+    map['state'] = Variable<String>(state);
+    map['bytes'] = Variable<int>(bytes);
+    map['tries'] = Variable<int>(tries);
+    if (!nullToAbsent || lastTryAt != null) {
+      map['last_try_at'] = Variable<DateTime>(lastTryAt);
+    }
+    if (!nullToAbsent || nextTryAt != null) {
+      map['next_try_at'] = Variable<DateTime>(nextTryAt);
+    }
+    if (!nullToAbsent || storedAt != null) {
+      map['stored_at'] = Variable<DateTime>(storedAt);
+    }
+    if (!nullToAbsent || receivedAt != null) {
+      map['received_at'] = Variable<DateTime>(receivedAt);
+    }
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    return map;
+  }
+
+  LocalFileTransfersCompanion toCompanion(bool nullToAbsent) {
+    return LocalFileTransfersCompanion(
+      fileId: Value(fileId),
+      owner: Value(owner),
+      parentId: Value(parentId),
+      direction: Value(direction),
+      state: Value(state),
+      bytes: Value(bytes),
+      tries: Value(tries),
+      lastTryAt: lastTryAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastTryAt),
+      nextTryAt: nextTryAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextTryAt),
+      storedAt: storedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(storedAt),
+      receivedAt: receivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivedAt),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+    );
+  }
+
+  factory LocalFileTransfer.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LocalFileTransfer(
+      fileId: serializer.fromJson<String>(json['fileId']),
+      owner: serializer.fromJson<String>(json['owner']),
+      parentId: serializer.fromJson<String>(json['parentId']),
+      direction: serializer.fromJson<String>(json['direction']),
+      state: serializer.fromJson<String>(json['state']),
+      bytes: serializer.fromJson<int>(json['bytes']),
+      tries: serializer.fromJson<int>(json['tries']),
+      lastTryAt: serializer.fromJson<DateTime?>(json['lastTryAt']),
+      nextTryAt: serializer.fromJson<DateTime?>(json['nextTryAt']),
+      storedAt: serializer.fromJson<DateTime?>(json['storedAt']),
+      receivedAt: serializer.fromJson<DateTime?>(json['receivedAt']),
+      reason: serializer.fromJson<String?>(json['reason']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'fileId': serializer.toJson<String>(fileId),
+      'owner': serializer.toJson<String>(owner),
+      'parentId': serializer.toJson<String>(parentId),
+      'direction': serializer.toJson<String>(direction),
+      'state': serializer.toJson<String>(state),
+      'bytes': serializer.toJson<int>(bytes),
+      'tries': serializer.toJson<int>(tries),
+      'lastTryAt': serializer.toJson<DateTime?>(lastTryAt),
+      'nextTryAt': serializer.toJson<DateTime?>(nextTryAt),
+      'storedAt': serializer.toJson<DateTime?>(storedAt),
+      'receivedAt': serializer.toJson<DateTime?>(receivedAt),
+      'reason': serializer.toJson<String?>(reason),
+    };
+  }
+
+  LocalFileTransfer copyWith({
+    String? fileId,
+    String? owner,
+    String? parentId,
+    String? direction,
+    String? state,
+    int? bytes,
+    int? tries,
+    Value<DateTime?> lastTryAt = const Value.absent(),
+    Value<DateTime?> nextTryAt = const Value.absent(),
+    Value<DateTime?> storedAt = const Value.absent(),
+    Value<DateTime?> receivedAt = const Value.absent(),
+    Value<String?> reason = const Value.absent(),
+  }) => LocalFileTransfer(
+    fileId: fileId ?? this.fileId,
+    owner: owner ?? this.owner,
+    parentId: parentId ?? this.parentId,
+    direction: direction ?? this.direction,
+    state: state ?? this.state,
+    bytes: bytes ?? this.bytes,
+    tries: tries ?? this.tries,
+    lastTryAt: lastTryAt.present ? lastTryAt.value : this.lastTryAt,
+    nextTryAt: nextTryAt.present ? nextTryAt.value : this.nextTryAt,
+    storedAt: storedAt.present ? storedAt.value : this.storedAt,
+    receivedAt: receivedAt.present ? receivedAt.value : this.receivedAt,
+    reason: reason.present ? reason.value : this.reason,
+  );
+  LocalFileTransfer copyWithCompanion(LocalFileTransfersCompanion data) {
+    return LocalFileTransfer(
+      fileId: data.fileId.present ? data.fileId.value : this.fileId,
+      owner: data.owner.present ? data.owner.value : this.owner,
+      parentId: data.parentId.present ? data.parentId.value : this.parentId,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      state: data.state.present ? data.state.value : this.state,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+      tries: data.tries.present ? data.tries.value : this.tries,
+      lastTryAt: data.lastTryAt.present ? data.lastTryAt.value : this.lastTryAt,
+      nextTryAt: data.nextTryAt.present ? data.nextTryAt.value : this.nextTryAt,
+      storedAt: data.storedAt.present ? data.storedAt.value : this.storedAt,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+      reason: data.reason.present ? data.reason.value : this.reason,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalFileTransfer(')
+          ..write('fileId: $fileId, ')
+          ..write('owner: $owner, ')
+          ..write('parentId: $parentId, ')
+          ..write('direction: $direction, ')
+          ..write('state: $state, ')
+          ..write('bytes: $bytes, ')
+          ..write('tries: $tries, ')
+          ..write('lastTryAt: $lastTryAt, ')
+          ..write('nextTryAt: $nextTryAt, ')
+          ..write('storedAt: $storedAt, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    fileId,
+    owner,
+    parentId,
+    direction,
+    state,
+    bytes,
+    tries,
+    lastTryAt,
+    nextTryAt,
+    storedAt,
+    receivedAt,
+    reason,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LocalFileTransfer &&
+          other.fileId == this.fileId &&
+          other.owner == this.owner &&
+          other.parentId == this.parentId &&
+          other.direction == this.direction &&
+          other.state == this.state &&
+          other.bytes == this.bytes &&
+          other.tries == this.tries &&
+          other.lastTryAt == this.lastTryAt &&
+          other.nextTryAt == this.nextTryAt &&
+          other.storedAt == this.storedAt &&
+          other.receivedAt == this.receivedAt &&
+          other.reason == this.reason);
+}
+
+class LocalFileTransfersCompanion extends UpdateCompanion<LocalFileTransfer> {
+  final Value<String> fileId;
+  final Value<String> owner;
+  final Value<String> parentId;
+  final Value<String> direction;
+  final Value<String> state;
+  final Value<int> bytes;
+  final Value<int> tries;
+  final Value<DateTime?> lastTryAt;
+  final Value<DateTime?> nextTryAt;
+  final Value<DateTime?> storedAt;
+  final Value<DateTime?> receivedAt;
+  final Value<String?> reason;
+  final Value<int> rowid;
+  const LocalFileTransfersCompanion({
+    this.fileId = const Value.absent(),
+    this.owner = const Value.absent(),
+    this.parentId = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.state = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.tries = const Value.absent(),
+    this.lastTryAt = const Value.absent(),
+    this.nextTryAt = const Value.absent(),
+    this.storedAt = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LocalFileTransfersCompanion.insert({
+    required String fileId,
+    required String owner,
+    required String parentId,
+    required String direction,
+    this.state = const Value.absent(),
+    required int bytes,
+    this.tries = const Value.absent(),
+    this.lastTryAt = const Value.absent(),
+    this.nextTryAt = const Value.absent(),
+    this.storedAt = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : fileId = Value(fileId),
+       owner = Value(owner),
+       parentId = Value(parentId),
+       direction = Value(direction),
+       bytes = Value(bytes);
+  static Insertable<LocalFileTransfer> custom({
+    Expression<String>? fileId,
+    Expression<String>? owner,
+    Expression<String>? parentId,
+    Expression<String>? direction,
+    Expression<String>? state,
+    Expression<int>? bytes,
+    Expression<int>? tries,
+    Expression<DateTime>? lastTryAt,
+    Expression<DateTime>? nextTryAt,
+    Expression<DateTime>? storedAt,
+    Expression<DateTime>? receivedAt,
+    Expression<String>? reason,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (fileId != null) 'file_id': fileId,
+      if (owner != null) 'owner': owner,
+      if (parentId != null) 'parent_id': parentId,
+      if (direction != null) 'direction': direction,
+      if (state != null) 'state': state,
+      if (bytes != null) 'bytes': bytes,
+      if (tries != null) 'tries': tries,
+      if (lastTryAt != null) 'last_try_at': lastTryAt,
+      if (nextTryAt != null) 'next_try_at': nextTryAt,
+      if (storedAt != null) 'stored_at': storedAt,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (reason != null) 'reason': reason,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LocalFileTransfersCompanion copyWith({
+    Value<String>? fileId,
+    Value<String>? owner,
+    Value<String>? parentId,
+    Value<String>? direction,
+    Value<String>? state,
+    Value<int>? bytes,
+    Value<int>? tries,
+    Value<DateTime?>? lastTryAt,
+    Value<DateTime?>? nextTryAt,
+    Value<DateTime?>? storedAt,
+    Value<DateTime?>? receivedAt,
+    Value<String?>? reason,
+    Value<int>? rowid,
+  }) {
+    return LocalFileTransfersCompanion(
+      fileId: fileId ?? this.fileId,
+      owner: owner ?? this.owner,
+      parentId: parentId ?? this.parentId,
+      direction: direction ?? this.direction,
+      state: state ?? this.state,
+      bytes: bytes ?? this.bytes,
+      tries: tries ?? this.tries,
+      lastTryAt: lastTryAt ?? this.lastTryAt,
+      nextTryAt: nextTryAt ?? this.nextTryAt,
+      storedAt: storedAt ?? this.storedAt,
+      receivedAt: receivedAt ?? this.receivedAt,
+      reason: reason ?? this.reason,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (fileId.present) {
+      map['file_id'] = Variable<String>(fileId.value);
+    }
+    if (owner.present) {
+      map['owner'] = Variable<String>(owner.value);
+    }
+    if (parentId.present) {
+      map['parent_id'] = Variable<String>(parentId.value);
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(direction.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<int>(bytes.value);
+    }
+    if (tries.present) {
+      map['tries'] = Variable<int>(tries.value);
+    }
+    if (lastTryAt.present) {
+      map['last_try_at'] = Variable<DateTime>(lastTryAt.value);
+    }
+    if (nextTryAt.present) {
+      map['next_try_at'] = Variable<DateTime>(nextTryAt.value);
+    }
+    if (storedAt.present) {
+      map['stored_at'] = Variable<DateTime>(storedAt.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<DateTime>(receivedAt.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LocalFileTransfersCompanion(')
+          ..write('fileId: $fileId, ')
+          ..write('owner: $owner, ')
+          ..write('parentId: $parentId, ')
+          ..write('direction: $direction, ')
+          ..write('state: $state, ')
+          ..write('bytes: $bytes, ')
+          ..write('tries: $tries, ')
+          ..write('lastTryAt: $lastTryAt, ')
+          ..write('nextTryAt: $nextTryAt, ')
+          ..write('storedAt: $storedAt, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('reason: $reason, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -26629,6 +27330,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $LocalPaperFilesTable localPaperFiles = $LocalPaperFilesTable(
     this,
   );
+  late final $LocalFileTransfersTable localFileTransfers =
+      $LocalFileTransfersTable(this);
   late final Index idxLocalPetTagsRecord = Index(
     'idx_local_pet_tags_record',
     'CREATE INDEX idx_local_pet_tags_record ON local_pet_tags (record_kind, record_id)',
@@ -26693,6 +27396,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_local_papers_home_folder',
     'CREATE INDEX idx_local_papers_home_folder ON local_papers (home_id, folder_id)',
   );
+  late final Index idxLocalFileTransfersStateNext = Index(
+    'idx_local_file_transfers_state_next',
+    'CREATE INDEX idx_local_file_transfers_state_next ON local_file_transfers (state, next_try_at)',
+  );
+  late final Index idxLocalFileTransfersParent = Index(
+    'idx_local_file_transfers_parent',
+    'CREATE INDEX idx_local_file_transfers_parent ON local_file_transfers (parent_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -26744,6 +27455,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localPapers,
     localPaperVersions,
     localPaperFiles,
+    localFileTransfers,
     idxLocalPetTagsRecord,
     idxLocalIncomesHome,
     idxLocalPayAllocationsHome,
@@ -26760,6 +27472,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxLocalMoodEntriesPersonDate,
     idxLocalGoodThingsEntryPosition,
     idxLocalPapersHomeFolder,
+    idxLocalFileTransfersStateNext,
+    idxLocalFileTransfersParent,
   ];
 }
 
@@ -40727,6 +41441,365 @@ typedef $$LocalPaperFilesTableProcessedTableManager =
       LocalPaperFile,
       PrefetchHooks Function()
     >;
+typedef $$LocalFileTransfersTableCreateCompanionBuilder =
+    LocalFileTransfersCompanion Function({
+      required String fileId,
+      required String owner,
+      required String parentId,
+      required String direction,
+      Value<String> state,
+      required int bytes,
+      Value<int> tries,
+      Value<DateTime?> lastTryAt,
+      Value<DateTime?> nextTryAt,
+      Value<DateTime?> storedAt,
+      Value<DateTime?> receivedAt,
+      Value<String?> reason,
+      Value<int> rowid,
+    });
+typedef $$LocalFileTransfersTableUpdateCompanionBuilder =
+    LocalFileTransfersCompanion Function({
+      Value<String> fileId,
+      Value<String> owner,
+      Value<String> parentId,
+      Value<String> direction,
+      Value<String> state,
+      Value<int> bytes,
+      Value<int> tries,
+      Value<DateTime?> lastTryAt,
+      Value<DateTime?> nextTryAt,
+      Value<DateTime?> storedAt,
+      Value<DateTime?> receivedAt,
+      Value<String?> reason,
+      Value<int> rowid,
+    });
+
+class $$LocalFileTransfersTableFilterComposer
+    extends Composer<_$AppDatabase, $LocalFileTransfersTable> {
+  $$LocalFileTransfersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get fileId => $composableBuilder(
+    column: $table.fileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get owner => $composableBuilder(
+    column: $table.owner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get tries => $composableBuilder(
+    column: $table.tries,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastTryAt => $composableBuilder(
+    column: $table.lastTryAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextTryAt => $composableBuilder(
+    column: $table.nextTryAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get storedAt => $composableBuilder(
+    column: $table.storedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LocalFileTransfersTableOrderingComposer
+    extends Composer<_$AppDatabase, $LocalFileTransfersTable> {
+  $$LocalFileTransfersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get fileId => $composableBuilder(
+    column: $table.fileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get owner => $composableBuilder(
+    column: $table.owner,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentId => $composableBuilder(
+    column: $table.parentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get tries => $composableBuilder(
+    column: $table.tries,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastTryAt => $composableBuilder(
+    column: $table.lastTryAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextTryAt => $composableBuilder(
+    column: $table.nextTryAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get storedAt => $composableBuilder(
+    column: $table.storedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LocalFileTransfersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LocalFileTransfersTable> {
+  $$LocalFileTransfersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get fileId =>
+      $composableBuilder(column: $table.fileId, builder: (column) => column);
+
+  GeneratedColumn<String> get owner =>
+      $composableBuilder(column: $table.owner, builder: (column) => column);
+
+  GeneratedColumn<String> get parentId =>
+      $composableBuilder(column: $table.parentId, builder: (column) => column);
+
+  GeneratedColumn<String> get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<int> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+
+  GeneratedColumn<int> get tries =>
+      $composableBuilder(column: $table.tries, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastTryAt =>
+      $composableBuilder(column: $table.lastTryAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get nextTryAt =>
+      $composableBuilder(column: $table.nextTryAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get storedAt =>
+      $composableBuilder(column: $table.storedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+}
+
+class $$LocalFileTransfersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LocalFileTransfersTable,
+          LocalFileTransfer,
+          $$LocalFileTransfersTableFilterComposer,
+          $$LocalFileTransfersTableOrderingComposer,
+          $$LocalFileTransfersTableAnnotationComposer,
+          $$LocalFileTransfersTableCreateCompanionBuilder,
+          $$LocalFileTransfersTableUpdateCompanionBuilder,
+          (
+            LocalFileTransfer,
+            BaseReferences<
+              _$AppDatabase,
+              $LocalFileTransfersTable,
+              LocalFileTransfer
+            >,
+          ),
+          LocalFileTransfer,
+          PrefetchHooks Function()
+        > {
+  $$LocalFileTransfersTableTableManager(
+    _$AppDatabase db,
+    $LocalFileTransfersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LocalFileTransfersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LocalFileTransfersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LocalFileTransfersTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> fileId = const Value.absent(),
+                Value<String> owner = const Value.absent(),
+                Value<String> parentId = const Value.absent(),
+                Value<String> direction = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<int> bytes = const Value.absent(),
+                Value<int> tries = const Value.absent(),
+                Value<DateTime?> lastTryAt = const Value.absent(),
+                Value<DateTime?> nextTryAt = const Value.absent(),
+                Value<DateTime?> storedAt = const Value.absent(),
+                Value<DateTime?> receivedAt = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalFileTransfersCompanion(
+                fileId: fileId,
+                owner: owner,
+                parentId: parentId,
+                direction: direction,
+                state: state,
+                bytes: bytes,
+                tries: tries,
+                lastTryAt: lastTryAt,
+                nextTryAt: nextTryAt,
+                storedAt: storedAt,
+                receivedAt: receivedAt,
+                reason: reason,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String fileId,
+                required String owner,
+                required String parentId,
+                required String direction,
+                Value<String> state = const Value.absent(),
+                required int bytes,
+                Value<int> tries = const Value.absent(),
+                Value<DateTime?> lastTryAt = const Value.absent(),
+                Value<DateTime?> nextTryAt = const Value.absent(),
+                Value<DateTime?> storedAt = const Value.absent(),
+                Value<DateTime?> receivedAt = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LocalFileTransfersCompanion.insert(
+                fileId: fileId,
+                owner: owner,
+                parentId: parentId,
+                direction: direction,
+                state: state,
+                bytes: bytes,
+                tries: tries,
+                lastTryAt: lastTryAt,
+                nextTryAt: nextTryAt,
+                storedAt: storedAt,
+                receivedAt: receivedAt,
+                reason: reason,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LocalFileTransfersTable, LocalFileTransfer>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $LocalFileTransfersTable,
+                    LocalFileTransfer
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LocalFileTransfersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LocalFileTransfersTable,
+      LocalFileTransfer,
+      $$LocalFileTransfersTableFilterComposer,
+      $$LocalFileTransfersTableOrderingComposer,
+      $$LocalFileTransfersTableAnnotationComposer,
+      $$LocalFileTransfersTableCreateCompanionBuilder,
+      $$LocalFileTransfersTableUpdateCompanionBuilder,
+      (
+        LocalFileTransfer,
+        BaseReferences<
+          _$AppDatabase,
+          $LocalFileTransfersTable,
+          LocalFileTransfer
+        >,
+      ),
+      LocalFileTransfer,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -40837,4 +41910,6 @@ class $AppDatabaseManager {
       $$LocalPaperVersionsTableTableManager(_db, _db.localPaperVersions);
   $$LocalPaperFilesTableTableManager get localPaperFiles =>
       $$LocalPaperFilesTableTableManager(_db, _db.localPaperFiles);
+  $$LocalFileTransfersTableTableManager get localFileTransfers =>
+      $$LocalFileTransfersTableTableManager(_db, _db.localFileTransfers);
 }

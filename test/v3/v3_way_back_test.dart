@@ -464,11 +464,11 @@ void main() {
 
     // Flag off: v2 opens the same file. No migration, nothing changes.
     db = await _open(file);
-    expect(db.schemaVersion, 22);
+    expect(db.schemaVersion, 23);
     expect(
       (await db.customSelect('PRAGMA user_version;').getSingle())
           .read<int>('user_version'),
-      22,
+      23,
     );
     expect(await _dump(db), equals(written));
     // v2's own readers.
