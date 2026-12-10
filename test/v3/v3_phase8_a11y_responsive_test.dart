@@ -578,12 +578,14 @@ void main() {
       await _pumpSurface(tester, byId('v3_paper_expired'), size: tall);
       expect(_traversal(tester), contains('Ran out 14 Oct 2026, 7 days ago'));
       await _pumpSurface(tester, byId('v3_folder_insurance'), size: tall);
+      // V3.19b: the folder open in place (the deep link, so its arrow says
+      // Back); each paper is one sentence.
       _expectInOrder(_traversal(tester), [
-        _is('Insurance'),
-        _is('3 papers'),
-        _is('Car insurance, Renews 22 Nov 2026 · Both of you'),
-        _is('Term life cover, Valid till 30 Jun 2051 · Only you'),
-        _is('Add to Insurance'),
+        _is('Back'),
+        _is('Insurance, 3 papers'),
+        _is('Car insurance, both of you, renews 22 Nov 2026'),
+        _is('Term life cover, just you, ends 30 Jun 2051'),
+        _is('Add a paper'),
       ]);
       h.dispose();
     });
@@ -976,12 +978,22 @@ void main() {
           findsOneWidget,
           reason: 'Documents @ $size',
         );
+        // V3.19b: open, the folder's tab ellipsizes as on the stack (V3.19a
+        // item 7); its name reads whole to a screen reader.
+        await _pumpPage(
+          tester,
+          const V3FolderPage(folderId: _insurance, hasBottomNav: false),
+          documentsGoldenOverrides(f),
+          size: view,
+        );
+        expect(tester.takeException(), isNull, reason: 'Folder @ $size');
+        expect(
+          find.bySemanticsLabel(RegExp('^${RegExp.escape(_kLongName)}, 3 papers')),
+          findsOneWidget,
+          reason: 'Folder @ $size',
+        );
         h.dispose();
         for (final (name, page) in <(String, Widget)>[
-          (
-            'Folder',
-            const V3FolderPage(folderId: _insurance, hasBottomNav: false),
-          ),
           (
             'Paper',
             paperSheetPreview('paper_car_insurance'),
@@ -1054,7 +1066,7 @@ void main() {
           overrides,
           size: size,
         );
-        expect(find.text('100 papers'), findsOneWidget, reason: '$size');
+        expect(find.text('100 papers'), findsWidgets, reason: '$size');
         scrollable = _pageScrollable();
         await tester.scrollUntilVisible(
           find.byKey(V3FolderPage.addKey),

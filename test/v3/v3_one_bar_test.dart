@@ -61,7 +61,6 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/bills/v3_bills_page.dart': ['V3BillsPage'],
   'lib/v3/documents/v3_documents_common.dart': [], // the shared helper
   'lib/v3/documents/v3_documents_page.dart': ['V3DocumentsPage'],
-  'lib/v3/documents/v3_folder_page.dart': ['V3FolderPage'],
   'lib/v3/gallery/v3_gallery_screen.dart': ['V3GalleryScreen'],
   'lib/v3/home/v3_home_photo_adjust_page.dart': ['V3HomePhotoAdjustPage'],
   'lib/v3/home/v3_home_photos_page.dart': ['V3HomePhotosPage'],

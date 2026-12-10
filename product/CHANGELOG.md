@@ -7,6 +7,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19b`): Documents folders open and close in place (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - Tapping a folder opens it on the same page, in one move: it lifts to the top, the other folders fade away, its body grows down into a sheet and uncovers the papers, the count glides under the name and the due tab fades out. The header never moves; its arrow now closes the folder ("Close Insurance" to a screen reader). A tap on the open folder's tab closes it too, and so does the phone's back.
+    - Closing runs the same move backwards in two beats: the papers fade and the sheet shrinks back to the folder, then it slides home, the others settle in and its due tab comes back.
+    - The open folder (692:44242): one row per paper, "Both of you · Renews 22 Nov 2026" under the name, a black date pill for a paper due soon, else a chevron; the last row is the burnt **+ Add a paper**, with this folder picked. The header's + also adds to the open folder. An empty folder shows only Add a paper.
+    - A paper opened from the folder comes back to the open folder. A paper saved from Documents lands in its folder, opened in place. A folder reached from outside (the deep link) opens Documents with it already open, and its arrow goes back where you came from.
+    - With "remove animations" on, the folder opens and closes with a short cross-fade and no movement. At large text the date pill moves under the paper's line so names do not break.
+  - *Under the Hood*:
+    - `V3DocStack` takes the open folder, the move and the page's one `AnimationController`; `V3DocMotion` holds every time and curve from the prototype's `dkAnimate` as named constants, `V3DocFrame` works out each frame. The folder and its papers are built once per move; per frame only their offsets, opacities, the reveal clip and the stack's height (`_RenderLerpHeight`) change. `V3DocFolderPapers` draws the rows.
+    - The closed stack is pixel-identical to V3.19a (its goldens are unchanged). The open starts from the closed folder exactly as drawn (paint order keeps the next folders over it until they have faded), so nothing pops.
+    - `V3FolderPage` is now only the deep-link route (`/v3/more/documents/folder`): it builds `V3DocumentsPage(initialFolderId:, folderOnly: true)`. Its Rename and per-paper lock are gone (Edit folders renames; the folder's lock shows by its count).
+    - `V3AddPaperSheet.onSaved` now passes the paper's folder. `paperStackRowLine()` and `paperStackRowSemantics()` in `documents_copy.dart`.
+    - Tests: `test/v3/v3_documents_folder_motion_test.dart` (the open and close recorded in 40 ms steps, positions asserted; rows 68 from 76, Add 56; tab close; another after closing; double tap; empty folder; reduce motion; back from a paper, from the folder, the deep link; accessibility). `test/performance/v3_phase19_perf_test.dart` (12 folders, 40 papers; desktop figure). Golden `v3_documents_insurance` is now the open folder at 393 and 320, 1x and 2x.
 - **Phase 19 (`V3.19a`): the Documents stack, as the frame shows it (`Dec 11, 2026`)**:
   - *Outcome*:
     - Documents is a filing drawer: one white folder per folder you made, stacked and overlapping, each with its name on a tab and its count on the right ("3 papers", "Empty" when none). A small lock shows when you keep a "Just you" paper in it.

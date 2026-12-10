@@ -17,10 +17,11 @@ import '../widgets/v3_widgets.dart';
 import 'documents_copy.dart';
 import 'documents_providers.dart';
 import 'paper_lock.dart';
+import 'papers_repository.dart' show paperVisibleTo;
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
 import 'v3_documents_stack.dart';
-import 'v3_folder_page.dart';
+import 'v3_paper_item_sheet.dart';
 
 /// "Other papers": shared papers whose folder this phone does not have (a
 /// folder the other phone added). NO-FRAME; flagged in the report.
@@ -36,6 +37,11 @@ const String kDocumentsFootLine = "Locked with your phone's lock. You pick who s
 /// Then the count and due line, the folder stack (`V3.19a`, 692:44177; due
 /// dates show on the folders' tabs, nowhere else) and the foot line. Leaving
 /// Documents locks it again.
+///
+/// A folder opens and closes in place (`V3.19b`, 692:44242): the header
+/// stays, its arrow closes the folder. [initialFolderId] opens the page with
+/// that folder already open (the deep link, [V3FolderPage]); with
+/// [folderOnly] the arrow then goes back where it came from.
 class V3DocumentsPage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/more/documents';
   static const ValueKey<String> pageKey = ValueKey('v3_documents_page');
@@ -53,7 +59,19 @@ class V3DocumentsPage extends ConsumerStatefulWidget {
   final bool hasBottomNav;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  const V3DocumentsPage({super.key, this.hasBottomNav = true, this.onSelectNavPlace});
+  /// The folder open when the page opens.
+  final String? initialFolderId;
+
+  /// Reached for one folder (a deep link): its arrow leaves the page.
+  final bool folderOnly;
+
+  const V3DocumentsPage({
+    super.key,
+    this.hasBottomNav = true,
+    this.onSelectNavPlace,
+    this.initialFolderId,
+    this.folderOnly = false,
+  });
 
   static Future<void> push(BuildContext context, {ValueChanged<V3NavPlace>? onSelectNavPlace}) =>
       Navigator.of(context).push<void>(
@@ -67,15 +85,26 @@ class V3DocumentsPage extends ConsumerStatefulWidget {
   ConsumerState<V3DocumentsPage> createState() => _V3DocumentsPageState();
 }
 
-class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
+class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTickerProviderStateMixin {
   final GlobalKey<V3ToastHostState> _localToastHost = GlobalKey();
   final ScrollController _scroll = ScrollController();
   late final PaperLockController _lock;
+
+  /// The one controller that drives every open and close (`V3.19b` item 7).
+  late final AnimationController _clock;
+  final FocusNode _nameFocus = FocusNode(debugLabel: 'documents_open_folder_name');
+
+  /// The folder open (or opening, or closing); null when the stack is shut.
+  late String? _openId = widget.initialFolderId;
+
+  /// The move under way; null at rest.
+  V3DocMove? _move;
 
   @override
   void initState() {
     super.initState();
     _lock = ref.read(paperLockProvider.notifier);
+    _clock = AnimationController(vsync: this);
   }
 
   @override
@@ -84,8 +113,63 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
     try {
       _lock.lock();
     } catch (_) {}
+    _clock.dispose();
+    _nameFocus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  bool get _reduceMotion => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
+  Future<void> _run(V3DocMove move) async {
+    _clock.duration = Duration(microseconds: (V3DocMotion.seconds(move) * Duration.microsecondsPerSecond).round());
+    await _clock.forward(from: 0);
+  }
+
+  /// Opens [id] in place: one move, no push. A tap while a folder moves or
+  /// is open does nothing (a quick second tap).
+  Future<void> _openFolder(String id) async {
+    if (_move != null || _openId != null) return;
+    if (_scroll.hasClients && _scroll.offset != 0) _scroll.jumpTo(0);
+    final move = _reduceMotion ? V3DocMove.fadeOpen : V3DocMove.open;
+    setState(() {
+      _openId = id;
+      _move = move;
+    });
+    await _run(move);
+    if (!mounted) return;
+    setState(() => _move = null);
+    // The reader lands on the folder's name.
+    _nameFocus.requestFocus();
+  }
+
+  /// Closes the open folder: the same move backwards, in two beats. Reached
+  /// for one folder, the arrow leaves the page instead.
+  Future<void> _closeFolder() async {
+    if (_move != null || _openId == null) return;
+    if (widget.folderOnly) {
+      unawaited(Navigator.of(context).maybePop());
+      return;
+    }
+    final move = _reduceMotion ? V3DocMove.fadeClose : V3DocMove.close;
+    setState(() => _move = move);
+    await _run(move);
+    if (!mounted) return;
+    setState(() {
+      _openId = null;
+      _move = null;
+    });
+  }
+
+  /// A paper saved from this page lands in its folder, opened in place.
+  void _landIn(String folderId) {
+    if (!mounted) return;
+    _clock.stop();
+    if (_scroll.hasClients && _scroll.offset != 0) _scroll.jumpTo(0);
+    setState(() {
+      _openId = folderId;
+      _move = null;
+    });
   }
 
   @override
@@ -103,20 +187,25 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
       scroll: _scroll,
       onSelectNavPlace: widget.onSelectNavPlace,
     );
-    return V3DocumentsLockGate(
+    final gate = V3DocumentsLockGate(
       hasBottomNav: widget.hasBottomNav,
       bottomBar: bottomBar,
       title: 'Documents',
       backKey: V3DocumentsPage.backKey,
       builder: (context) => _buildPage(context, bottomBar),
     );
+    // Back (the system's, or a swipe) closes an open folder first.
+    return PopScope(
+      canPop: _openId == null || widget.folderOnly,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_closeFolder());
+      },
+      child: gate,
+    );
   }
 
-  void _openAdd(BuildContext context, {String? folderId}) =>
-      unawaited(V3AddPaperSheet.show(context, folderId: folderId));
-
-  void _openFolder(BuildContext context, String folderId) => unawaited(
-        V3FolderPage.push(context, folderId: folderId, hasBottomNav: widget.hasBottomNav, onSelectNavPlace: widget.onSelectNavPlace),
+  void _openAdd(BuildContext context, {String? folderId}) => unawaited(
+        V3AddPaperSheet.show(context, folderId: folderId, onSaved: (_, folder) => _landIn(folder)),
       );
 
   Widget _buildPage(BuildContext context, Widget? bottomBar) {
@@ -150,17 +239,24 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
     Widget sorted(double order, Widget child) =>
         Semantics(sortKey: OrdinalSortKey(order), container: true, explicitChildNodes: true, child: child);
 
+    // The open folder, if it is still there (a folder deleted on the other
+    // phone closes the stack).
+    final open = stack.where((f) => f.id == _openId).firstOrNull;
+    final openFolderId = open == null || open.id == kOtherPapersFolderId ? null : open.id;
+
     final line = paperStackCountLine(papers.length, due);
     final header = sorted(
       1,
       _header(
         context,
+        open: open,
         trailing: V3HeaderIconButton(
           key: V3DocumentsPage.plusKey,
           semanticLabel: 'Add a paper',
           foregroundColor: V3Colors.ink,
           icon: V3Icons.of(V3IconKey.plus, size: V3Size.fabIcon, color: V3Colors.ink, excludeFromSemantics: true),
-          onTap: () => _openAdd(context),
+          // Open, the + adds to this folder.
+          onTap: () => _openAdd(context, folderId: openFolderId),
         ),
         sub: V3InlineMonoText(
           key: V3DocumentsPage.countKey,
@@ -171,33 +267,75 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
       ),
     );
 
+    Widget? inside;
+    if (open != null) {
+      final known = {for (final f in folders) f.id};
+      final inIt = [
+        for (final p in papers)
+          if (paperVisibleTo(p, viewer) &&
+              (open.id == kOtherPapersFolderId ? !known.contains(p.folderId) : p.folderId == open.id))
+            p,
+      ];
+      inside = V3DocFolderPapers(
+        papers: inIt,
+        today: today,
+        dueIds: {for (final p in papersDue(inIt, viewerId: viewer, today: today)) p.id},
+        onOpenPaper: (id) => unawaited(V3PaperItem.open(context, id)),
+        onAdd: () => _openAdd(context, folderId: openFolderId),
+      );
+    }
+
+    Widget foot = Text(
+      kDocumentsFootLine,
+      key: V3DocumentsPage.footKey,
+      style: V3Text.small.copyWith(color: V3Colors.graphite),
+    );
+    final move = _move;
+    if (move != null && open != null) {
+      // The foot line waits out the move (change log 08).
+      foot = AnimatedBuilder(
+        animation: _clock,
+        builder: (context, child) => Opacity(
+          opacity: V3DocMotion.noteOpacity(move, _clock.value * V3DocMotion.seconds(move)),
+          child: child,
+        ),
+        child: foot,
+      );
+    }
+
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        sorted(2, V3DocStack(folders: stack, onOpen: (id) => _openFolder(context, id))),
-        const SizedBox(height: V3Space.lg),
         sorted(
-          3,
-          Text(
-            kDocumentsFootLine,
-            key: V3DocumentsPage.footKey,
-            style: V3Text.small.copyWith(color: V3Colors.graphite),
+          2,
+          V3DocStack(
+            folders: stack,
+            onOpen: (id) => unawaited(_openFolder(id)),
+            openId: open?.id,
+            move: open == null ? null : move,
+            clock: _clock,
+            papers: inside,
+            onClose: () => unawaited(_closeFolder()),
+            nameFocus: _nameFocus,
           ),
         ),
+        const SizedBox(height: V3Space.lg),
+        sorted(3, foot),
         // NO-FRAME (V3.19a): 692:44177 drops the "Folders" section and its
         // "Edit"; until V3.19c says where Edit folders opens from, a quiet
-        // link under the foot line keeps it reachable.
-        sorted(
-          4,
-          Align(
-            alignment: Alignment.centerLeft,
-            child: V3Button.quiet(
-              key: V3DocumentsPage.editFoldersKey,
-              label: 'Edit folders',
-              onPressed: () => unawaited(V3EditFoldersSheet.show(context)),
+        // link under the foot line keeps it reachable (closed stack only).
+        if (open == null)
+          sorted(
+            4,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: V3Button.quiet(
+                key: V3DocumentsPage.editFoldersKey,
+                label: 'Edit folders',
+                onPressed: () => unawaited(V3EditFoldersSheet.show(context)),
+              ),
             ),
           ),
-        ),
       ],
     );
 
@@ -214,10 +352,12 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> {
   }
 
   /// "Documents" beside the back arrow, with the + and the count line (72).
-  Widget _header(BuildContext context, {Widget? trailing, Widget? sub}) => V3PageHeader(
+  /// With a folder open the row stays as it is; the arrow closes the folder.
+  Widget _header(BuildContext context, {V3DocStackFolder? open, Widget? trailing, Widget? sub}) => V3PageHeader(
         title: 'Documents',
-        onBack: () => Navigator.of(context).maybePop(),
+        onBack: open == null ? () => Navigator.of(context).maybePop() : () => unawaited(_closeFolder()),
         backButtonKey: V3DocumentsPage.backKey,
+        backLabel: open == null || widget.folderOnly ? 'Back' : 'Close ${open.name}',
         trailing: trailing,
         subtitleChild: sub,
       );

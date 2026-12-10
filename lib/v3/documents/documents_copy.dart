@@ -106,6 +106,30 @@ String paperFolderRowLine(LocalPaper p, {required DateTime today}) {
   return parts.join(' · ');
 }
 
+/// "Both of you · Renews 22 Nov 2026" under a paper in an open folder
+/// (692:44242, prototype `dkPaper`): who sees it, then the date with its
+/// kind's word ("Renews" for a paper that renews, else "Ends").
+String paperStackRowLine(LocalPaper p, {required DateTime today}) {
+  final who = p.visibility == 'both' ? 'Both of you' : 'Just you';
+  final ends = parsePaperDate(p.endsOn);
+  if (ends == null) return who;
+  final date = paperFullDate(ends);
+  // NO-FRAME: a paper that has run out keeps the folder page's words.
+  if (paperDaysLeft(ends, today) < 0) return '$who · Ran out on $date';
+  return '$who · ${p.kind == 'renews' ? 'Renews' : 'Ends'} $date';
+}
+
+/// What a screen reader says for a paper in an open folder, one sentence:
+/// "Car insurance, both of you, renews 22 Nov 2026, due soon" (`V3.19b`).
+String paperStackRowSemantics(LocalPaper p, {required DateTime today, required bool dueSoon}) {
+  String lower(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+  return [
+    p.name,
+    for (final part in paperStackRowLine(p, today: today).split(' · ')) lower(part),
+    if (dueSoon) 'due soon',
+  ].join(', ');
+}
+
 /// The date block's caps label: "RENEWS" / "ENDS" (486:33719).
 String paperDateCaps(LocalPaper p, int daysLeft) {
   if (daysLeft < 0) return 'RAN OUT'; // NO-FRAME

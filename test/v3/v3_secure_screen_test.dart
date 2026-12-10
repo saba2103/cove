@@ -148,9 +148,9 @@ void main() {
       if (s.contains('V3PaperItem.open(') || s.contains('V3PaperViewerPage(versionId')) pushers.add(f.path);
     }
     pushers.sort();
-    // V3.19a: Documents no longer opens papers itself (no "Coming up").
+    // V3.19b: Documents opens the papers of the folder open in place.
     expect(pushers, [
-      'lib/v3/documents/v3_folder_page.dart',
+      'lib/v3/documents/v3_documents_page.dart',
       'lib/v3/documents/v3_paper_view.dart',
     ]);
   });

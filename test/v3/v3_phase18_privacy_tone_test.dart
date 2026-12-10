@@ -402,6 +402,9 @@ const _wording = <String>{
   'Mood photos and voice notes on days only you see',
   // V3.18i, Delete everything and Leave (PROPOSED, NO-FRAME).
   'Some files could not be removed from the server while you were offline.',
+  // V3.19b, an open folder's paper that has run out ("Ran out on" as the
+  // old folder page had it; NO-FRAME).
+  '· Ran out on',
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',
@@ -410,6 +413,7 @@ const _wording = <String>{
 /// New literals that never reach the screen: SQL, codes, the bucket name
 /// and the exception's own text (the code only).
 const _notCopy = <String>{
+  'Ag 0', // V3.19a: the text a folder tab is measured with, never shown.
   "(t.owner = 'mood' AND t.parent_id IN",
   "(t.owner = 'paper' AND t.parent_id IN",
   'AND t.received_at IS NULL AND (',

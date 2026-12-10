@@ -11,7 +11,6 @@ import 'package:cove/v3/documents/paper_lock.dart';
 import 'package:cove/v3/documents/paper_media.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
-import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
@@ -179,10 +178,11 @@ void main() {
     'v3_documents': (const V3DocumentsPage(), documentsGoldenOverrides(today, now: kDocumentsDueDay)),
     // V3.19a: the stack with no due tabs.
     'v3_documents_no_due': (const V3DocumentsPage(), documentsGoldenOverrides(documentsNoDueFixture())),
-    // 486:33676
+    // 692:44242 (V3.19b): Insurance open in place; on 25 Oct car insurance
+    // is due soon, so it carries the black date pill.
     'v3_documents_insurance': (
-      const V3FolderPage(folderId: 'doc_folder:${V3MoreFixture.homeId}:insurance'),
-      documentsGoldenOverrides(today),
+      const V3DocumentsPage(initialFolderId: 'doc_folder:${V3MoreFixture.homeId}:insurance'),
+      documentsGoldenOverrides(today, now: kDocumentsDueDay),
     ),
     // 486:33719
     'v3_documents_car_insurance': (

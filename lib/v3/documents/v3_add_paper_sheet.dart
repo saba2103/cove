@@ -72,8 +72,9 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
   final V3ItemForm? form;
   final V3ToastHostState? toastHost;
 
-  /// Called with the saved paper's id.
-  final ValueChanged<String>? onSaved;
+  /// A new paper saved: its id and its folder (`V3.19b`: Documents opens
+  /// that folder in place). Not called for a renewal.
+  final void Function(String paperId, String folderId)? onSaved;
 
   /// Entries to start with (goldens).
   final String initialName;
@@ -97,7 +98,7 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
     BuildContext context, {
     String? folderId,
     String? renewPaperId,
-    ValueChanged<String>? onSaved,
+    void Function(String paperId, String folderId)? onSaved,
   }) {
     final host = V3ToastHost.maybeOf(context);
     return V3Sheet.show<void>(
@@ -352,7 +353,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       }
       nav.pop();
       host?.show(const CoveToastEntry(message: 'Saved and locked'));
-      widget.onSaved?.call(id);
+      if (!_renew) widget.onSaved?.call(id, folderId!);
     } on PaperFileRefusedException catch (e) {
       _toast(e.message);
     } on PaperKeyMissingException {

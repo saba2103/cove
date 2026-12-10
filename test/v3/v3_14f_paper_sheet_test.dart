@@ -36,9 +36,9 @@ void main() {
       if (push.hasMatch(s)) hits.add(f.path);
     }
     expect(hits, isEmpty);
-    // V3.19a: Documents is the folder stack and opens no paper itself.
+    // V3.19b: a folder opens in place on Documents, which opens its papers.
     for (final f in [
-      'lib/v3/documents/v3_folder_page.dart',
+      'lib/v3/documents/v3_documents_page.dart',
     ]) {
       expect(File(f).readAsStringSync(), contains('V3PaperItem.open('), reason: f);
     }

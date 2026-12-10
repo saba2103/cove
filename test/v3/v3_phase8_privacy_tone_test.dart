@@ -827,7 +827,6 @@ void main() {
         'export', () {
       for (final f in [
         'lib/v3/documents/v3_documents_page.dart',
-        'lib/v3/documents/v3_folder_page.dart',
         'lib/v3/documents/v3_paper_view.dart',
         'lib/v3/documents/v3_add_paper_sheet.dart',
       ]) {
@@ -837,6 +836,11 @@ void main() {
           reason: f,
         );
       }
+      // V3.19b: the folder deep link is the Documents page (and its gate).
+      expect(
+        File('lib/v3/documents/v3_folder_page.dart').readAsStringSync(),
+        contains('=> V3DocumentsPage('),
+      );
       // The paper page and its viewer each have a gate.
       expect(
         'V3DocumentsLockGate('

@@ -435,8 +435,11 @@ void main() {
         ),
       );
       handle.dispose();
+      // V3.19b: the folder opens in place, no page is pushed.
       await _tap(tester, find.byKey(V3DocStack.nameKey(_insurance)));
-      expect(find.byType(V3FolderPage), findsOneWidget);
+      expect(find.byKey(V3DocStack.paperRowKey('paper_car_insurance')), findsOneWidget);
+      expect(find.byType(V3DocumentsPage), findsOneWidget);
+      expect(find.byType(V3FolderPage), findsNothing);
     });
 
     _tw('day one when the viewer has no papers', (tester) async {
@@ -484,28 +487,24 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  group('V3.8h a folder', () {
-    _tw('rows, the lock icon for Only you, Rename and Add to', (tester) async {
+  group('V3.8h a folder (V3.19b: open in place)', () {
+    _tw('rows say who sees it and the date; Add a paper picks the folder', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
       expect(find.text('3 papers'), findsOneWidget);
-      expect(find.text('Renews 22 Nov 2026 · Both of you'), findsOneWidget);
-      expect(find.text('Valid till 30 Jun 2051 · Only you'), findsOneWidget);
-      expect(find.byKey(V3FolderPage.lockKey('paper_term_life')), findsOneWidget);
-      expect(find.byKey(V3FolderPage.lockKey('paper_car_insurance')), findsNothing);
-
-      await _tap(tester, find.byKey(V3FolderPage.renameKey));
-      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Policies');
-      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
-      expect(find.text('Policies'), findsOneWidget);
-      expect(find.text('Add to Policies'), findsOneWidget);
+      expect(find.text('Both of you · Renews 22 Nov 2026'), findsOneWidget);
+      expect(find.text('Just you · Ends 30 Jun 2051'), findsOneWidget);
+      // The folder's lock shows by its count (a "Just you" paper in it).
+      expect(find.byKey(V3DocStack.lockKey(_insurance)), findsOneWidget);
 
       await _tap(tester, find.byKey(V3FolderPage.addKey));
       final chip = tester.widget<V3Chip>(find.byKey(V3AddPaperSheet.folderKey(_insurance)));
       expect(chip.selected, isTrue);
     });
 
-    _tw('a folder of 100 papers builds lazily and scrolls to the end', (tester) async {
+    // V3.19b: the open folder is one sheet on the Documents page (its body
+    // grows around the rows), so its rows are built with it.
+    _tw('a folder of 100 papers opens and scrolls to the end', (tester) async {
       final phone = await _Phone.create(tester, fixture: V3MoreFixture.dayOne());
       await tester.runAsync(() async {
         final t = DateTime.utc(2026, 1, 1);
@@ -525,8 +524,8 @@ void main() {
         });
       });
       await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
-      expect(find.text('100 papers'), findsOneWidget);
-      expect(find.byKey(V3FolderPage.paperRowKey('p99')), findsNothing, reason: 'built lazily');
+      // The header's count and the folder's.
+      expect(find.text('100 papers'), findsNWidgets(2));
       await tester.scrollUntilVisible(find.byKey(V3FolderPage.addKey), 600, scrollable: find.byType(Scrollable).first);
       expect(find.byKey(V3FolderPage.paperRowKey('p99')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -714,6 +713,26 @@ void main() {
       expect(p.folderId, _insurance);
       expect(phone.sent.where((e) => e.$1 == 'paper_saved'), hasLength(1));
       expect(jsonEncode(phone.sent.last.$2), isNot(contains('.enc')), reason: 'details only, never files');
+      // V3.19b: it lands in its folder, open.
+      await _until(tester, () async => find.byKey(V3DocStack.paperRowKey(p.id)).evaluate().isNotEmpty);
+      expect(find.byKey(V3DocStack.paperRowKey(p.id)), findsOneWidget);
+    });
+
+    _tw('V3.19b: a paper saved from the closed stack lands in its folder, opened in place', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.byKey(V3DocStack.folderKey('doc_folder:$_home:education')), findsOneWidget);
+      await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
+      phone.media.files.add(PaperPick(_pdf(1), photo: false, fileName: 'bike_insurance.pdf'));
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.folderKey(_insurance)));
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
+      final p = (await tester.runAsync(phone.papers))!.firstWhere((p) => p.name == 'Bike insurance');
+      await _until(tester, () async => find.byKey(V3DocStack.paperRowKey(p.id)).evaluate().isNotEmpty);
+      expect(find.byKey(V3DocStack.paperRowKey(p.id)), findsOneWidget);
+      expect(find.byKey(V3DocStack.folderKey('doc_folder:$_home:education')), findsNothing, reason: 'Insurance is open');
+      expect(find.bySemanticsLabel('Close Insurance'), findsOneWidget);
     });
 
     _tw('a refused file says so plainly', (tester) async {
@@ -1092,7 +1111,7 @@ void main() {
       final phone = await _Phone.create(tester);
       await openFromFolder(tester, phone);
       expect(find.byType(V3ItemSheet), findsOneWidget);
-      expect(find.byType(V3FolderPage), findsOneWidget, reason: 'the page stays behind');
+      expect(find.byKey(V3DocStack.paperRowKey('paper_car_insurance')), findsOneWidget, reason: 'the folder stays behind');
       expect(find.byKey(V3PaperView.pageKey), findsOneWidget);
       expect(find.byKey(V3PaperView.editKey), findsOneWidget);
       expect(find.byKey(V3AddPaperSheet.deleteKey), findsNothing);
@@ -1166,7 +1185,7 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(V3FolderPage)));
       // The folder stays drawn while the lock closes under it (as when the
       // app comes back from the background and the gate has not rebuilt).
-      final row = tester.widget<V3Row>(find.ancestor(of: find.text('Car insurance'), matching: find.byType(V3Row)).first);
+      final row = tester.widget<GestureDetector>(find.byKey(V3DocStack.paperRowKey('paper_car_insurance')));
       container.read(paperLockProvider.notifier).lock();
       phone.lock.passes = false;
       final before = phone.lock.prompts;
