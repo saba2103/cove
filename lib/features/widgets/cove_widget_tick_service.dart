@@ -16,6 +16,7 @@ import '../../core/utils/uuid_generator.dart';
 import '../../sync/crypto/sodium_crypto_service.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/db/local_state_store_impl.dart';
+import '../../v3/more/more_files.dart' show defaultMoreFilesRoot;
 import '../../sync/event_store_impl.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../sync/key_management/pairing_crypto.dart';
@@ -770,6 +771,8 @@ class CoveWidgetTickService {
     final localStateStore = LocalStateStoreImpl(
       db,
       homePhotoStore: HomePhotoStore(keyStore: keyStore),
+      // V3.18h: a withdrawn paper or entry takes its file bytes with it.
+      moreFilesRoot: defaultMoreFilesRoot,
     );
     final syncEngine = SyncEngineImpl(
       eventStore: eventStore,

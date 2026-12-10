@@ -557,7 +557,8 @@ class LocalFileTransfers extends Table {
   TextColumn get reason => text().nullable()(); // short code, never user text
   // 'down' (`V3.18c`): the file facts from the `file_stored` event
   // (`StoredFileFacts`), never a name or a path on the phone. 'remove'
-  // (`V3.18d`): `{"remote_name": "<home_id>/<file_id>"}`.
+  // (`V3.18d`) and 'up' once stored (`V3.18h`):
+  // `{"remote_name": "<home_id>/<file_id>"}`.
   TextColumn get factsJson => text().nullable()();
 
   @override

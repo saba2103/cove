@@ -16,6 +16,26 @@ import '../more_writer.dart';
 import 'file_sync_storage.dart';
 import 'file_transfers.dart';
 
+/// PROPOSED 1 (`V3.18h`): false deletes this phone's stored copy once the
+/// partner's phone confirms it has the file (`file_received`); true keeps it.
+const bool kKeepStoredCopyAfterReceipt = false;
+
+/// What [FileSyncService.deleteAllStoredForHome] did: how many stored copies
+/// it removed, and how many it could not reach (offline or signed out).
+@immutable
+class StoredFilesRemoval {
+  const StoredFilesRemoval({required this.removed, required this.unreachable});
+
+  static const StoredFilesRemoval none =
+      StoredFilesRemoval(removed: 0, unreachable: 0);
+
+  final int removed;
+  final int unreachable;
+
+  /// True when nothing was left on the server.
+  bool get allReached => unreachable == 0;
+}
+
 /// What a [FilePlacer] did with a downloaded file.
 enum FilePlaced {
   /// The rows exist; the file is here.
@@ -124,6 +144,8 @@ class FileSyncService {
       _stopped = true;
       return;
     }
+    if (!kKeepStoredCopyAfterReceipt) await _removeReceived();
+    if (_stopped) return;
     final queue = await transfers.due(_clock());
     if (queue.isEmpty) return;
     Future<void> worker() async {
@@ -196,7 +218,7 @@ class FileSyncService {
     final facts = facts0.withBytes(bytes.length);
     final remoteName = facts.remoteName(homeId);
     await storage.upload(remoteName, bytes);
-    await transfers.markDone(row.fileId);
+    await transfers.markDone(row.fileId, remoteName: remoteName);
     final sent = await writer.fileStored(facts);
     if (!sent) {
       // The parent went private while the bytes were on the way.
@@ -284,7 +306,7 @@ class FileSyncService {
 
   Future<void> _remove(LocalFileTransfer row) async {
     final name = FileTransfers.remoteNameOf(row);
-    if (name == null) {
+    if (name == null || !isOwnName(name, row.fileId)) {
       await transfers.drop(row.fileId);
       return;
     }
@@ -292,6 +314,162 @@ class FileSyncService {
     await storage.remove([name]);
     await transfers.drop(row.fileId);
   }
+
+  /// `V3.18h` item 4: the partner's phone has these files, so this phone's
+  /// stored copies go. Each row stays 'done' with `receivedAt` as the record.
+  /// Offline or signed out stops the run (no try counted); any other error
+  /// leaves the copy for the next run.
+  Future<void> _removeReceived() async {
+    for (final row in await transfers.receivedStillStored()) {
+      final name = await _storedNameOf(row);
+      if (name == null) {
+        await transfers.markStoredCopyGone(row.fileId);
+        continue;
+      }
+      try {
+        await storage.remove([name]);
+        await transfers.markStoredCopyGone(row.fileId);
+      } on FileSyncStorageException catch (e) {
+        if (e.error == FileSyncError.offline ||
+            e.error == FileSyncError.notSignedIn) {
+          _stopped = true;
+          return;
+        }
+      } catch (_) {}
+    }
+  }
+
+  /// True when [name] is the stored name of [fileId] and nothing else:
+  /// `<home id>/<file id>`, in [homeId] when given. Every removal checks it,
+  /// so no call removes a name outside the file's own home (`V3.18h`).
+  static bool isOwnName(String name, String fileId, {String? homeId}) {
+    final parts = name.split('/');
+    return parts.length == 2 &&
+        parts[0].isNotEmpty &&
+        parts[1] == fileId &&
+        (homeId == null || parts[0] == homeId);
+  }
+
+  /// The name of this phone's stored copy behind [row]: an 'up' row with a
+  /// stored copy, or a 'remove' row. Null for anything else, and for a name
+  /// that is not the file's own.
+  Future<String?> _storedNameOf(LocalFileTransfer row) async {
+    final stored = row.direction == FileTransferDirection.remove ||
+        (row.direction == FileTransferDirection.up && row.storedAt != null);
+    if (!stored) return null;
+    var name = FileTransfers.remoteNameOf(row);
+    if (name == null) {
+      final home = await _homeOfParent(row);
+      if (home != null) name = '$home/${row.fileId}';
+    }
+    return name != null && isOwnName(name, row.fileId) ? name : null;
+  }
+
+  /// The home a row belongs to: by its stored name, the event's facts, or
+  /// its parent. Null when none of them is on this phone.
+  Future<String?> _homeOfRow(LocalFileTransfer row) async {
+    final name = FileTransfers.remoteNameOf(row);
+    if (name != null && isOwnName(name, row.fileId)) return name.split('/')[0];
+    return _homeOfParent(row);
+  }
+
+  /// `V3.18h` items 5 and 6 (Leave, Delete everything): removes every stored
+  /// copy this phone uploaded for [homeId] that is still on the server, and
+  /// clears the home's other transfers. Writes no event. Copies it cannot
+  /// reach (offline, signed out) stay queued as 'remove' rows, which run
+  /// when the phone is back online and still signed in; a wipe that follows
+  /// clears them, and the result says how many were left.
+  Future<StoredFilesRemoval> deleteAllStoredForHome(String homeId) async {
+    final stored = <String, LocalFileTransfer>{};
+    for (final row in await db.select(db.localFileTransfers).get()) {
+      if (await _homeOfRow(row) != homeId) continue;
+      final name = await _storedNameOf(row);
+      if (name != null && isOwnName(name, row.fileId, homeId: homeId)) {
+        stored[name] = row;
+      } else if (row.direction != FileTransferDirection.remove) {
+        await transfers.drop(row.fileId);
+      }
+    }
+    var removed = 0;
+    var unreachable = 0;
+    var cutOff = !storage.isSignedIn;
+    for (final e in stored.entries) {
+      var gone = false;
+      if (!cutOff) {
+        try {
+          await storage.remove([e.key]);
+          gone = true;
+        } on FileSyncStorageException catch (x) {
+          // Offline or signed out: the rest cannot be reached either.
+          cutOff = x.error == FileSyncError.offline ||
+              x.error == FileSyncError.notSignedIn;
+        } catch (_) {}
+      }
+      if (gone) {
+        removed++;
+        await transfers.drop(e.value.fileId);
+        continue;
+      }
+      unreachable++;
+      if (e.value.direction == FileTransferDirection.up) {
+        await transfers.enqueueRemove(
+          fileId: e.value.fileId,
+          owner: e.value.owner,
+          parentId: e.value.parentId,
+          remoteName: e.key,
+        );
+      }
+    }
+    return StoredFilesRemoval(removed: removed, unreachable: unreachable);
+  }
+
+  /// `V3.18h` item 7, on app start: this phone's own stored copies that
+  /// nobody wants any more are queued for removal: the parent is gone,
+  /// private or deleted, or the file itself was deleted (then the other
+  /// phone is told too, while the parent is shared). Only this phone's 'up'
+  /// rows are looked at, so another member's objects are never touched.
+  /// Returns how many were queued.
+  Future<int> sweepUnwanted() async {
+    final rows = await (db.select(db.localFileTransfers)
+          ..where((t) =>
+              t.direction.equals(FileTransferDirection.up) &
+              t.storedAt.isNotNull()))
+        .get();
+    var n = 0;
+    for (final row in rows) {
+      final shared = await _homeOfParent(row, sharedOnly: true) != null;
+      final fileHere = await _fileRowExists(row);
+      if (shared && fileHere) continue;
+      final name = await _storedNameOf(row);
+      if (name == null) continue;
+      if (shared) {
+        await writer.fileRemoved(
+          owner: row.owner,
+          parentId: row.parentId,
+          fileId: row.fileId,
+        );
+      }
+      await transfers.enqueueRemove(
+        fileId: row.fileId,
+        owner: row.owner,
+        parentId: row.parentId,
+        remoteName: name,
+      );
+      n++;
+    }
+    return n;
+  }
+
+  Future<bool> _fileRowExists(LocalFileTransfer row) async =>
+      row.owner == FileTransferOwner.paper
+          ? await (db.select(db.localPaperFiles)
+                    ..where((t) => t.id.equals(row.fileId)))
+                  .getSingleOrNull() !=
+              null
+          : await (db.select(db.localMoodAttachments)
+                    ..where((t) => t.id.equals(row.fileId)))
+                  .getSingleOrNull() !=
+              null;
 
   /// Where a downloaded file goes, by the app's existing path rules (a paper
   /// file as `PaperFileStore.relativePathFor`).

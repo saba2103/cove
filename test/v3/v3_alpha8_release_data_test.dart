@@ -18,6 +18,7 @@
 //    come back, on both phones; Start again makes today day 1.
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/home/v3_home_time_widgets_data.dart';
@@ -452,7 +453,9 @@ void main() {
     await db.close();
   });
 
-  test('3. stop a habit and start it again, read on both phones', () async {
+  test('3. stop a habit and start it again, read on both phones', () =>
+      // The stop is stamped with the clock: pinned to the test's day.
+      withClock(Clock.fixed(noon), () async {
     final file = await phase17V22File(dir, 'v22.sqlite');
     final db = AppDatabase(NativeDatabase(file));
     final saba = await _open(db, _Phone.saba, noon);
@@ -516,5 +519,5 @@ void main() {
     saba.dispose();
     ancy.dispose();
     await db.close();
-  });
+  }));
 }

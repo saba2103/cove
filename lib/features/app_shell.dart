@@ -312,6 +312,10 @@ class _AppShellState extends ConsumerState<AppShell>
         await ref.read(v3MoodFileUploadsProvider)?.queueExistingOnce();
       } catch (_) {}
     }
+    // `V3.18h`: this phone's stored copies nobody wants any more go.
+    try {
+      await service.sweepUnwanted();
+    } catch (_) {}
     if (!mounted) return;
     await service.run();
   }

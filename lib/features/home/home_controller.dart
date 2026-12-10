@@ -16,6 +16,8 @@ import '../../sync/key_management/pairing_payload.dart';
 import '../../sync/key_management/pairing_relay.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../../v3/more/files/file_sync_providers.dart';
+import '../../v3/more/files/file_sync_service.dart' show StoredFilesRemoval;
 import '../auth/auth_controller.dart';
 import '../profile/partner_profile_controller.dart';
 import '../profile/preferences_controller.dart';
@@ -297,7 +299,19 @@ class HomeController {
   }
 
   /// Leaves a home, cleans up keys and local data.
-  Future<void> leaveHome(String homeId) async {
+  /// Leaves [homeId] on this phone. First (`V3.18h`) every stored copy of a
+  /// file this phone uploaded for the home and the other phone has not
+  /// received is removed, while this phone is still a member; copies it
+  /// cannot reach stay queued and go when it is back online and signed in.
+  /// Files already on the other phone stay there. Returns what the removal
+  /// did (null on web or without Supabase).
+  Future<StoredFilesRemoval?> leaveHome(String homeId) async {
+    StoredFilesRemoval? files;
+    try {
+      files = await ref
+          .read(fileSyncServiceProvider)
+          ?.deleteAllStoredForHome(homeId);
+    } catch (_) {}
     _cachedPairingCodes.remove(homeId);
     _sessionInviteLinks.remove(homeId);
     _bumpPairingCodeRevision();
@@ -325,6 +339,7 @@ class HomeController {
     } else {
       ref.read(activeHomeIdProvider.notifier).setActiveHome('');
     }
+    return files;
   }
 
   /// Ensures a locally stored home and current user membership exist in Supabase.

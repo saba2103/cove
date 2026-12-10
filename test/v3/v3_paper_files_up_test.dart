@@ -219,11 +219,12 @@ void main() {
     await owner.repo.setVisibility(p.id, 'justOwner', viewerId: _you);
     expect((await owner.ups()).where((r) => r.storedAt == null), isEmpty);
 
+    // V3.18h: the copies stored before are queued for removal, then go.
+    expect((await owner.ups()).where((r) => r.storedAt != null), isEmpty);
     await owner.service.run();
     expect(storage.uploads, 2);
     expect(owner.stored(), hasLength(2));
-    // Copies stored before stay for V3.18h to remove.
-    expect((await owner.ups()).where((r) => r.storedAt != null), hasLength(2));
+    expect(storage.objects, isEmpty);
 
     // A version added while "Just you" queues nothing either.
     await owner.repo.addNewVersion(p.id, endsOn: '2028-12-01', uploads: [_up(10)]);

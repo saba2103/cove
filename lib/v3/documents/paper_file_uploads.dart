@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../sync/db/app_database.dart';
 import '../more/files/file_transfers.dart';
+import '../more/more_writer.dart';
 import 'paper_file_store.dart';
 
 class PaperFileUploads {
@@ -71,9 +72,34 @@ class PaperFileUploads {
     return n;
   }
 
-  /// A paper made "Just you": nothing of it stays queued. Copies already
-  /// stored are removed by `V3.18h`.
+  /// A paper made "Just you" or deleted: nothing of it stays queued. Copies
+  /// already stored are removed when its withdrawal is applied (`V3.18h`).
   Future<void> unqueuePaper(String paperId) => transfers.unqueueUp(paperId);
+
+  /// `V3.18h`: an earlier version of [paper] is being deleted on this phone.
+  /// When this phone owns the paper, each file is dropped on the other phone
+  /// (`file_removed`, sent only while the paper is shared) and its stored
+  /// copy is queued for removal. A partner deleting a version only deletes
+  /// its own copy.
+  Future<void> versionDeleted(
+    LocalPaper paper,
+    String versionId,
+    MoreWriter writer,
+  ) async {
+    if (paper.ownerMemberId != viewerId()) return;
+    final files = await (db.select(db.localPaperFiles)
+          ..where((t) => t.versionId.equals(versionId)))
+        .get();
+    for (final f in files) {
+      await writer.fileRemoved(
+        owner: FileTransferOwner.paper,
+        parentId: paper.id,
+        fileId: f.id,
+        versionId: versionId,
+      );
+      await transfers.takeBack(f.id, homeId: paper.homeId);
+    }
+  }
 
   /// PROPOSED 2: once after the update, queues every file of every paper
   /// already shared with both that this phone owns. Returns false when it

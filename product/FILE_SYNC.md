@@ -85,6 +85,20 @@ Nothing is lost. Files stay on the phone and the rows stay `waiting`. Being offl
 - **Down:** `MoodFileDownloads.place` writes the row at `mood/<entry id>/<file id>.enc`. The bytes stay sealed and are only opened in memory or in the playback scratch copy. An entry not here yet waits; a withdrawn one drops the file. A newer photo or voice note replaces the older one of the same kind.
 - **Existing files** (PROPOSED 2, `kUploadExistingMoodFiles`): seals plain files first (`MoodFileVault.migrate`), then queues the author's shared entries once. Never "Just me" entries.
 
+## Taking back and deleting (V3.18h)
+| What happens | This phone (the one that stored it) | The other phone |
+|---|---|---|
+| Paper made "Just you", paper deleted, day made "Just me", day deleted | `file_removed` for each copy stored and not yet received (sent after the private write, before `*_withdrawn`). Applying the withdrawal here turns every copy stored before it into a 'remove' row. | `*_withdrawn` drops the shared copy with its versions, file rows and bytes. |
+| Earlier version deleted (owner only) | `file_removed` with `version_id` for each file, then its stored copy is queued for removal | drops those files and tidies the empty version |
+| Photo or voice note removed or replaced | `file_removed` and removal when the Mood page closes (after the Undo window) | drops the attachment and its bytes |
+| `file_received` arrives | the stored copy is removed and the row stays `done` with `receivedAt` and no `storedAt` (skipped if `kKeepStoredCopyAfterReceipt`) | none |
+| Leave | `deleteAllStoredForHome` runs first, while still a member. Unreachable copies stay queued and go when back online and signed in. No event is written. | keeps the files it already has |
+| Delete everything | `deleteAllStoredFiles` (every home), then the wipe, whatever the result. Unreachable copies are counted in the result only. | none (Phase 20 adds its confirmation) |
+| App start | `sweepUnwanted`: this phone's 'up' rows whose parent is gone, private or deleted, or whose file row is gone | none |
+
+- Only this phone's own 'up' and 'remove' rows are ever removed. Each name must be exactly `<home id>/<file id>` of that row (`FileSyncService.isOwnName`), so no other member's object and nothing outside the home folder is ever touched.
+- Shared again: a later `file_stored` clears the `file:<id>` marker, and queuing an 'up' row replaces a removal that has not started. The files go and arrive again.
+
 ## PROPOSED choices and the constants that flip them (tracker p18a)
 | # | Choice | Switch |
 |---|---|---|

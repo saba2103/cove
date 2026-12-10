@@ -382,6 +382,10 @@ void main() {
             f.path.endsWith('paper_file_store.dart') ||
             // V3.18g: the mood placer re-checks its 'down' row.
             f.path.endsWith('mood_file_sync.dart') ||
+            // V3.18h: file_removed before a withdrawal, and the homes with
+            // queued removals before Delete everything.
+            f.path.endsWith('more_writer.dart') ||
+            f.path.endsWith('delete_data_dialog.dart') ||
             f.path.endsWith('app_database.dart')) {
           continue;
         }

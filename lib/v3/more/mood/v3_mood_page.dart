@@ -33,6 +33,7 @@ import 'mood_files.dart';
 import 'mood_insights.dart';
 import '../../widgets/v3_photo_loading.dart';
 import '../../widgets/v3_photo_viewer.dart';
+import 'mood_file_sync.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
 import 'v3_mood_day_sheet.dart';
@@ -147,6 +148,10 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   late final MoreFilesRoot _filesRoot = ref.read(v3MoodFilesRootProvider);
   late final MoodFileVault _vault;
 
+  /// Read when a file is first removed; the page tells it about removed
+  /// files as it closes (`V3.18h`), when `ref` can no longer be used.
+  (MoodFileUploads?, MoreWriter)? _takeBack;
+
   MoodDraft? _draft;
   DateTime? _createdAt;
   bool _exists = false;
@@ -198,8 +203,20 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     await _cleanRemoved();
   }
 
+  void _noteRemoved() =>
+      _takeBack ??= (ref.read(v3MoodFileUploadsProvider), _writer);
+
   Future<void> _cleanRemoved() async {
     if (_removed.isEmpty) return;
+    // `V3.18h`: the other phone's copy and the stored copy go too.
+    final (uploads, writer) = _takeBack ?? (null, null);
+    if (uploads != null && writer != null) {
+      for (final a in _removed.values) {
+        try {
+          await uploads.attachmentRemoved(a, writer);
+        } catch (_) {}
+      }
+    }
     final root = await _filesRoot();
     if (root == null) return;
     for (final a in _removed.values) {
@@ -328,6 +345,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     await db.transaction(() async {
       for (final o in old) {
         _removed[o.id] = o;
+        _noteRemoved();
         await (db.delete(
           db.localMoodAttachments,
         )..where((t) => t.id.equals(o.id))).go();
@@ -380,6 +398,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     await db.transaction(() async {
       for (final o in old) {
         _removed[o.id] = o;
+        _noteRemoved();
         await (db.delete(
           db.localMoodAttachments,
         )..where((t) => t.id.equals(o.id))).go();
@@ -411,6 +430,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       await _vault.clearPlayback();
     }
     _removed[a.id] = a;
+    _noteRemoved();
     await (db.delete(
       db.localMoodAttachments,
     )..where((t) => t.id.equals(a.id))).go();

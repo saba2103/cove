@@ -79,6 +79,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - App start: the mood existing pass runs after the paper one, before the engine.
     - `test/v3/v3_mood_files_sync_test.dart` (11 tests, two phones over the fake storage, plus the partner view).
 
+- **Phase 18 (`V3.18h`): taking back and deleting files removes the stored copy (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - Nothing changes on screen. A file you take back ("Just you" on a paper, "Just me" on a day), delete (a paper, an earlier version, a day, a photo or voice note), or leave behind (Leave, Delete everything) no longer stays on the relay. The other phone drops what it was no longer shown: a paper made "Just you" leaves her phone with its files, versions and bytes, and a day made "Just me" takes its photo and voice note with it. Once her phone confirms it has a file, your stored copy goes (PROPOSED 1).
+    - Leave: files already on her phone stay there; they were hers to keep.
+  - *Under the Hood*:
+    - `MoreWriter`: after the private write and before `*_withdrawn`, one `file_removed` (file id only) for each file stored and not yet confirmed. On this phone the parent is then private, so its own files stay.
+    - Projection: `paper_withdrawn` on a shared copy also deletes its version and file rows; `mood_entry_withdrawn` collects its attachments. The bytes are deleted after commit (`applyMoreEvent(filesGone:)`, `LocalStateStoreImpl`; the widget tick store now gets `moreFilesRoot`). On the phone that stored copies, each one stored before the withdrawal becomes a 'remove' row. `file_stored` after a `file_removed` from an earlier second clears the marker, so a paper or day shared again arrives again.
+    - `FileSyncService`: `kKeepStoredCopyAfterReceipt` (false). Each run first removes stored copies the partner has received (`storedAt` cleared, the row stays 'done' with `receivedAt`). `deleteAllStoredForHome(homeId)` returns `StoredFilesRemoval(removed, unreachable)`; copies it cannot reach stay queued as 'remove' rows. `sweepUnwanted()` runs on app start and only looks at this phone's 'up' rows. `isOwnName` guards every removal: `<home id>/<file id>` of that row only.
+    - `FileTransfers`: `markDone(remoteName:)` keeps the stored name on the 'up' row, plus `takeBack`, `markStoredCopyGone` and `receivedStillStored`. Queuing an 'up' row replaces a queued removal that has not started.
+    - `PapersRepository.deleteVersion` → `PaperFileUploads.versionDeleted` (owner only). `deletePaper` also takes back the queue. Mood page: removed or replaced attachments → `MoodFileUploads.attachmentRemoved` when the page closes.
+    - `HomeController.leaveHome` runs `deleteAllStoredForHome` first, while still a member, and returns its result. `purgeAllLocalData` runs `deleteAllStoredFiles` (every home on the phone, plus homes left with removals still queued) before the wipe. It returns the result for V3.18i's words, and the wipe always happens.
+    - `test/v3/v3_file_take_back_test.dart` (20 tests, two phones, recording fake storage; every removed name is checked against `<home id>/`). V3.18e's "Just you" test and V3.18f's "withdrawn after arriving" test now expect V3.18h's behaviour. `v3_alpha8_release_data_test.dart` test 3 now pins the clock to its own day (it failed once the real date passed 10 Dec, because a stop is stamped with `clock.now()`).
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

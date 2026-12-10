@@ -46,7 +46,7 @@ class _Phone {
     this.keys,
     this.storage, {
     Future<void> Function(File, Uint8List)? writeBytes,
-  }) : store = LocalStateStoreImpl(db) {
+  }) : store = LocalStateStoreImpl(db, moreFilesRoot: () async => root) {
     writer = MoreWriter(db: db, dispatch: _dispatch, now: () => now);
     files = PaperFileStore(db: db, keyStore: keys, root: () async => root);
     transfers = FileTransfers(db, clock: () => now);
@@ -507,6 +507,9 @@ void main() {
       expect(partner.filesOnDisk(), hasLength(2));
       await owner.repo.deletePaper(p.id);
       await owner.relayTo(partner);
+      // V3.18h: the withdrawal itself takes the bytes and rows.
+      expect(partner.filesOnDisk(), isEmpty);
+      expect(await partner.versionsOf(p.id), isEmpty);
       await partner.files.sweepOrphans();
       expect(partner.filesOnDisk(), isEmpty);
       expect(await partner.filesOf(p.id), isEmpty);

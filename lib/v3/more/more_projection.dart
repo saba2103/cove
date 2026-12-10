@@ -95,7 +95,9 @@ Future<bool> applyMoreListFieldPatch(
 }
 
 /// Applies one of [MoreEventTypes.all] except the file kinds (see
-/// [applyMoreFileEvent]). Returns false for any other kind.
+/// [applyMoreFileEvent]). Returns false for any other kind. A withdrawal
+/// adds the relative paths of the files it dropped to [filesGone], for the
+/// caller to delete once the transaction commits (`V3.18h`).
 Future<bool> applyMoreEvent(
   AppDatabase db, {
   required String homeId,
@@ -103,6 +105,7 @@ Future<bool> applyMoreEvent(
   required Map<String, dynamic> payload,
   required DateTime timestamp,
   required String authorId,
+  List<String>? filesGone,
 }) async {
   switch (eventType) {
     case MoreEventTypes.moodEntrySaved:
@@ -121,8 +124,14 @@ Future<bool> applyMoreEvent(
       final shared = await (db.select(db.localMoodEntries)
             ..where((t) => t.id.equals(id) & t.isShared.equals(true)))
           .getSingleOrNull();
-      if (shared != null) await _deleteMoodEntryRows(db, id);
-      await _dropDownTransfers(db, id);
+      if (shared != null) {
+        final attachments = await (db.select(db.localMoodAttachments)
+              ..where((t) => t.entryId.equals(id)))
+            .get();
+        filesGone?.addAll(attachments.map((a) => a.localPath));
+        await _deleteMoodEntryRows(db, id);
+      }
+      await _takeBackTransfers(db, homeId, id, timestamp);
       return true;
     case MoreEventTypes.paperSaved:
       await _applyPaperSaved(db, homeId, payload, timestamp, authorId);
@@ -146,9 +155,25 @@ Future<bool> applyMoreEvent(
             ))
           .getSingleOrNull();
       if (shared != null) {
+        // `V3.18h`: the files and versions go with it (bytes after commit).
+        final versions = await (db.select(db.localPaperVersions)
+              ..where((t) => t.paperId.equals(id)))
+            .get();
+        for (final v in versions) {
+          final files = await (db.select(db.localPaperFiles)
+                ..where((t) => t.versionId.equals(v.id)))
+              .get();
+          filesGone?.addAll(files.map((f) => f.localPath));
+          await (db.delete(db.localPaperFiles)
+                ..where((t) => t.versionId.equals(v.id)))
+              .go();
+        }
+        await (db.delete(db.localPaperVersions)
+              ..where((t) => t.paperId.equals(id)))
+            .go();
         await (db.delete(db.localPapers)..where((t) => t.id.equals(id))).go();
       }
-      await _dropDownTransfers(db, id);
+      await _takeBackTransfers(db, homeId, id, timestamp);
       return true;
   }
   return false;
@@ -344,13 +369,54 @@ Future<void> _applyPaperSaved(
       );
 }
 
-/// A withdrawn paper or entry takes its incoming files with it.
-Future<void> _dropDownTransfers(AppDatabase db, String parentId) =>
-    (db.delete(db.localFileTransfers)
-          ..where((t) =>
-              t.parentId.equals(parentId) &
-              t.direction.equals(FileTransferDirection.down)))
-        .go();
+/// A withdrawn paper or entry takes its incoming files with it. On the
+/// phone that stored copies of its files (`V3.18h`), each copy stored before
+/// the withdrawal is queued for removal, and the record of a copy already
+/// received and removed goes. A row stored after it (shared again) stays.
+Future<void> _takeBackTransfers(
+  AppDatabase db,
+  String homeId,
+  String parentId,
+  DateTime timestamp,
+) async {
+  await (db.delete(db.localFileTransfers)
+        ..where((t) =>
+            t.parentId.equals(parentId) &
+            t.direction.equals(FileTransferDirection.down)))
+      .go();
+  final ups = await (db.select(db.localFileTransfers)
+        ..where((t) =>
+            t.parentId.equals(parentId) &
+            t.direction.equals(FileTransferDirection.up)))
+      .get();
+  for (final r in ups) {
+    final stored = r.storedAt;
+    if (stored == null) {
+      if (r.receivedAt != null) {
+        await (db.delete(db.localFileTransfers)
+              ..where((t) => t.fileId.equals(r.fileId)))
+            .go();
+      }
+      continue;
+    }
+    if (_sec(stored) > _sec(timestamp)) continue;
+    await db.into(db.localFileTransfers).insertOnConflictUpdate(
+          LocalFileTransfersCompanion.insert(
+            fileId: r.fileId,
+            owner: r.owner,
+            parentId: r.parentId,
+            direction: FileTransferDirection.remove,
+            bytes: 0,
+            state: const Value(FileTransferState.waiting),
+            tries: const Value(0),
+            nextTryAt: const Value(null),
+            reason: const Value(null),
+            factsJson: Value(r.factsJson ??
+                jsonEncode({'remote_name': '$homeId/${r.fileId}'})),
+          ),
+        );
+  }
+}
 
 // File events (`V3.18c`). Nothing here downloads, uploads or names a file.
 //
@@ -402,7 +468,14 @@ Future<void> _applyFileStored(
 ) async {
   final f = MorePayloadCodec.decodeFileStored(payload, homeId: homeId);
   if (f == null) return;
-  if (await db.isTombstoned(fileTombstoneId(f.fileId))) return;
+  // A `file_removed` marker stops a `file_stored` from before it, whichever
+  // order they came in; one from a later second (the paper or entry shared
+  // again, `V3.18h`) clears it.
+  final fileTomb = await db.getTombstone(fileTombstoneId(f.fileId));
+  if (fileTomb != null) {
+    if (_sec(timestamp) <= _sec(fileTomb.deletedAt)) return;
+    await db.clearTombstone(fileTombstoneId(f.fileId));
+  }
 
   // This phone already has the file (the sender's own copy, or one placed
   // already) or already has a row for it: nothing to fetch.

@@ -2937,6 +2937,7 @@ class LocalStateStoreImpl implements LocalStateStore {
         case MoreEventTypes.moodEntryWithdrawn:
         case MoreEventTypes.paperSaved:
         case MoreEventTypes.paperWithdrawn:
+          final withdrawnFiles = <String>[];
           await applyMoreEvent(
             db,
             homeId: homeId,
@@ -2944,15 +2945,19 @@ class LocalStateStoreImpl implements LocalStateStore {
             payload: payload,
             timestamp: timestamp,
             authorId: authorId,
+            filesGone: withdrawnFiles,
           );
           // V3.18f / V3.18g: a paper's or a mood entry's files that came
-          // before it are picked up now.
+          // before it are picked up now. V3.18h: a withdrawal deletes the
+          // dropped files' bytes and starts the removal of stored copies.
           final kickFiles = onFileEvent;
-          if (kickFiles != null &&
-              (eventType == MoreEventTypes.paperSaved ||
-                  eventType == MoreEventTypes.moodEntrySaved)) {
-            postCommit = () async => kickFiles();
-          }
+          final filesRoot = moreFilesRoot;
+          postCommit = () async {
+            if (withdrawnFiles.isNotEmpty && filesRoot != null) {
+              await _deleteMoreFiles(filesRoot, withdrawnFiles);
+            }
+            kickFiles?.call();
+          };
           break;
 
         case MoreEventTypes.fileStored:
@@ -2971,18 +2976,7 @@ class LocalStateStoreImpl implements LocalStateStore {
             postCommit = () async => kick();
           }
           if (gone.isNotEmpty && root != null) {
-            postCommit = () async {
-              try {
-                final dir = await root();
-                if (dir == null) return;
-                for (final raw in gone) {
-                  final rel = safeMoreRelativePath(raw);
-                  if (rel == null) continue;
-                  final f = moreFileAt(dir, rel);
-                  if (await f.exists()) await f.delete();
-                }
-              } catch (_) {}
-            };
+            postCommit = () => _deleteMoreFiles(root, gone);
           }
           break;
 
@@ -4198,6 +4192,23 @@ class LocalStateStoreImpl implements LocalStateStore {
     );
     await (db.delete(db.localSavingValues)..where((t) => t.id.equals(valId)))
         .go();
+  }
+
+  /// Deletes files under the private root by their relative paths; quiet.
+  static Future<void> _deleteMoreFiles(
+    MoreFilesRoot root,
+    List<String> paths,
+  ) async {
+    try {
+      final dir = await root();
+      if (dir == null) return;
+      for (final raw in paths) {
+        final rel = safeMoreRelativePath(raw);
+        if (rel == null) continue;
+        final f = moreFileAt(dir, rel);
+        if (await f.exists()) await f.delete();
+      }
+    } catch (_) {}
   }
 
   @override

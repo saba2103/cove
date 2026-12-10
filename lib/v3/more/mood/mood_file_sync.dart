@@ -15,6 +15,7 @@ import '../files/file_sync_service.dart';
 import '../files/file_transfers.dart';
 import '../more_data.dart';
 import '../more_files.dart';
+import '../more_writer.dart';
 import 'mood_files.dart';
 
 /// PROPOSED 2: the attachments on entries already shared before this update
@@ -67,6 +68,25 @@ class MoodFileUploads {
     } else {
       await transfers.unqueueUp(entry.id);
     }
+  }
+
+  /// `V3.18h`: the author removed or replaced [a]. On a shared day the other
+  /// phone drops its copy (`file_removed`), and this phone's stored copy is
+  /// queued for removal.
+  Future<void> attachmentRemoved(
+    LocalMoodAttachment a,
+    MoreWriter writer,
+  ) async {
+    final entry = await (db.select(db.localMoodEntries)
+          ..where((t) => t.id.equals(a.entryId)))
+        .getSingleOrNull();
+    if (entry == null || entry.memberId != viewerId()) return;
+    await writer.fileRemoved(
+      owner: FileTransferOwner.mood,
+      parentId: a.entryId,
+      fileId: a.id,
+    );
+    await transfers.takeBack(a.id, homeId: entry.homeId);
   }
 
   /// Queues every attachment of [entryId] when it is the viewer's and

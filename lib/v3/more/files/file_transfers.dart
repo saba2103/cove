@@ -84,6 +84,16 @@ class FileTransfers {
   Future<void> _enqueue(String fileId, String owner, String parentId,
       String direction, int bytes) async {
     assert(owner == FileTransferOwner.paper || owner == FileTransferOwner.mood);
+    if (direction == FileTransferDirection.up) {
+      // Shared again before a queued removal ran (`V3.18h`): it goes up
+      // again instead (a name already stored counts as done).
+      final existing = await get(fileId);
+      if (existing != null &&
+          existing.direction == FileTransferDirection.remove &&
+          existing.state != FileTransferState.working) {
+        await drop(fileId);
+      }
+    }
     await db.into(_t).insert(
           LocalFileTransfersCompanion.insert(
             fileId: fileId,
@@ -152,7 +162,26 @@ class FileTransfers {
     onQueued?.call();
   }
 
-  /// The stored name of a 'remove' row, or null.
+  /// A file deleted here (`V3.18h`): its stored copy, if this phone has one,
+  /// is queued for removal; any other row of it goes. Never touches a row
+  /// already queued for removal.
+  Future<void> takeBack(String fileId, {required String homeId}) async {
+    final row = await get(fileId);
+    if (row == null || row.direction == FileTransferDirection.remove) return;
+    if (row.direction == FileTransferDirection.up && row.storedAt != null) {
+      await enqueueRemove(
+        fileId: fileId,
+        owner: row.owner,
+        parentId: row.parentId,
+        remoteName: remoteNameOf(row) ?? '$homeId/$fileId',
+      );
+      return;
+    }
+    await drop(fileId);
+  }
+
+  /// The stored name of a 'remove' row, or of an 'up' row once its copy is
+  /// stored (`V3.18h`), or null.
   static String? remoteNameOf(LocalFileTransfer row) {
     final raw = row.factsJson;
     if (raw == null) return null;
@@ -186,8 +215,9 @@ class FileTransfers {
       );
 
   /// Done: for 'up' the stored copy now exists, so [LocalFileTransfer.storedAt]
-  /// is set.
-  Future<void> markDone(String fileId) async {
+  /// is set, and its [remoteName] is kept so it can be removed later even
+  /// when its parent is gone (`V3.18h`).
+  Future<void> markDone(String fileId, {String? remoteName}) async {
     final row = await get(fileId);
     if (row == null) return;
     final now = _clock();
@@ -200,9 +230,27 @@ class FileTransfers {
         storedAt: row.direction == FileTransferDirection.up
             ? Value(now)
             : const Value.absent(),
+        factsJson: remoteName != null
+            ? Value(jsonEncode({'remote_name': remoteName}))
+            : const Value.absent(),
       ),
     );
   }
+
+  /// The stored copy of an 'up' row was deleted after the partner confirmed
+  /// it (`V3.18h`): the row stays 'done' with `receivedAt` as the record.
+  Future<void> markStoredCopyGone(String fileId) => _update(
+        fileId,
+        const LocalFileTransfersCompanion(storedAt: Value(null)),
+      );
+
+  /// 'Up' rows the partner has confirmed whose stored copy is still there.
+  Future<List<LocalFileTransfer>> receivedStillStored() => (db.select(_t)
+        ..where((r) =>
+            r.direction.equals(FileTransferDirection.up) &
+            r.storedAt.isNotNull() &
+            r.receivedAt.isNotNull()))
+      .get();
 
   /// One more failed try; due again after the next [backoff] step.
   Future<void> markFailed(String fileId, String reason) async {

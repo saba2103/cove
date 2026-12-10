@@ -313,9 +313,12 @@ class PapersRepository {
     await _changed();
   }
 
-  /// Deletes a paper and the bytes of every version's files.
+  /// Deletes a paper and the bytes of every version's files. Its stored
+  /// copies go when the withdrawal is applied (`V3.18h`); anything not yet
+  /// sent is taken back here.
   Future<void> deletePaper(String paperId) async {
     await writer.deletePaper(paperId);
+    await _queue((u) async => u.unqueuePaper(paperId));
     await files.deletePaperFiles(paperId);
     await _changed();
   }
@@ -381,11 +384,17 @@ class PapersRepository {
     return (version, written);
   }
 
-  /// Deletes one earlier version and its files. The current one stays.
+  /// Deletes one earlier version and its files. The current one stays. On
+  /// the owner's phone a shared paper's other phone drops them too, and the
+  /// stored copies go (`V3.18h`: `file_removed`, then the removal).
   Future<void> deleteVersion(String versionId) async {
     final v = await (db.select(db.localPaperVersions)..where((t) => t.id.equals(versionId)))
         .getSingleOrNull();
     if (v == null || v.isCurrent) return;
+    final paper = await _paper(v.paperId);
+    if (paper != null) {
+      await _queue((u) => u.versionDeleted(paper, versionId, writer));
+    }
     await files.deleteVersionFiles(versionId);
     await (db.delete(db.localPaperVersions)..where((t) => t.id.equals(versionId))).go();
   }

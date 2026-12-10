@@ -74,6 +74,7 @@ class MoreWriter {
       }
     });
     if (before?.isShared == true) {
+      await _storedFilesGone('mood', entry.id, entry.homeId);
       await _withdrawMood(entry);
     }
     await _afterMood(stamped);
@@ -98,7 +99,10 @@ class MoreWriter {
       await (db.delete(db.localMoodEntries)..where((t) => t.id.equals(id)))
           .go();
     });
-    if (before.isShared) await _withdrawMood(before);
+    if (before.isShared) {
+      await _storedFilesGone('mood', id, before.homeId);
+      await _withdrawMood(before);
+    }
   }
 
   /// Saves [paper] (its `updatedAt` is stamped now). Files and versions are
@@ -116,8 +120,12 @@ class MoreWriter {
       return;
     }
 
+    final withdraw = before != null &&
+        before.visibility == 'both' &&
+        before.deletedAt == null;
     await db.into(db.localPapers).insertOnConflictUpdate(stamped);
-    if (before != null && before.visibility == 'both' && before.deletedAt == null) {
+    if (withdraw) {
+      await _storedFilesGone('paper', paper.id, paper.homeId);
       await _withdrawPaper(paper);
     }
   }
@@ -130,7 +138,10 @@ class MoreWriter {
     await (db.update(db.localPapers)..where((t) => t.id.equals(id))).write(
       LocalPapersCompanion(deletedAt: Value(now), updatedAt: Value(now)),
     );
-    if (before.visibility == 'both') await _withdrawPaper(before);
+    if (before.visibility == 'both') {
+      await _storedFilesGone('paper', id, before.homeId);
+      await _withdrawPaper(before);
+    }
   }
 
   /// Tells the other phone a sealed copy of a file is stored (`V3.18c`).
@@ -197,6 +208,35 @@ class MoreWriter {
       return (e != null && e.isShared) ? e.homeId : null;
     }
     return null;
+  }
+
+  /// `V3.18h`: a parent was just taken back or deleted here. Before its
+  /// `*_withdrawn`, one `file_removed` (the file id only, like the
+  /// withdrawal) for each file this phone has stored and the other phone
+  /// has not confirmed. It is sent after the private write, so on this phone
+  /// it finds the parent private and keeps the files. Files the other phone
+  /// has confirmed go with the withdrawal; the stored copies are removed
+  /// when the withdrawal is applied here.
+  Future<void> _storedFilesGone(
+    String owner,
+    String parentId,
+    String homeId,
+  ) async {
+    final rows = await (db.select(db.localFileTransfers)
+          ..where((t) =>
+              t.parentId.equals(parentId) &
+              t.owner.equals(owner) &
+              t.direction.equals('up') &
+              t.storedAt.isNotNull() &
+              t.receivedAt.isNull()))
+        .get();
+    for (final r in rows) {
+      await dispatch(
+        eventType: MoreEventTypes.fileRemoved,
+        payload: MorePayloadCodec.encodeFileRemoved(r.fileId),
+        homeId: homeId,
+      );
+    }
   }
 
   Future<void> _withdrawMood(LocalMoodEntry entry) => dispatch(

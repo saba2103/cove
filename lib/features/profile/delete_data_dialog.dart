@@ -15,6 +15,9 @@ import '../../sync/db/app_database.dart';
 import '../../v3/documents/documents_providers.dart'
     show v3PaperFilesRootProvider;
 import '../../v3/more/more_files.dart' show MoreFilesRoot;
+import '../../v3/more/files/file_sync_providers.dart';
+import '../../v3/more/files/file_sync_service.dart';
+import '../../v3/more/files/file_transfers.dart';
 import '../../core/storage/app_file_stores.dart';
 import '../../v3/home/v3_home_photo_controller.dart'
     show V3HomePhotoNotifier, v3HomePhotoProvider;
@@ -182,8 +185,15 @@ Future<InviteLinkBeforeWipe> cancelOpenInviteLinkBeforeWipe(
 
 /// Wipes this phone: every table, the paper and mood files, the keys, the
 /// active home, then signs out. Shared by [DeleteDataDialog] (v2) and the v3
-/// Delete everything sheet.
-Future<void> purgeAllLocalData(WidgetRef ref) async {
+/// Delete everything sheet. Returns what the removal of stored copies did
+/// (`V3.18h`); the wipe happens whatever it says.
+Future<StoredFilesRemoval> purgeAllLocalData(WidgetRef ref) async {
+  // 0. The stored copies of files this phone uploaded (V3.18h).
+  final files = await deleteAllStoredFiles(
+    ref.read(appDatabaseProvider),
+    ref.read(fileSyncServiceProvider),
+  );
+
   // 1. Every table and every file the app wrote (V3.9e).
   await wipeThisPhoneData(
     ref.read(appDatabaseProvider),
@@ -203,6 +213,35 @@ Future<void> purgeAllLocalData(WidgetRef ref) async {
 
   // 4. Sign out
   await ref.read(authProvider.notifier).signOut();
+  return files;
+}
+
+/// `V3.18h` item 6: before Delete everything, removes this phone's stored
+/// copies for every home on it. Copies it cannot reach are counted, not
+/// kept: the wipe that follows leaves no note of them. Never throws.
+Future<StoredFilesRemoval> deleteAllStoredFiles(
+  AppDatabase db,
+  FileSyncService? service,
+) async {
+  if (service == null) return StoredFilesRemoval.none;
+  var removed = 0;
+  var unreachable = 0;
+  try {
+    // Every home on this phone, and any home left earlier whose removals
+    // are still queued.
+    final homes = <String>{
+      for (final h in await db.select(db.localHomes).get()) h.id,
+      for (final row in await db.select(db.localFileTransfers).get())
+        if (row.direction == FileTransferDirection.remove)
+          ?FileTransfers.remoteNameOf(row)?.split('/').first,
+    };
+    for (final home in homes) {
+      final r = await service.deleteAllStoredForHome(home);
+      removed += r.removed;
+      unreachable += r.unreachable;
+    }
+  } catch (_) {}
+  return StoredFilesRemoval(removed: removed, unreachable: unreachable);
 }
 
 /// Empties every table on this phone (v2 and every v3 table, `V3.8j`), then
