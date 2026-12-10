@@ -46,6 +46,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Triggers: app start and resume (`app_shell.dart`), `fileTransfersProvider.onQueued`, `LocalStateStoreImpl.onFileEvent` (after `file_stored` and `file_received`), and once after the nightly backup (`FileSyncBackground.runOnce`; PROPOSED 6). Supabase start-up moved from `main.dart` to `lib/core/supabase/supabase_init.dart` so the background task can share it; its one failure line is dropped, because the log ratchet allows no new log call.
     - `test/v3/v3_file_sync_service_test.dart`: round trip, a mood voice note, offline, signed out and time-out not counting a try, backoff, refused over 11 MB and exactly 11 MB going, ceiling hold and release, bad downloads dropped, two `run()` calls making one run, two at most in flight, removal retry, a paper gone private, captured logs and error text free of ids, names and sizes, and Storage error mapping with no network.
 
+- **Phase 18 (`V3.18e`): a shared paper's files go to the other phone (`Dec 10, 2026`)**:
+  - *Outcome*:
+    - Nothing changes on screen. The files of a paper shared with both now go, sealed, to the other phone's relay copy as soon as they are added, when the paper is made shared, and once for papers shared before this update. A "Just you" paper sends nothing, and a paper taken back to "Just you" stops anything not yet sent.
+  - *Under the Hood*:
+    - `lib/v3/documents/paper_file_uploads.dart` (`PaperFileUploads`): `queueFiles`, `queuePaper` (current version first), `unqueuePaper`, `queueExistingOnce` (settings flag `cove_v3_18e_shared_paper_files_queued`; missing files skipped, over 10 MB refused). Only the owner's phone queues.
+    - `PapersRepository`: optional `uploads`; `addPaper` and `addNewVersion` queue the new files after the details event, `setVisibility` queues all files or takes the queue back. Queueing errors never fail a paper write. `v3PaperFileUploadsProvider` (null on web).
+    - `FileTransfers`: `enqueueRefused`, `unqueueUp`; `due` orders by due time then queue order (`rowid`) instead of file id (the V3.18b order test now expects queue order).
+    - App start (`app_shell.dart`): the first-run pass runs, when signed in, before the engine's run.
+    - `test/v3/v3_paper_files_up_test.dart` (8 tests, two phones over the fake storage).
+
 ## [3.1.0-alpha.8] — 2026-12-10
 
 ### Release Summary — Cove 3.1.0-alpha.8 (`3.1.0-alpha.8+22`, display `v3.1-alpha.8`)

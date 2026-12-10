@@ -97,6 +97,36 @@ class FileTransfers {
     onQueued?.call();
   }
 
+  /// A file over the size limit (`V3.18e`): one 'refused' row, never tried,
+  /// and the engine is not woken. Idempotent like [enqueueUp].
+  Future<void> enqueueRefused({
+    required String fileId,
+    required String owner,
+    required String parentId,
+    required int bytes,
+  }) =>
+      db.into(_t).insert(
+            LocalFileTransfersCompanion.insert(
+              fileId: fileId,
+              owner: owner,
+              parentId: parentId,
+              direction: FileTransferDirection.up,
+              bytes: bytes,
+              state: const Value(FileTransferState.refused),
+              reason: const Value('too_big'),
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+
+  /// Takes back the 'up' rows of [parentId] that have no stored copy yet
+  /// (`V3.18e`: a paper made "Just you"). Stored copies stay for `V3.18h`.
+  Future<int> unqueueUp(String parentId) => (db.delete(_t)
+        ..where((r) =>
+            r.parentId.equals(parentId) &
+            r.direction.equals(FileTransferDirection.up) &
+            r.storedAt.isNull()))
+      .go();
+
   /// Queues the deletion of a stored copy (`V3.18d`). Becomes the file's one
   /// row, whatever it was, with a fresh count of tries.
   Future<void> enqueueRemove({
@@ -204,7 +234,8 @@ class FileTransfers {
       );
 
   /// Waiting or failed rows whose time has come, plus 'working' rows cut off
-  /// by the app closing. Oldest first.
+  /// by the app closing. Oldest first: by due time, then in the order they
+  /// were queued (`V3.18e`: a paper's current version goes first).
   Future<List<LocalFileTransfer>> due(DateTime now) {
     final stale = now.subtract(staleWorking);
     return (db.select(_t)
@@ -219,7 +250,7 @@ class FileTransfers {
           ..orderBy([
             (r) => OrderingTerm(
                 expression: r.nextTryAt, nulls: NullsOrder.first),
-            (r) => OrderingTerm(expression: r.fileId),
+            (r) => OrderingTerm(expression: r.rowId),
           ]))
         .get();
   }

@@ -48,6 +48,8 @@ import 'weather/weather_controller.dart';
 import 'widgets/cove_slip_widget.dart';
 import 'widgets/cove_widget_service.dart';
 import 'widgets/cove_widget_tick_service.dart';
+import 'auth/auth_controller.dart';
+import '../v3/documents/documents_providers.dart' show v3PaperFileUploadsProvider;
 import '../v3/more/files/file_sync_providers.dart';
 
 class AppShell extends ConsumerStatefulWidget {
@@ -169,8 +171,9 @@ class _AppShellState extends ConsumerState<AppShell>
         });
       }
 
-      // File sync (`V3.18d`): work any transfers left from last time.
-      unawaited(ref.read(fileSyncServiceProvider)?.run());
+      // File sync (`V3.18d`): work any transfers left from last time; once
+      // after the update, shared papers' files are queued first (`V3.18e`).
+      unawaited(_startFileSync());
 
       // Check and present What's Fresh modal once per new release (only if not navigating via notification)
       if (pendingPayload == null && pendingModule == null) {
@@ -293,6 +296,19 @@ class _AppShellState extends ConsumerState<AppShell>
       // Back in the app, possibly back online (`V3.18d`).
       unawaited(ref.read(fileSyncServiceProvider)?.run());
     }
+  }
+
+  Future<void> _startFileSync() async {
+    final service = ref.read(fileSyncServiceProvider);
+    if (service == null) return;
+    // Signed in only: the pass needs to know whose papers these are.
+    if (ref.read(authProvider).value != null) {
+      try {
+        await ref.read(v3PaperFileUploadsProvider)?.queueExistingOnce();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await service.run();
   }
 
   @override

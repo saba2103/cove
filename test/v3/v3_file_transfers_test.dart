@@ -321,7 +321,7 @@ void main() {
           .map((r) => r.fileId), ['w1', 'f1']);
       // At +15 min k1 was cut off (the app closed); k2 is still running.
       expect((await ft.due(_t0.add(const Duration(minutes: 15))))
-          .map((r) => r.fileId), ['k1', 'w1', 'f1']);
+          .map((r) => r.fileId), ['w1', 'k1', 'f1']);
     });
 
     test('forParent and removeForParent', () async {

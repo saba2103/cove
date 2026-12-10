@@ -9,10 +9,13 @@ import '../../sync/db/app_database.dart';
 import '../more/more_data.dart';
 import '../more/more_writer.dart';
 import 'paper_file_store.dart';
+import 'paper_file_uploads.dart';
 
 // Documents data layer (`V3.8g` item 3). No screens. Every paper write goes
 // through `MoreWriter`, so a paper shared with both syncs its details only
 // and a paper kept to its owner never leaves this phone. Nothing here logs.
+// A shared paper's files are queued for the other phone after its details
+// event (`V3.18e`, through [PaperFileUploads]); never waited on.
 
 /// Keys in `LocalPapers.detailsJson`.
 abstract final class PaperDetailKeys {
@@ -153,13 +156,27 @@ class PapersRepository {
   /// Called after every paper write (reminders are planned again).
   final Future<void> Function()? onPapersChanged;
 
+  /// Queues a shared paper's files to go up (`V3.18e`). Null on web.
+  final PaperFileUploads? uploads;
+
   PapersRepository({
     required this.db,
     required this.writer,
     required this.files,
     DateTime Function()? now,
     this.onPapersChanged,
+    this.uploads,
   }) : _now = now ?? DateTime.now;
+
+  /// Queueing never fails a paper write: a miss is picked up by the next
+  /// "make it shared" or left on this phone.
+  Future<void> _queue(Future<void> Function(PaperFileUploads u) f) async {
+    final u = uploads;
+    if (u == null) return;
+    try {
+      await f(u);
+    } catch (_) {}
+  }
 
   Future<void> _changed() async {
     try {
@@ -237,8 +254,9 @@ class PapersRepository {
       createdAt: now,
       updatedAt: now,
     );
-    await _addVersion(paper, endsOn: endsOn, uploads: uploads);
+    final (_, written) = await _addVersion(paper, endsOn: endsOn, uploads: uploads);
     await writer.savePaper(paper);
+    await _queue((u) => u.queueFiles(paper, written));
     await _changed();
     return paper;
   }
@@ -286,7 +304,12 @@ class PapersRepository {
     final p = await _paper(paperId);
     if (p == null || p.visibility == visibility || p.ownerMemberId != viewerId) return;
     _checkValues(visibility: visibility, kind: p.kind);
-    await writer.savePaper(p.copyWith(visibility: visibility));
+    final next = p.copyWith(visibility: visibility);
+    await writer.savePaper(next);
+    // Details first (above), then every file; "Just you" takes back the queue.
+    await _queue((u) async => visibility == 'both'
+        ? await u.queuePaper(next)
+        : await u.unqueuePaper(paperId));
     await _changed();
   }
 
@@ -308,13 +331,17 @@ class PapersRepository {
   }) async {
     final p = await _paper(paperId);
     if (p == null) throw StateError('No such paper.');
-    final version = await _addVersion(p, endsOn: endsOn, uploads: uploads);
-    await writer.savePaper(p.copyWith(endsOn: Value(endsOn)));
+    final (version, written) = await _addVersion(p, endsOn: endsOn, uploads: uploads);
+    final next = p.copyWith(endsOn: Value(endsOn));
+    await writer.savePaper(next);
+    await _queue((u) => u.queueFiles(next, written));
     await _changed();
     return version;
   }
 
-  Future<LocalPaperVersion> _addVersion(
+  /// The one place files are added to a paper; each gets a new id, so a
+  /// replaced file or a new version is a new stored object (`V3.18e`).
+  Future<(LocalPaperVersion, List<LocalPaperFile>)> _addVersion(
     LocalPaper paper, {
     required String? endsOn,
     required List<PaperUpload> uploads,
@@ -351,7 +378,7 @@ class PapersRepository {
           .write(const LocalPaperVersionsCompanion(isCurrent: Value(false)));
       await db.into(db.localPaperVersions).insert(version);
     });
-    return version;
+    return (version, written);
   }
 
   /// Deletes one earlier version and its files. The current one stays.

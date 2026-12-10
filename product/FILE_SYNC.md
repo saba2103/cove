@@ -66,6 +66,13 @@ Nothing is lost. Files stay on the phone and the rows stay `waiting`. Being offl
 - **When it runs:** on app start and on every return to the app (`app_shell.dart`), when something is queued (`FileTransfers.onQueued`, through `fileTransfersProvider`), when a `file_stored` or `file_received` is applied (`LocalStateStoreImpl.onFileEvent`), and once after each nightly backup (`BackgroundBackupRunner` → `FileSyncBackground.runOnce`, with a 5-minute limit, then a flush of the outbox). The app has no connectivity package, and none was added. "Connection back" means a return to the app, or the 1-minute look after an offline stop.
 - Nothing is logged: the outcome lives in the row's `state` and `reason` code (the app's log-call ratchet allows no new log lines). Supabase start-up failing is now silent too: it was a `debugPrint` in `main.dart`.
 
+## Papers going up (V3.18e)
+- `lib/v3/documents/paper_file_uploads.dart` (`PaperFileUploads`) queues 'up' rows; `PapersRepository` calls it after the paper's details event, never waits for the network and never fails because of it.
+- **Who uploads:** only the phone whose viewer is the paper's `ownerMemberId`, and only while the paper is 'both' and not deleted. The partner never uploads, so a downloaded copy does not bounce back. (A version the partner adds to a shared paper stays on the partner's phone.)
+- **When:** a new paper or a new version queues its new files (`_addVersion` is the only place a file is added; every file gets a new id, so a replaced file or a new version is a new stored object). Made shared: every file, current version first, then History newest first. Made "Just you": every 'up' row with no stored copy yet is taken back (`FileTransfers.unqueueUp`); stored copies are V3.18h's. A details-only edit touches no file.
+- **Order:** `FileTransfers.due` now goes by due time, then the order rows were queued (`rowid`), so the current version goes first.
+- **Files from before the update** (PROPOSED 2): on the first start while signed in, `queueExistingOnce` queues the files of every paper shared with both that this phone owns, and sets the settings flag `cove_v3_18e_shared_paper_files_queued` (SharedPreferences). A file not on disk (`didNotComeBack`) is skipped; a file over 10 MB gets a 'refused' row (`enqueueRefused`) and never goes.
+
 ## PROPOSED choices and the constants that flip them (tracker p18a)
 | # | Choice | Switch |
 |---|---|---|

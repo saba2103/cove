@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
@@ -9,10 +10,12 @@ import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../home/home_headline.dart' show homeClockNowProvider, homeNowFrom;
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
+import '../more/files/file_sync_providers.dart' show fileTransfersProvider;
 import '../more/more_files.dart';
 import '../more/more_page_providers.dart' show v3MorePapersProvider;
 import '../more/mood/mood_providers.dart' show v3MoodWriterProvider;
 import 'paper_file_store.dart';
+import 'paper_file_uploads.dart';
 import 'paper_reminders.dart';
 import 'papers_repository.dart';
 
@@ -32,7 +35,18 @@ final v3PapersRepositoryProvider = Provider<PapersRepository>((ref) => PapersRep
       writer: ref.watch(v3MoodWriterProvider),
       files: ref.watch(v3PaperFileStoreProvider),
       onPapersChanged: () => syncPaperReminders(<T>(ProviderListenable<T> p) => ref.read(p)),
+      uploads: ref.watch(v3PaperFileUploadsProvider),
     ));
+
+/// Queues a shared paper's files to go up (`V3.18e`). Null on web.
+final v3PaperFileUploadsProvider = Provider<PaperFileUploads?>((ref) => kIsWeb
+    ? null
+    : PaperFileUploads(
+        db: ref.watch(appDatabaseProvider),
+        transfers: ref.watch(fileTransfersProvider),
+        store: ref.watch(v3PaperFileStoreProvider),
+        viewerId: () => ref.read(v3PaperViewerIdProvider),
+      ));
 
 /// The person using this phone.
 final v3PaperViewerIdProvider = Provider<String>(
