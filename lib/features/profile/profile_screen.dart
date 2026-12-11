@@ -189,7 +189,7 @@ class ProfileScreen extends ConsumerWidget {
                                   ),
                                 ),
                               ),
-                              title: 'Accounts and cards',
+                              title: 'Accounts & cards',
                               subtitle:
                                   'Which card statements are due, and what should stay in each account?',
                               isLast: true,

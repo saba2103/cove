@@ -121,7 +121,7 @@ class V3MorePage extends ConsumerWidget {
     V3MoreDoor.todo => 'To-do lists',
     V3MoreDoor.mood => 'Mood',
     V3MoreDoor.documents => 'Documents',
-    V3MoreDoor.accounts => 'Accounts and cards',
+    V3MoreDoor.accounts => 'Accounts & cards',
   };
 
   String? _doorLine(WidgetRef ref, V3MoreDoor door) {

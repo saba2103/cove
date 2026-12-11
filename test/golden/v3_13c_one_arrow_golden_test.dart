@@ -278,7 +278,7 @@ void main() {
     ),
     (
       name: 'accounts_day_one',
-      title: 'Accounts and cards',
+      title: 'Accounts & cards',
       page: const V3AccountsAndCardsPage(showDayOneBackButton: true),
       overrides: () => V3AccountFixtures.dayOne().providerOverrides(),
       now: V3AccountFixtures.dayOne().now,

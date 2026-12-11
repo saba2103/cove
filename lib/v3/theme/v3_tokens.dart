@@ -41,6 +41,16 @@ abstract final class V3Colors {
   static const Color burntTint = Color(0xFFF3E7E1);
   /// File viewer ground (change 55, prototype .dv-view): the dark page a paper's pages sit on. Paper text on it 14.35:1, ghost 7.70:1.
   static const Color viewerGround = Color(0xFF2A2A2A);
+  /// Card face for the home creator's cards (change 65, prototype Accounts card face). Paper text 18.1:1, ghost 9.71:1.
+  static const Color cardFaceYours = Color(0xFF161616);
+  /// Card face for the partner's cards (change 65). Paper text 8.88:1, ghost 4.77:1.
+  static const Color cardFaceTheirs = Color(0xFF4A4A48);
+  /// Card chip gradient start (change 65, wave10.js CARD_CHIP). Decoration only, never text.
+  static const Color chipGoldLight = Color(0xFFE6D3A3);
+  /// Card chip gradient end (change 65). Decoration only, never text.
+  static const Color chipGoldDark = Color(0xFFB8995C);
+  /// Card chip contacts and centre plate lines (change 65). Decoration only, never text.
+  static const Color chipPlate = Color(0xFF8A7344);
   /// 42% ink dim backdrop behind bottom sheets and modal overlays.
   static const Color scrim = Color(0x6B111111);
   /// Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink).
@@ -149,6 +159,12 @@ abstract final class V3Colors {
 abstract final class V3Radius {
   /// Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809).
   static const double growthBar = 1.0;
+  /// A passbook's first page on Accounts (change 09, prototype .pb).
+  static const double passbook = 6.0;
+  /// A card face on Accounts (change 65, prototype card face).
+  static const double cardFace = 16.0;
+  /// The chip on a card face (change 65, CARD_CHIP rx 4.5).
+  static const double cardChip = 4.5;
   /// A paper's page in the file viewer (change 55, 692:46437, prototype .dv-page).
   static const double paperPage = 6.0;
   /// A page's thumbnail in Add a paper > Pages (change 55, 692:46463, prototype .dv-thumb).
@@ -240,6 +256,18 @@ abstract final class V3Space {
 abstract final class V3Size {
   /// Below this screen width the Calendar who pill shows only its avatars, so the weekday title stays on one line.
   static const double whoPillLabelMinWidth = 360.0;
+  /// Card face width on Accounts (change 65).
+  static const double cardFaceWidth = 272.0;
+  /// Card face height on Accounts (change 65).
+  static const double cardFaceHeight = 170.0;
+  /// Card chip width (change 65).
+  static const double cardChipWidth = 32.0;
+  /// Card chip height (change 65).
+  static const double cardChipHeight = 24.0;
+  /// A passbook's stitched binding, from the left edge (change 09, .pb::before left 13).
+  static const double passbookBinding = 13.0;
+  /// A passbook's content start, from the left edge (change 09, .pb padding-left 28).
+  static const double passbookInset = 28.0;
   /// Month drop-down menu width under the month pill (change 45, 692:18379).
   static const double monthMenuWidth = 272.0;
   /// Month drop-down menu row minimum height (change 45, 692:18382).

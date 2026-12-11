@@ -7,6 +7,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19e`): Accounts & cards as passbooks, with the chip (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - **Passbooks** (change 09, 692:44630): each bank account is the first page of its passbook, details only: the type and PASSBOOK in caps, the bank with the holder's photo, then NAME and A/C NO. (`•••• 7781`) under a hairline, with a stitched binding down the left. Tap opens the account. A screen reader hears one button: "Salary account, HDFC Bank, ending 7781, Saba".
+    - **Cards are faces** (change 65) that swipe sideways, 272 by 170: Saba's near black, Ancy's dark grey; the name and photo, a gold chip, "•••• •••• 4821", This cycle, and Statement · Pay by on one line. At very large text the two bottom blocks stack so nothing is cut.
+    - **An account with nothing leaving it** says "Nothing leaves this account on its own. Pick it when you add a bill, an EMI or a SIP, and it shows up here." under Auto-debits · None, and its header reads "Yours · Savings".
+    - **The name is "Accounts & cards"** (change 79) on the More card, the Day one page and the Profile row; the page title stays "Accounts". The More card counts real cards and accounts ("6 cards · 4 accounts").
+    - The header (no sub-line), the one-line hero note by view and the Together / Saba / Ancy switch were already as the frame shows (V3.15f, V3.16g) and are unchanged. Stopped accounts keep their read-only rows (692:32843).
+  - *Under the Hood*:
+    - New `lib/v3/accounts/v3_passbook.dart`: `V3Passbook` (binding painted dashed), `V3CardFace`, `V3CardChip` and `V3CardChipPainter` (a custom painter from `wave10.js` `CARD_CHIP`, no image). `passbookAccountType()` and the shared `salaryAccountIds()` (moved out of Pays from) give Salary when a salary goes in, Savings otherwise (PROPOSED, no type column).
+    - New tokens: `color.cardFaceYours` `#161616`, `color.cardFaceTheirs` `#4A4A48` (paper and ghost text in the contrast gate), `color.chipGoldLight/chipGoldDark/chipPlate`, `radius.passbook` 6, `radius.cardFace` 16, `radius.cardChip` 4.5, `size.cardFaceWidth/Height`, `size.cardChipWidth/Height`, `size.passbookBinding` 13, `size.passbookInset` 28.
+    - `V3BankAccountView`: an empty auto-debit month shows the frame's words instead of the keep-in-here block. `V3AccountFixtures.passbooks()` (4 accounts, 6 cards). Schema stays v23.
+    - Not built (needs columns, Saba decides): the account type chips, the note ("For the home") and joint accounts.
+    - Tests: `test/v3/v3_19e_accounts_passbooks_test.dart` (three views, a passbook's semantics and tap, a card face, no auto-debits, one account, day one hand-over, More counts, 200 percent on 320 by 568 with the switch menu) and `test/golden/v3_19e_accounts_golden_test.dart` (each view at 393 and 320, Together at 200 percent, the empty account, the chip at 1x and 3x). Page goldens that show accounts were re-recorded.
 - **Phase 19 (`V3.19d`): the file viewer, several pages and the Documents icon (`Dec 11, 2026`)**:
   - *Outcome*:
     - **The file viewer** (692:46437): a dark page with the paper's page in the middle; ‹, the paper's name and **Share** on top; "Page 1 of 3" under it. Swipe between pages, pinch to zoom (a zoomed page pans and does not turn). A PDF's pages are pages of their own, so a 3-page PDF reads "Page 1 of 3". A photo paper opens here too now, at the page you tapped (it used to open the photo viewer). One page shows no counter.

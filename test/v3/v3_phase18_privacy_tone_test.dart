@@ -438,6 +438,22 @@ const _wording = <String>{
   'pages, in this order. Drag to change it.',
   'One page.',
   'Pages,',
+  // V3.19e, the product name (change 79) and an account with no
+  // auto-debits (692:45081, the frame's words).
+  'Accounts & cards',
+  'Nothing leaves this account on its own. Pick it when you add a bill,',
+  'an EMI or a SIP, and it shows up here.',
+  // V3.19e, the passbooks and card faces (692:44630); the type follows
+  // Pays from's Salary/Savings rule (PROPOSED). ", pay by" and
+  // ". This cycle" are screen-reader only.
+  'PASSBOOK',
+  'A/c no.',
+  'Salary account',
+  'Savings account',
+  'THIS CYCLE',
+  'STATEMENT · PAY BY',
+  ', pay by',
+  '. This cycle',
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',

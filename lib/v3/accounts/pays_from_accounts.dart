@@ -20,6 +20,18 @@ String paysFromBankName(LocalAccount a) {
   return stem.isEmpty ? 'Bank' : stem;
 }
 
+/// The bank accounts a running salary goes into. Cove keeps no account
+/// type, so these read `Salary` and the rest `Savings` (PROPOSED, V3.16g),
+/// in Pays from and on the passbooks (V3.19e).
+Set<String> salaryAccountIds(Iterable<LocalIncome> incomes) => <String>{
+  for (final i in incomes)
+    if (i.stoppedOn == null &&
+        i.accountRef != null &&
+        (i.name.trim().toLowerCase() == 'salary' ||
+            i.category.trim().toLowerCase() == 'salary'))
+      i.accountRef!,
+};
+
 /// The Pays from menu's accounts (change 67): active bank accounts (a SIP
 /// is debited from a bank, never a card), each
 /// with its owner's photo, the bank, and the kind with the last 4.
@@ -34,14 +46,7 @@ List<V3PaysFromAccount> paysFromAccounts({
   required String? homeCreatorId,
   String? keepId,
 }) {
-  final salaryInto = <String>{
-    for (final i in incomes)
-      if (i.stoppedOn == null &&
-          i.accountRef != null &&
-          (i.name.trim().toLowerCase() == 'salary' ||
-              i.category.trim().toLowerCase() == 'salary'))
-        i.accountRef!,
-  };
+  final salaryInto = salaryAccountIds(incomes);
   final entries = buildAccountChipsForPlace(
     place: AccountChipPlace.saving,
     accounts: accounts,

@@ -417,6 +417,15 @@ for text_name in ('paper', 'ghost'):
         v3_rgb('color', 'viewerGround'),
         4.5,
     )
+# V3.19e: the words on the card faces (change 65).
+for face in ('cardFaceYours', 'cardFaceTheirs'):
+    for text_name in ('paper', 'ghost'):
+        require(
+            f"v3 card face: color.{text_name} on color.{face}",
+            v3_rgb('color', text_name),
+            v3_rgb('color', face),
+            4.5,
+        )
 require(
     "v3 toast undo: color.toastUndo on color.ink",
     v3_rgb('color', 'toastUndo'),

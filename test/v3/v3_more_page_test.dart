@@ -456,7 +456,7 @@ void main() {
           textScale: 2.0,
         );
         expect(tester.takeException(), isNull);
-        expect(find.text('Accounts and cards'), findsOneWidget);
+        expect(find.text('Accounts & cards'), findsOneWidget);
         await tester.scrollUntilVisible(
           find.byKey(V3MorePage.profileRowKey),
           200,

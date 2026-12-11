@@ -12,6 +12,7 @@ import '../../features/profile/partner_profile_controller.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../add/v3_add.dart';
+import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../shell/v3_shell.dart';
@@ -22,11 +23,14 @@ import '../view/v3_view.dart';
 import '../view/v3_view_pill.dart';
 import '../widgets/v3_day_one.dart';
 import '../widgets/v3_widgets.dart';
+import '../income/income_data.dart';
 import 'account_maths.dart';
 import 'account_page_helpers.dart';
 import 'account_providers.dart';
 import 'v3_account_sheets.dart';
 import 'v3_account_item_sheet.dart';
+import 'pays_from_accounts.dart';
+import 'v3_passbook.dart';
 
 // =============================================================================
 // NAVIGATION ENTRY POINTS (`V3.5e` item 5)
@@ -216,6 +220,9 @@ class V3AccountsAndCardsPage extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> cardsSectionKey = ValueKey<String>(
     'v3_accounts_cards_section',
+  );
+  static const ValueKey<String> cardFacesKey = ValueKey<String>(
+    'v3_accounts_card_faces',
   );
   static const ValueKey<String> stoppedSectionKey = ValueKey<String>(
     'v3_accounts_stopped_section',
@@ -501,10 +508,15 @@ class _V3AccountsAndCardsPageState
         stopTz != null ? closed.toUtc().add(stopTz) : closed.toLocal(),
       );
     }
+
+    final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
+    final salaryInto = salaryAccountIds(
+      ref.watch(activeHomeIncomesProvider).value ?? const <LocalIncome>[],
+    );
+    V3AvatarPerson ownerOf(V3AccountListEntry entry) => entry.isPartnerOwned
+        ? (header.partner ?? V3AvatarPerson(name: partnerName))
+        : header.viewer;
     final debitBanks = V3AccountPageHelpers.autoDebitBanks(activeBanks);
-    // Change 79: one hero for every bank's auto-debits. A bank's row leaves
-    // its amount out only when it is the hero (say each fact once).
-    final heroBankId = debitBanks.length == 1 ? debitBanks.single.id : null;
 
     final hasPrecedingAboveCards = activeBanks.isNotEmpty;
     final hasPrecedingAboveStopped =
@@ -567,51 +579,25 @@ class _V3AccountsAndCardsPageState
               ),
             ),
           ),
+          // V3.19e (change 09): each account is the first page of its
+          // passbook, about 128 high and 10 apart.
           SliverList.builder(
             addAutomaticKeepAlives: false,
             itemCount: activeBanks.length,
             itemBuilder: (itemContext, index) {
               final entry = activeBanks[index];
-              final subtitle = V3AccountPageHelpers.formatBankListRowSubtitle(
-                entry: entry,
-                isTopHeroBank: entry.id == heroBankId,
-              );
-              return V3Row(
-                key: V3AccountsAndCardsPage.bankRowKey(entry.id),
-                title: entry.displayLabel,
-                titleWidget: V3InlineMonoText(
-                  text: entry.displayLabel,
-                  proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                  monoStyle: V3Text.monoAmount.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: V3Colors.ink,
+              return Padding(
+                padding: const EdgeInsets.only(top: V3Space.sheetTopPadding),
+                child: V3Passbook(
+                  key: V3AccountsAndCardsPage.bankRowKey(entry.id),
+                  bank: entry.account.nickname.trim(),
+                  last4: entry.account.last4,
+                  type: passbookAccountType(
+                    salaryGoesIn: salaryInto.contains(entry.id),
                   ),
+                  holders: [ownerOf(entry)],
+                  onTap: () => _handleOpenEntry(itemContext, entry),
                 ),
-                subLine: subtitle,
-                subLineWidget: V3InlineMonoText(
-                  text: subtitle,
-                  proseStyle: V3Text.secondary.copyWith(
-                    color: V3Colors.graphite,
-                  ),
-                  monoStyle: V3Text.monoRow.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: V3Colors.graphite,
-                  ),
-                ),
-                leading: V3Icons.of(
-                  V3IconKey.bank,
-                  size: V3Size.navIcon,
-                  color: V3Colors.ink,
-                  excludeFromSemantics: true,
-                ),
-                trailing: V3Icons.of(
-                  V3IconKey.chevronRight,
-                  size: V3Size.addHeaderChevron,
-                  color: V3Colors.midMark,
-                  excludeFromSemantics: true,
-                ),
-                showSeparator: index < activeBanks.length - 1,
-                onTap: () => _handleOpenEntry(itemContext, entry),
               );
             },
           ),
@@ -635,79 +621,55 @@ class _V3AccountsAndCardsPageState
               ),
             ),
           ),
-          SliverList.builder(
-            addAutomaticKeepAlives: false,
-            itemCount: activeCards.length,
-            itemBuilder: (itemContext, index) {
-              final entry = activeCards[index];
-              final cardTitle = V3AccountPageHelpers.resolveCardListRowTitle(
-                entry: entry,
-                peerCards: activeCards,
-              );
-              final statementSubtitle =
-                  entry.cardSchedule?.listRowStatementLabel ?? '';
-              final ownerPerson = entry.isPartnerOwned
-                  ? (header.partner ?? V3AvatarPerson(name: partnerName))
-                  : header.viewer;
-              final cycleSummary = entry.currentCycleSummary;
-              final isNothingYet = cycleSummary?.isNothingYet ?? true;
-
-              return V3Row(
-                key: V3AccountsAndCardsPage.cardRowKey(entry.id),
-                title: cardTitle,
-                titleWidget: V3InlineMonoText(
-                  text: cardTitle,
-                  proseStyle: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-                  monoStyle: V3Text.monoAmount.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: V3Colors.ink,
-                  ),
-                ),
-                subLine: statementSubtitle,
-                subLineWidget: V3InlineMonoText(
-                  text: statementSubtitle,
-                  proseStyle: V3Text.secondary.copyWith(
-                    color: V3Colors.graphite,
-                  ),
-                  monoStyle: V3Text.monoRow.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: V3Colors.graphite,
-                  ),
-                ),
-                leading: V3AvatarStack(
-                  people: <V3AvatarPerson>[ownerPerson],
-                  size: V3AvatarSize.s28,
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isNothingYet)
-                      Text(
-                        'Nothing yet',
-                        style: V3Text.secondary.copyWith(
-                          color: V3Colors.graphite,
+          // V3.19e (change 65): the cards swipe sideways as their faces.
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: V3Space.sheetTopPadding),
+              child: SingleChildScrollView(
+                key: V3AccountsAndCardsPage.cardFacesKey,
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < activeCards.length; i++) ...[
+                        if (i > 0)
+                          const SizedBox(width: V3Space.sheetTopPadding),
+                        Builder(
+                          builder: (itemContext) {
+                            final entry = activeCards[i];
+                            final schedule = entry.cardSchedule;
+                            final cycle = entry.currentCycleSummary;
+                            final owner = entry.account.ownerUserId.trim();
+                            return V3CardFace(
+                              key: V3AccountsAndCardsPage.cardRowKey(entry.id),
+                              name: entry.account.nickname.trim(),
+                              last4: entry.account.last4,
+                              owner: ownerOf(entry),
+                              isHomeCreators:
+                                  homeCreatorId != null &&
+                                      homeCreatorId.isNotEmpty
+                                  ? owner == homeCreatorId ||
+                                        (owner == 'local_user' &&
+                                            !entry.isPartnerOwned)
+                                  : !entry.isPartnerOwned,
+                              cycleTotal: (cycle == null || cycle.isNothingYet)
+                                  ? null
+                                  : cycle.total,
+                              statementDate:
+                                  schedule?.nextStatementShortLabel ?? '',
+                              payByDate: schedule?.payBy.shortDateLabel ?? '',
+                              onTap: () => _handleOpenEntry(itemContext, entry),
+                            );
+                          },
                         ),
-                      )
-                    else
-                      CoveAmount(
-                        amount: cycleSummary!.total,
-                        compact: false,
-                        style: V3Text.monoAmount,
-                        color: V3Colors.ink,
-                      ),
-                    const SizedBox(width: V3Space.gridGap),
-                    V3Icons.of(
-                      V3IconKey.chevronRight,
-                      size: V3Size.addHeaderChevron,
-                      color: V3Colors.midMark,
-                      excludeFromSemantics: true,
-                    ),
-                  ],
+                      ],
+                    ],
+                  ),
                 ),
-                showSeparator: index < activeCards.length - 1,
-                onTap: () => _handleOpenEntry(itemContext, entry),
-              );
-            },
+              ),
+            ),
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -759,8 +721,9 @@ class _V3AccountsAndCardsPageState
                 subLine: stoppedLine(entry),
                 subLineWidget: V3InlineMonoText(
                   text: stoppedLine(entry),
-                  proseStyle:
-                      V3Text.secondary.copyWith(color: V3Colors.midText),
+                  proseStyle: V3Text.secondary.copyWith(
+                    color: V3Colors.midText,
+                  ),
                   monoStyle: V3Text.monoRow.copyWith(
                     fontWeight: FontWeight.w400,
                     color: V3Colors.midText,
@@ -1015,7 +978,7 @@ class _V3AccountsDayOneHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => V3PageHeader(
-    title: 'Accounts and cards',
+    title: 'Accounts & cards',
     titleKey: V3AccountsAndCardsPage.titleKey,
     onBack: showBack ? onBack : null,
     backButtonKey: V3AccountsAndCardsPage.backButtonKey,

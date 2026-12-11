@@ -590,25 +590,16 @@ void main() {
         // Accounts section (count = 2), under the title of the same word:
         expect(find.text('Accounts'), findsNWidgets(2));
         expect(find.text('2'), findsOneWidget);
-        expect(find.text('Bank ··7781', findRichText: true), findsOneWidget);
-        expect(
-          find.text('Yours · 19 auto-debits · ₹1,14,459', findRichText: true),
-          findsOneWidget,
-        );
-        expect(find.text('Bank ··2290', findRichText: true), findsOneWidget);
-        expect(
-          find.text('Ancy’s · 1 auto-debit · ₹16,511', findRichText: true),
-          findsOneWidget,
-        );
+        // V3.19e: each account is a passbook (details only).
+        expect(find.text('•••• 7781'), findsOneWidget);
+        expect(find.text('•••• 2290'), findsOneWidget);
+        expect(find.text('PASSBOOK'), findsNWidgets(2));
 
         // Cards section (count = 6) with cycle totals & "Nothing yet":
         expect(find.text('Cards'), findsOneWidget);
         expect(find.text('6'), findsOneWidget);
         expect(find.text('HDFC Regalia', findRichText: true), findsOneWidget);
-        expect(
-          find.text('Statement 12 Nov', findRichText: true),
-          findsOneWidget,
-        );
+        expect(find.text('12 Nov · 2 Dec'), findsOneWidget);
         expect(find.text('₹17,039', findRichText: true), findsOneWidget);
         expect(find.text('IndusInd', findRichText: true), findsOneWidget);
         expect(find.text('Nothing yet'), findsOneWidget);
@@ -921,7 +912,7 @@ void main() {
           fixture: dayOne,
           home: const V3AccountsAndCardsPage(),
         );
-        expect(find.text('Accounts and cards'), findsOneWidget);
+        expect(find.text('Accounts & cards'), findsOneWidget);
         expect(find.text('Know what goes out'), findsOneWidget);
         expect(
           find.text(
@@ -1050,7 +1041,11 @@ void main() {
           fixture: noInc,
           home: bankSheetHost(V3AccountFixture.bank7781Id),
         );
-        expect(find.byKey(V3BankAccountView.subtitleKey), findsNothing);
+        // V3.19e: with no income going in, the page still carries the type.
+        expect(
+          find.text('Yours · Savings', findRichText: true),
+          findsOneWidget,
+        );
       });
 
       final noDebits = V3AccountFixtures.bankWithoutAutoDebits();
@@ -1061,10 +1056,9 @@ void main() {
           home: const V3AccountsAndCardsPage(),
         );
         expect(find.byKey(V3AccountsAndCardsPage.heroSectionKey), findsNothing);
-        expect(
-          find.text('Yours · No auto-debits', findRichText: true),
-          findsOneWidget,
-        );
+        // V3.19e: the passbook carries details only; the account page
+        // says nothing leaves it.
+        expect(find.byType(V3Passbook), findsWidgets);
       });
     });
 
@@ -1374,7 +1368,7 @@ void main() {
           find.byKey(ProfileScreen.accountsAndCardsRowKey),
           findsOneWidget,
         );
-        expect(find.text('Accounts and cards'), findsOneWidget);
+        expect(find.text('Accounts & cards'), findsOneWidget);
         expect(
           find.text(
             'Which card statements are due, and what should stay in each account?',
@@ -1624,7 +1618,6 @@ void main() {
           home: const V3AccountsAndCardsPage(),
         );
         expect(find.text('5'), findsOneWidget);
-        expect(find.text('10'), findsOneWidget);
         await tester.fling(
           find.byType(CustomScrollView),
           const Offset(0, -1200),

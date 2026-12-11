@@ -193,3 +193,9 @@ All rupee arithmetic runs in integer paise (`moneyAmountInPaise` / `paiseToRupee
 - **Stop tracking is for accounts only.** The Edit account form has the link "Stop tracking this account"; Edit card has none (cards stopped before stay under Stopped).
 - **A stopped account is read only** (692:32876): no pencil; "Stopped tracking on 5 Dec 2026", STOPPED · READ ONLY, "What left it, till then" (each auto-debit still pointing at it, dated on its last due day on or before the stop), the line, and **Track it again**. With nothing linked the list is left out (NO-FRAME). Its row under Stopped reads "Stopped 5 Dec · read only".
 - **No data is lost.** Stopping sets `closedAt` only; bills, loans, SIPs, incomes and spends keep their `accountRef` and show the account by name. Pickers for new items skip stopped accounts and keep one an old item already uses. Two copy paths skipped the pickers and now drop a stopped account: Add again (spend) and the saving repeat from the Add picker (`trackedAccountRefOrNull`).
+
+## 10. Passbooks and card faces (`V3.19e`, entries 09, 65, 79)
+- **An account is a passbook page, a card is its face.** Details only, never transactions, so any number of accounts stacks the same way. Card faces use the home creator's colour (`cardFaceYours`) or the partner's (`cardFaceTheirs`) on both phones.
+- **The type is derived, not stored (PROPOSED).** "Salary account" when a running salary goes into the account, "Savings account" otherwise, the same rule as Pays from (`salaryAccountIds`). Type chips, the note and joint accounts still need columns (a migration); Saba decides. A joint account would show in all three views.
+- **The chip is painted** (`V3CardChipPainter`), so it is crisp at any density.
+- **Product name** "Accounts & cards"; the page title is "Accounts" because the longer name does not fit beside the switch and +.

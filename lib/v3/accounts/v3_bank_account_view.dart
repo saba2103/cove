@@ -43,6 +43,11 @@ import 'v3_account_item_sheet.dart';
 ///   place when it is an item sheet).
 /// - **Footer**: `"Cove can’t see the balance. It reminds you to top up on
 ///   the 28th."`
+/// The frame's words for an account nothing leaves on its own (692:45081).
+const String kNoAutoDebitsLine =
+    'Nothing leaves this account on its own. Pick it when you add a bill, '
+    'an EMI or a SIP, and it shows up here.';
+
 class V3BankAccountView extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey<String>(
     'v3_bank_account_page',
@@ -255,10 +260,14 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
       bankAutoDebits: resolvedSummary,
     );
 
-    final subtitle = V3AccountPageHelpers.formatBankPageIncomeSubtitle(
-      entry: resolvedEntry,
-      allActiveIncomes: activeIncomes,
-    );
+    // V3.19e: the page carries the type. With no salary or income going in
+    // it reads "Yours · Savings" (PROPOSED, Pays from's Salary/Savings rule).
+    final subtitle =
+        V3AccountPageHelpers.formatBankPageIncomeSubtitle(
+          entry: resolvedEntry,
+          allActiveIncomes: activeIncomes,
+        ) ??
+        '${resolvedEntry.ownerBadgeLabel == 'You' ? 'Yours' : resolvedEntry.ownerBadgeLabel} · Savings';
     final autoDebits = resolvedSummary.autoDebits;
 
     // V3.16g (692:32876): a stopped account is read only. Its page keeps
@@ -281,6 +290,38 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
           ),
           onTrackAgain: () => _handleResumeTracking(context, account),
         ),
+      );
+    }
+
+    // V3.19e (change 09, 692:45081): an account with no auto-debits says
+    // so in the frame's words, with no keep-in-here or calendar.
+    if (autoDebits.isEmpty) {
+      return Column(
+        key: V3BankAccountView.pageKey,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sorted(1.0, _V3BankHeader(title: displayLabel, subtitle: subtitle)),
+          const SizedBox(height: V3Space.pageMargin + V3Space.xxs),
+          _sorted(
+            2.0,
+            V3Section(
+              key: V3BankAccountView.autoDebitsSectionKey,
+              label: 'Auto-debits',
+              readout: 'None',
+            ),
+          ),
+          Padding(
+            key: V3BankAccountView.emptyAutoDebitsKey,
+            padding: const EdgeInsets.only(
+              top: V3Space.gridGap,
+              bottom: V3Space.pageMargin,
+            ),
+            child: Text(
+              kNoAutoDebitsLine,
+              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+            ),
+          ),
+        ],
       );
     }
 
@@ -316,33 +357,21 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
         ),
 
         // 3. The month's auto-debits (short; no lazy list inside the sheet)
-        if (autoDebits.isEmpty)
-          Padding(
-            key: V3BankAccountView.emptyAutoDebitsKey,
-            padding: const EdgeInsets.symmetric(vertical: V3Space.md),
-            child: Text(
-              'No auto-debits in ${resolvedSummary.monthName}.',
-              style: V3Text.secondary.copyWith(
-                color: isStopped ? V3Colors.midText : V3Colors.graphite,
-              ),
-            ),
-          )
-        else
-          for (var index = 0; index < autoDebits.length; index++)
-            Builder(
-              builder: (itemContext) {
-                final item = autoDebits[index];
-                return _V3BankAutoDebitRow(
-                  key: V3BankAccountView.autoDebitRowKey(item.subscription.id),
-                  item: item,
-                  isStopped: isStopped,
-                  showSeparator: index < autoDebits.length - 1,
-                  onTap: isStopped
-                      ? null
-                      : () => _handleTapAutoDebit(itemContext, item),
-                );
-              },
-            ),
+        for (var index = 0; index < autoDebits.length; index++)
+          Builder(
+            builder: (itemContext) {
+              final item = autoDebits[index];
+              return _V3BankAutoDebitRow(
+                key: V3BankAccountView.autoDebitRowKey(item.subscription.id),
+                item: item,
+                isStopped: isStopped,
+                showSeparator: index < autoDebits.length - 1,
+                onTap: isStopped
+                    ? null
+                    : () => _handleTapAutoDebit(itemContext, item),
+              );
+            },
+          ),
 
         // 4. Footer
         Padding(
@@ -799,7 +828,10 @@ class _V3StoppedAccountView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _V3BankHeader(title: title, subtitle: formatStoppedTrackingOn(stoppedOn)),
+        _V3BankHeader(
+          title: title,
+          subtitle: formatStoppedTrackingOn(stoppedOn),
+        ),
         const SizedBox(height: V3Space.md),
         Text(
           'STOPPED · READ ONLY',

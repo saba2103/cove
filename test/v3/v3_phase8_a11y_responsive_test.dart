@@ -367,7 +367,7 @@ void main() {
         _starts('To-do lists. '),
         _starts('Mood. '),
         _starts('Documents. '),
-        _starts('Accounts and cards. '),
+        _starts('Accounts & cards. '),
         _starts('Profile and settings. '),
       ]);
       h.dispose();

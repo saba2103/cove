@@ -13,3 +13,4 @@ export 'v3_accounts_and_cards_page.dart';
 export 'v3_bank_account_view.dart';
 export 'v3_card_view.dart';
 export 'v3_statement_check_sheet.dart';
+export 'v3_passbook.dart';
