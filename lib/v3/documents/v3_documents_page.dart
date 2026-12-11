@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../sync/db/app_database.dart';
-import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_inline_mono_text.dart';
 import '../home/home_headline.dart' show homeClockNowProvider;
 import '../shell/v3_nav.dart';
@@ -21,6 +19,7 @@ import 'papers_repository.dart' show paperVisibleTo;
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
 import 'v3_documents_stack.dart';
+import 'v3_edit_folders_page.dart';
 import 'v3_paper_item_sheet.dart';
 
 /// "Other papers": shared papers whose folder this phone does not have (a
@@ -322,8 +321,9 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTi
         const SizedBox(height: V3Space.lg),
         sorted(3, foot),
         // NO-FRAME (V3.19a): 692:44177 drops the "Folders" section and its
-        // "Edit"; until V3.19c says where Edit folders opens from, a quiet
-        // link under the foot line keeps it reachable (closed stack only).
+        // "Edit"; no frame shows where Edit folders (692:46528, V3.19c)
+        // opens from, so a quiet link under the foot line keeps it
+        // reachable (closed stack only).
         if (open == null)
           sorted(
             4,
@@ -332,7 +332,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTi
               child: V3Button.quiet(
                 key: V3DocumentsPage.editFoldersKey,
                 label: 'Edit folders',
-                onPressed: () => unawaited(V3EditFoldersSheet.show(context)),
+                onPressed: () => unawaited(V3EditFoldersPage.push(context)),
               ),
             ),
           ),
@@ -393,102 +393,6 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTi
             subtitle: 'Just you, or both of you.',
             // "Who sees it" is part of adding a paper.
             onTap: () => _openAdd(context),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Edit" on Folders: rename, reorder and add a folder.
-// NO-FRAME: the frame shows only the "Edit" link; this sheet is built from
-// the V3.2c sheet pattern.
-class V3EditFoldersSheet extends ConsumerWidget {
-  static const ValueKey<String> sheetKey = ValueKey('v3_edit_folders_sheet');
-  static const ValueKey<String> addKey = ValueKey('v3_edit_folders_add');
-  static ValueKey<String> rowKey(String id) => ValueKey('v3_edit_folder_$id');
-  static ValueKey<String> upKey(String id) => ValueKey('v3_edit_folder_up_$id');
-  static ValueKey<String> downKey(String id) => ValueKey('v3_edit_folder_down_$id');
-
-  final V3ToastHostState? toastHost;
-  const V3EditFoldersSheet({super.key, this.toastHost});
-
-  static Future<void> show(BuildContext context) {
-    final host = V3ToastHost.maybeOf(context);
-    return V3Sheet.show<void>(
-      context: context,
-      barrierLabel: 'Close',
-      builder: (_) => V3EditFoldersSheet(toastHost: host),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final folders = ref.watch(v3DocFoldersProvider).value ?? const <LocalDocFolder>[];
-    final repo = ref.read(v3PapersRepositoryProvider);
-    final homeId = ref.read(activeHomeIdProvider) ?? '';
-    void toast(String m) => toastHost?.show(CoveToastEntry(message: m));
-
-    Future<void> move(int from, int to) async {
-      final ids = [for (final f in folders) f.id];
-      final id = ids.removeAt(from);
-      ids.insert(to, id);
-      await repo.reorderFolders(homeId, ids);
-      toast('Moved ${folders[from].name} ${to < from ? 'up' : 'down'}');
-    }
-
-    Future<void> rename(LocalDocFolder f) async {
-      final name = await V3PaperTextSheet.show(context, title: 'Rename folder', initial: f.name);
-      if (name == null || name == f.name) return;
-      await repo.renameFolder(f.id, name);
-      toast('Renamed to $name');
-    }
-
-    Future<void> add() async {
-      final name = await V3PaperTextSheet.show(context, title: 'New folder', hint: 'Folder name');
-      if (name == null || homeId.isEmpty) return;
-      await repo.addFolder(homeId, name);
-      toast('Added $name');
-    }
-
-    return V3Sheet(
-      key: sheetKey,
-      title: 'Folders',
-      onDismiss: () => Navigator.of(context).pop(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < folders.length; i++)
-            V3Row(
-              key: rowKey(folders[i].id),
-              title: folders[i].name,
-              semanticLabel: 'Rename ${folders[i].name}',
-              onTap: () => unawaited(rename(folders[i])),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  V3PaperIconButton(
-                    key: upKey(folders[i].id),
-                    icon: V3IconKey.chevronUp,
-                    semanticLabel: 'Move ${folders[i].name} up',
-                    onTap: i == 0 ? null : () => unawaited(move(i, i - 1)),
-                  ),
-                  V3PaperIconButton(
-                    key: downKey(folders[i].id),
-                    icon: V3IconKey.chevronDown,
-                    semanticLabel: 'Move ${folders[i].name} down',
-                    onTap: i == folders.length - 1 ? null : () => unawaited(move(i, i + 1)),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: V3Space.md),
-          V3Button.secondary(
-            key: addKey,
-            label: 'Add a folder',
-            expand: true,
-            onPressed: () => unawaited(add()),
           ),
         ],
       ),

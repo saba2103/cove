@@ -1,6 +1,7 @@
 package com.app.cove
 
 import android.content.Intent
+import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -38,6 +39,21 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
+                    }
+                    result.success(true)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        // V3.19c: "Open settings" on Documents' No screen lock page opens the
+        // security settings, or the general settings where that is missing.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "cove/settings")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "security") {
+                    try {
+                        startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                    } catch (e: Exception) {
+                        startActivity(Intent(Settings.ACTION_SETTINGS))
                     }
                     result.success(true)
                 } else {

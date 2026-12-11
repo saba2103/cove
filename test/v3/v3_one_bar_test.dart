@@ -12,6 +12,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cove/v3/documents/v3_documents_page.dart';
+import 'package:cove/v3/documents/v3_edit_folders_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/gallery/v3_gallery_screen.dart';
 import 'package:cove/v3/home/v3_home_photo_adjust_page.dart';
@@ -61,6 +62,7 @@ const Map<String, List<String>> kBarPages = {
   'lib/v3/bills/v3_bills_page.dart': ['V3BillsPage'],
   'lib/v3/documents/v3_documents_common.dart': [], // the shared helper
   'lib/v3/documents/v3_documents_page.dart': ['V3DocumentsPage'],
+  'lib/v3/documents/v3_edit_folders_page.dart': ['V3EditFoldersPage'],
   'lib/v3/gallery/v3_gallery_screen.dart': ['V3GalleryScreen'],
   'lib/v3/home/v3_home_photo_adjust_page.dart': ['V3HomePhotoAdjustPage'],
   'lib/v3/home/v3_home_photos_page.dart': ['V3HomePhotosPage'],
@@ -187,6 +189,7 @@ final Map<String, (String, Widget Function())> _withBar = {
   'V3MoodPage': ('v3_mood_page', () => const V3MoodPage()),
   'V3MoodInsightsPage': ('v3_mood_insights', () => const V3MoodInsightsPage()),
   'V3DocumentsPage': ('v3_documents_page', () => const V3DocumentsPage()),
+  'V3EditFoldersPage': ('v3_edit_folders', () => const V3EditFoldersPage()),
   'V3FolderPage': (
     'v3_folder_insurance',
     () => const V3FolderPage(folderId: kV3A11yInsurance),

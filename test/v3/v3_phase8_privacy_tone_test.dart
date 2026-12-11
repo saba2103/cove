@@ -923,7 +923,7 @@ void main() {
         expect(lock.prompts, greaterThan(0));
         expect(find.byKey(V3DocumentsLockGate.gateKey), findsOneWidget);
         expect(find.byKey(key), findsNothing);
-        expect(find.text(PaperLockCopy.reason), findsOneWidget);
+        expect(find.text(PaperLockCopy.lockedTitle), findsOneWidget);
       });
     }
 

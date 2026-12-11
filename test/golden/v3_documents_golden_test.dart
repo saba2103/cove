@@ -55,6 +55,7 @@ List<Override> documentsGoldenOverrides(
   PaperPdfRenderer? pdfRenderer,
   bool filesArrived = false,
   DateTime? now,
+  PaperLockController Function()? lock,
 }) {
   final you = viewerId == V3MoreFixture.youId;
   // V3.18f: the other person's files are on this phone only once they have
@@ -75,7 +76,7 @@ List<Override> documentsGoldenOverrides(
         partnerUserId: you ? V3MoreFixture.ancyId : V3MoreFixture.youId,
       ),
     ),
-    paperLockProvider.overrideWith(DocumentsUnlocked.new),
+    paperLockProvider.overrideWith(lock ?? DocumentsUnlocked.new),
     // No PDF renderer unless a test injects one (pdfium is not in tests).
     v3PaperPdfRendererProvider.overrideWithValue(pdfRenderer),
     // V3.10f: pages decrypt to a drawn document photo.

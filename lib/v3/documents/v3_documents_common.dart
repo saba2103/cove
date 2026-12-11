@@ -22,9 +22,8 @@ import 'paper_lock.dart';
 // Shared parts of the Documents pages (`V3.8h`): the lock gate, the top bar,
 // the nav bar and the plain pickers built from the V3.2c sheet pattern.
 
-/// "Unlock" on the lock gate. NO-FRAME (Phase 8 decisions: the gate has no
-/// frame); flagged in the report.
-const String kPaperUnlockLabel = 'Unlock';
+/// "Unlock" on the lock gate (692:46619).
+const String kPaperUnlockLabel = PaperLockCopy.unlock;
 
 /// The bottom bar for a Documents page pushed over More (as Mood does).
 Widget? v3DocumentsBottomBar(
@@ -181,14 +180,24 @@ class V3DocumentsPillButton extends StatelessWidget {
 }
 
 /// Runs the phone's lock before a Documents page (`V3.8h` item 1). Until it
-/// opens, the page shows nothing of the papers: only the back button and, on
-/// a locked phone, an "Unlock" button (in case the prompt was dismissed).
+/// opens, the page shows nothing of the papers.
 ///
-/// NO-FRAME: the locked, no-screen-lock and web states.
+/// `V3.19c`: Locked (692:46619) is a lock, "Your papers are locked", its line
+/// and a burnt **Unlock**; No screen lock (692:46691) is the same block with
+/// "Set a screen lock first", its line and a white **Open settings**
+/// (PROPOSED 6). Each block is read as one sentence. The web state keeps its
+/// Phase 8 line (NO-FRAME).
 class V3DocumentsLockGate extends ConsumerStatefulWidget {
   static const ValueKey<String> gateKey = ValueKey('v3_documents_lock_gate');
   static const ValueKey<String> unlockKey = ValueKey('v3_documents_unlock');
+  static const ValueKey<String> settingsKey = ValueKey('v3_documents_open_settings');
   static const ValueKey<String> messageKey = ValueKey('v3_documents_lock_message');
+
+  /// The block's top gap on a page (prototype `.dv-lock` margin-top 60).
+  static const double pageTopGap = 60;
+
+  /// The lock (prototype `i2('lock', 32)`).
+  static const double lockSize = 32;
 
   final WidgetBuilder builder;
   final bool hasBottomNav;
@@ -237,46 +246,71 @@ class _V3DocumentsLockGateState extends ConsumerState<V3DocumentsLockGate> {
     _maybeAsk(state);
     if (state == PaperLockState.unlocked) return widget.builder(context);
 
-    final String? message = switch (state) {
-      PaperLockState.web => PaperLockCopy.web,
-      PaperLockState.noScreenLock => PaperLockCopy.noScreenLock,
-      PaperLockState.locked => PaperLockCopy.reason,
-      _ => null,
+    final (String? title, String? line, String? sub) = switch (state) {
+      PaperLockState.locked => (PaperLockCopy.lockedTitle, PaperLockCopy.lockedLine, PaperLockCopy.lockedSub),
+      PaperLockState.noScreenLock => (PaperLockCopy.noLockTitle, PaperLockCopy.noLockLine, PaperLockCopy.noLockSub),
+      PaperLockState.web => (null, PaperLockCopy.web, null),
+      _ => (null, null, null),
     };
+
+    Widget? action;
+    if (state == PaperLockState.locked) {
+      action = V3Button.primary(
+        key: V3DocumentsLockGate.unlockKey,
+        label: PaperLockCopy.unlock,
+        expand: true,
+        onPressed: () => unawaited(ref.read(paperLockProvider.notifier).unlock()),
+      );
+    } else if (state == PaperLockState.noScreenLock) {
+      action = V3Button.secondary(
+        key: V3DocumentsLockGate.settingsKey,
+        label: PaperLockCopy.openSettings,
+        expand: true,
+        onPressed: () => unawaited(ref.read(phoneSettingsProvider).openSecurity()),
+      );
+    }
+
     final content = Column(
       key: V3DocumentsLockGate.gateKey,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (message != null) ...[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              V3Icons.of(
-                V3IconKey.lock,
-                size: V3Size.addHeaderChevron,
-                color: V3Colors.graphite,
-                excludeFromSemantics: true,
-              ),
-              const SizedBox(width: V3Space.sm),
-              Expanded(
-                child: Text(
-                  message,
-                  key: V3DocumentsLockGate.messageKey,
+        if (line != null)
+          // One sentence for a screen reader: the title and its line.
+          Semantics(
+            key: V3DocumentsLockGate.messageKey,
+            container: true,
+            label: title == null ? line : '$title. $line',
+            excludeSemantics: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                V3Icons.of(
+                  V3IconKey.lock,
+                  size: V3DocumentsLockGate.lockSize,
+                  color: V3Colors.ink,
+                  excludeFromSemantics: true,
+                ),
+                if (title != null) ...[
+                  const SizedBox(height: V3Space.gridGap),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: V3Text.planTitle.copyWith(fontWeight: FontWeight.w600, color: V3Colors.ink),
+                  ),
+                ],
+                const SizedBox(height: V3Space.xs),
+                Text(
+                  line,
+                  textAlign: TextAlign.center,
                   style: V3Text.secondary.copyWith(color: V3Colors.graphite),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ],
-        if (state == PaperLockState.locked) ...[
-          const SizedBox(height: V3Space.md),
-          V3Button.secondary(
-            key: V3DocumentsLockGate.unlockKey,
-            label: kPaperUnlockLabel,
-            expand: true,
-            onPressed: () => unawaited(ref.read(paperLockProvider.notifier).unlock()),
-          ),
+        if (action != null) ...[
+          const SizedBox(height: V3Space.pickerGap),
+          action,
         ],
       ],
     );
@@ -289,10 +323,14 @@ class _V3DocumentsLockGateState extends ConsumerState<V3DocumentsLockGate> {
           ? const V3DocumentsTopBar()
           : V3PageHeader(
               title: widget.title!,
+              subtitle: sub,
               onBack: () => Navigator.of(context).maybePop(),
               backButtonKey: widget.backKey,
             ),
-      body: content,
+      body: Padding(
+        padding: const EdgeInsets.only(top: V3DocumentsLockGate.pageTopGap),
+        child: content,
+      ),
     );
   }
 }
@@ -518,8 +556,9 @@ String paperDeleteBody({required int pages, required int earlier, required bool 
     pages == 0
         ? 'Its details go.'
         : 'Its details and ${pages == 1 ? 'its file' : 'its $pages pages'} go from this phone.',
-    if (earlier == 1) 'The earlier version in History goes too.',
-    if (earlier > 1) 'The $earlier earlier versions in History go too.',
+    // V3.19c: History is now Earlier versions.
+    if (earlier == 1) 'Its earlier version goes too.',
+    if (earlier > 1) 'Its $earlier earlier versions go too.',
     if (shared) 'It goes from both phones.',
     'This cannot be undone.',
   ];

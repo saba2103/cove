@@ -163,7 +163,7 @@ String paperDateSemantics(LocalPaper p, DateTime ends, int daysLeft) {
 /// The line under the date (prototype).
 String? paperDateLine(LocalPaper p, int daysLeft) {
   if (p.kind == 'renews') {
-    return 'Renew it, then add the new policy here. The old one stays in History.';
+    return 'Renew it, then add the new policy here. The old one moves to Earlier versions.';
   }
   return daysLeft < 0 ? null : 'Anything wrong with it? Claim before then.';
 }
@@ -181,6 +181,49 @@ String paperSubtitle({
 
 /// "The file is on Saba's phone." (Phase 8 decisions). NO-FRAME.
 String paperFileElsewhereLine(String ownerName) => "The file is on $ownerName's phone.";
+
+/// "The file is on Ancy’s phone" (692:46763, `V3.19c`).
+String paperFileElsewhereTitle(String ownerName) => 'The file is on $ownerName’s phone';
+
+/// "It shows here once Ancy’s phone is online." (692:46763).
+String paperFileElsewhereWhen(String ownerName) => 'It shows here once $ownerName’s phone is online.';
+
+/// A policy that has run out (692:46763, prototype `dv_paperOut`).
+const String kPaperRanOutTitle = 'This policy has ended.';
+const String kPaperRanOutLine = 'Add the new one so Cove reminds you next year.';
+
+/// "RAN OUT ON 22 NOV".
+String paperRanOutCaps(DateTime ends) => 'RAN OUT ON ${paperDayMonth(ends).toUpperCase()}';
+
+/// What a screen reader says for the caps: "Ran out on 22 Nov 2026."
+String paperRanOutSentence(DateTime ends) => 'Ran out on ${paperFullDate(ends)}.';
+
+/// The section of a paper's older versions (692:46904).
+const String kPaperEarlierVersions = 'Earlier versions';
+
+/// Under Add the new policy (692:46904).
+const String kPaperRenewLine = 'The new one goes on top. This one moves to Earlier versions.';
+
+/// "2025 policy": the year the version ran till (692:46904). PROPOSED: a
+/// paper that does not renew, or a version with no date, keeps "Added
+/// 2 Dec 2025".
+String paperVersionTitle(LocalPaperVersion v, {required bool renews}) {
+  final ends = parsePaperDate(v.endsOn);
+  if (renews && ends != null) return '${ends.year} policy';
+  return 'Added ${paperFullDate(v.addedAt.toLocal())}';
+}
+
+/// "22 Nov 2024 to 22 Nov 2025 · 3 pages" (692:46904). [startsOn] is the end
+/// of the version before it; without one (the oldest) the line says
+/// "Until 22 Nov 2024" (PROPOSED).
+String paperVersionLine(LocalPaperVersion v, {DateTime? startsOn, required int pages}) {
+  final ends = parsePaperDate(v.endsOn);
+  return [
+    if (ends != null)
+      startsOn != null ? '${paperFullDate(startsOn)} to ${paperFullDate(ends)}' : 'Until ${paperFullDate(ends)}',
+    if (pages > 0) '$pages ${pages == 1 ? 'page' : 'pages'}',
+  ].join(' · ');
+}
 
 /// NO-FRAME: a file of this phone's paper missing after a restore (`V3.8g`).
 const String kPaperFileDidNotComeBack = 'The file did not come back';

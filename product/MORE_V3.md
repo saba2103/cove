@@ -148,6 +148,14 @@ Phase 8 data layer for To-do lists, Mood and Documents. No UI or maths here; lat
 - **Rows** use `paperStackRowLine`: who sees it ("Both of you" / "Just you"), then "Renews" for a paper that renews and "Ends" for the rest, with the full date; a paper that has run out keeps "Ran out on" (NO-FRAME). Due soon (30 days or past, `papersDue`) gets the date pill. Each row reads as one sentence.
 - **Back stack.** A paper opens as the V3.14f item sheet over the open folder, so closing it lands there. A paper saved from Documents (the +, Add a paper, day one) opens its folder in place. `V3FolderPage` is the deep link: Documents with the folder open, and its arrow pops. Nothing outside Documents saves a paper today, so the "saved from elsewhere" path is the deep link alone.
 
+## Documents states (V3.19c, frames 692:46619, 692:46691, 692:46528, 692:46763, 692:46904; change log 55)
+- **Locked / No screen lock** are the lock gate's two states, drawn from the frames; the timing of the lock (`PaperLockController`, relock after 2 min away, lock on leaving Documents) is unchanged. **Open settings** opens the security settings through the `cove/settings` channel, else the general settings (PROPOSED 6).
+- **Edit folders is a page**, reached from the quiet link under the stack (NO-FRAME: no frame shows the way in). Folders stay on this phone; rename and order save at once.
+- **Deleting a folder** follows Delete this category (Phase 14): always a confirm pop-up, then a toast with Undo. A folder with papers picks where they go among the other folders; the last folder cannot be deleted; a deleted default folder is tombstoned so it is not made again (PROPOSED 5).
+- **Ran out** is a card only for a paper that renews; a paper that ends keeps its date block ("RAN OUT", NO-FRAME). The card holds the page's one burnt button.
+- **The file on the other phone**: the frame's card wins while nothing of the file is here (also over "On its way"); partly here shows the pages with "On its way"; your own failed upload keeps "Couldn't send. Try again".
+- **Earlier versions** are titled by the year the version ran till ("2025 policy"); each runs from the end of the one under it, and the oldest reads "Until …" (PROPOSED). A version opens once its file is on the phone, on either phone.
+
 ## Photo previews (V3.10f, no frame)
 - One full-screen viewer for every photo (`V3PhotoViewerPage`): Mood's photo and a photo paper's pages. Ink ground, Close top left (the back pattern), swipe down or Back closes, no share. Decrypted bytes stay in memory; nothing decrypted is written.
 - A paper's page previews its file in place: photos on a white card (strip with "Page N of M" and dots when several), a PDF as a card with its first page when a renderer is present (`pdfrx` is). The other phone keeps "The file is on <name>'s phone."

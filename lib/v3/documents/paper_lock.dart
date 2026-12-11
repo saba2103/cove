@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -62,7 +63,41 @@ abstract final class PaperLockCopy {
   static const String noScreenLock =
       'Set a screen lock on this phone to keep papers safe.';
   static const String web = 'Available in the Cove Android app';
+
+  /// Locked (692:46619, prototype `dv_docsLocked`).
+  static const String lockedSub = 'Locked';
+  static const String lockedTitle = 'Your papers are locked';
+  static const String lockedLine = 'Unlock with your phone’s lock to see them.';
+  static const String unlock = 'Unlock';
+
+  /// No screen lock (692:46691, prototype `dv_docsNoLock`).
+  static const String noLockSub = 'Not locked';
+  static const String noLockTitle = 'Set a screen lock first';
+  static const String noLockLine =
+      'Your phone has no lock, so anyone holding it could open your papers. '
+      'Set one in your phone’s settings, then come back.';
+  static const String openSettings = 'Open settings';
 }
+
+/// Opens the phone's own settings (`V3.19c`, PROPOSED 6): the security
+/// settings where the platform allows it, else the general settings.
+abstract class PhoneSettings {
+  Future<void> openSecurity();
+}
+
+class ChannelPhoneSettings implements PhoneSettings {
+  static const MethodChannel channel = MethodChannel('cove/settings');
+  const ChannelPhoneSettings();
+
+  @override
+  Future<void> openSecurity() async {
+    try {
+      await channel.invokeMethod<bool>('security');
+    } catch (_) {}
+  }
+}
+
+final phoneSettingsProvider = Provider<PhoneSettings>((ref) => const ChannelPhoneSettings());
 
 final deviceLockProvider = Provider<DeviceLock>((ref) => LocalAuthDeviceLock());
 

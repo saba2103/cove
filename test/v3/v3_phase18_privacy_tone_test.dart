@@ -405,6 +405,34 @@ const _wording = <String>{
   // V3.19b, an open folder's paper that has run out ("Ran out on" as the
   // old folder page had it; NO-FRAME).
   '· Ran out on',
+  // V3.19c, Locked (692:46619) and No screen lock (692:46691).
+  'Your papers are locked',
+  'Unlock with your phone’s lock to see them.',
+  'Not locked',
+  'Set a screen lock first',
+  'Your phone has no lock, so anyone holding it could open your papers.',
+  'Set one in your phone’s settings, then come back.',
+  'Open settings',
+  // V3.19c, Edit folders (692:46528); the delete pop-up is NO-FRAME
+  // (PROPOSED 5).
+  '+ Add a folder',
+  '1 folder',
+  'Drag to reorder. A folder with papers asks where they go before it’s deleted.',
+  'Delete this folder?',
+  'Nothing in it.',
+  'The last folder stays',
+  // V3.19c, ran out, the file on the other phone (692:46763) and earlier
+  // versions (692:46904).
+  'RAN OUT ON',
+  'This policy has ended.',
+  'Add the new one so Cove reminds you next year.',
+  '’s phone is online.',
+  'Earlier versions',
+  'The new one goes on top. This one moves to Earlier versions.',
+  // V3.19c, History renamed Earlier versions (NO-FRAME lines).
+  'Renew it, then add the new policy here. The old one moves to Earlier versions.',
+  'Its earlier version goes too.',
+  'earlier versions go too.',
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',
@@ -414,6 +442,7 @@ const _wording = <String>{
 /// and the exception's own text (the code only).
 const _notCopy = <String>{
   'Ag 0', // V3.19a: the text a folder tab is measured with, never shown.
+  'A folder with papers needs somewhere to move them.', // V3.19c: an ArgumentError.
   "(t.owner = 'mood' AND t.parent_id IN",
   "(t.owner = 'paper' AND t.parent_id IN",
   'AND t.received_at IS NULL AND (',

@@ -287,8 +287,6 @@ const Map<String, String> _sheetAllow = {
   'lib/v3/time/habits/v3_habit_form.dart::V3HabitForm': 'edit form',
   'lib/v3/time/routines/v3_routine_form.dart::V3RoutineForm': 'edit form',
   'lib/v3/more/profile/v3_profile_sheets.dart::V3EditProfileSheet': 'edit form',
-  'lib/v3/documents/v3_documents_page.dart::V3EditFoldersSheet':
-      'edit form: rename and order folders',
   'lib/v3/loans/v3_loan_detail_sheets.dart::V3LoanTextFieldSheet':
       'one-field edit form with the keyboard',
   'lib/v3/loans/v3_loan_detail_sheets.dart::V3LoanAmountFieldSheet':

@@ -222,6 +222,39 @@ class PapersRepository {
     });
   }
 
+  /// How many papers on this phone are in [folderId] (what Delete moves).
+  Future<int> papersInFolder(String homeId, String folderId) async => (await _inFolder(homeId, folderId)).length;
+
+  Future<List<LocalPaper>> _inFolder(String homeId, String folderId) => (db.select(db.localPapers)
+        ..where((t) => t.homeId.equals(homeId) & t.folderId.equals(folderId) & t.deletedAt.isNull()))
+      .get();
+
+  /// Deletes a folder (`V3.19c`, PROPOSED 5). Its papers on this phone move
+  /// to [moveTo] first; the last folder of a home is never deleted. A
+  /// default folder is tombstoned so it is not made again. Returns what
+  /// puts it all back (the toast's Undo), or null when nothing went.
+  Future<Future<void> Function()?> deleteFolder(String homeId, String folderId, {String? moveTo}) async {
+    final folders = await db.getDocFolders(homeId);
+    final folder = folders.where((f) => f.id == folderId).firstOrNull;
+    if (folder == null || folders.length <= 1) return null;
+    final inIt = await _inFolder(homeId, folderId);
+    if (inIt.isNotEmpty && (moveTo == null || moveTo == folderId || !folders.any((f) => f.id == moveTo))) {
+      throw ArgumentError('A folder with papers needs somewhere to move them.');
+    }
+    for (final p in inIt) {
+      await movePaper(p.id, moveTo!);
+    }
+    await (db.delete(db.localDocFolders)..where((t) => t.id.equals(folderId))).go();
+    if (folder.isDefault) await db.recordTombstone(folderId, 'doc_folder');
+    return () async {
+      await db.into(db.localDocFolders).insertOnConflictUpdate(folder);
+      if (folder.isDefault) await db.clearTombstone(folderId);
+      for (final p in inIt) {
+        await movePaper(p.id, folderId);
+      }
+    };
+  }
+
   // --- papers ---
 
   /// Adds a paper with its first version and files. Returns the paper.

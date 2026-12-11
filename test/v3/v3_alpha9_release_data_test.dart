@@ -485,7 +485,7 @@ void main() {
       }
     }
     // Ancy's shared paper on Saba's phone: the file is on his phone.
-    expect(first[p12Saba]!['ancy_shared_paper']!.join('|'), contains("Ancy's phone"));
+    expect(first[p12Saba]!['ancy_shared_paper']!.join('|'), contains('Ancy’s phone'));
 
     // 2. The first-run pass.
     await tester.runAsync(() async {
@@ -615,12 +615,12 @@ void main() {
           // else on screen changes, and no transfer line stays.
           expect(added.toSet().intersection(_v318iLines), isEmpty, reason: '${p.userId} $k');
           for (final g in gone) {
-            expect(g, contains("'s phone"), reason: '${p.userId} $k: $g');
+            expect(g, contains('’s phone'), reason: '${p.userId} $k: $g');
           }
         }
       }
     }
-    expect(arrived[p12Saba]!['ancy_shared_paper']!.join('|'), isNot(contains("Ancy's phone")));
+    expect(arrived[p12Saba]!['ancy_shared_paper']!.join('|'), isNot(contains('Ancy’s phone')));
     File('build/reports/V3.18k_real_data.txt')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(report.toString());

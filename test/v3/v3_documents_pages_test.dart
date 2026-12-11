@@ -23,6 +23,7 @@ import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_documents_stack.dart';
+import 'package:cove/v3/documents/v3_edit_folders_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/documents/v3_paper_item_sheet.dart';
 import 'package:cove/v3/documents/v3_paper_view.dart';
@@ -88,6 +89,12 @@ class _Lock implements DeviceLock {
     prompts++;
     return passes;
   }
+}
+
+class _Settings implements PhoneSettings {
+  int opened = 0;
+  @override
+  Future<void> openSecurity() async => opened++;
 }
 
 class _Media implements PaperMedia {
@@ -265,6 +272,33 @@ Future<void> _until(WidgetTester tester, Future<bool> Function() done) async {
   await tester.pumpAndSettle();
 }
 
+PapersRepository _repo(_Phone phone) => PapersRepository(
+      db: phone.db,
+      writer: MoreWriter(db: phone.db, dispatch: phone._dispatch),
+      files: PaperFileStore(db: phone.db, keyStore: phone.keys, root: () async => phone.files),
+    );
+
+/// Drags folder [id]'s ⋮⋮ handle down by [rows] rows.
+Future<void> _drag(WidgetTester tester, String id, int rows) async {
+  final handle = find.byKey(V3EditFoldersPage.handleKey(id));
+  final row = tester.getSize(find.byKey(V3EditFoldersPage.rowKey(id)));
+  final g = await tester.startGesture(tester.getCenter(handle));
+  await tester.pump(const Duration(milliseconds: 50));
+  for (var i = 0; i < 20; i++) {
+    await g.moveBy(Offset(0, row.height * (rows + 0.2) / 20));
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await g.up();
+  await _settle(tester);
+}
+
+/// Types [name] over folder [id]'s name and presses done.
+Future<void> _rename(WidgetTester tester, String id, String name) async {
+  await tester.enterText(find.byKey(V3EditFoldersPage.nameKey(id)), name);
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await _settle(tester);
+}
+
 Future<LocalPaper> _addWithFiles(WidgetTester tester, _Phone phone, {String visibility = 'justOwner', int pages = 2}) async {
   late LocalPaper paper;
   await tester.runAsync(() async {
@@ -367,7 +401,7 @@ void main() {
       final phone = await _Phone.create(tester);
       phone.lock.screenLock = false;
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
-      expect(find.text(PaperLockCopy.noScreenLock), findsOneWidget);
+      expect(find.text(PaperLockCopy.noLockTitle), findsOneWidget);
       expect(find.byKey(V3DocumentsLockGate.unlockKey), findsNothing);
       expect(phone.lock.prompts, 0);
 
@@ -462,27 +496,24 @@ void main() {
       );
     });
 
-    _tw('Edit folders: rename, reorder, add', (tester) async {
+    _tw('Edit folders: rename, reorder, add (V3.19c: a page)', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
       await _tap(tester, find.byKey(V3DocumentsPage.editFoldersKey));
-      expect(find.byKey(V3EditFoldersSheet.sheetKey), findsOneWidget);
-
-      await _tap(tester, find.byKey(V3EditFoldersSheet.downKey('doc_folder:$_home:ids')));
+      expect(find.byKey(V3EditFoldersPage.pageKey), findsOneWidget);
+      expect(find.text('8 folders'), findsOneWidget);
+      await _drag(tester, 'doc_folder:$_home:ids', 1);
       var folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
       expect(folders.take(2).map((f) => f.name), ['Insurance', 'IDs']);
+      await _rename(tester, _insurance, 'Policies');
 
-      await _tap(tester, find.byKey(V3EditFoldersSheet.rowKey(_insurance)));
-      await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Policies');
-      await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
-
-      await _tap(tester, find.byKey(V3EditFoldersSheet.addKey));
+      await _tap(tester, find.byKey(V3EditFoldersPage.addKey));
       await tester.enterText(find.byKey(V3PaperTextSheet.fieldKey), 'Pets');
       await _tap(tester, find.byKey(V3PaperTextSheet.saveKey));
 
       folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
       expect(folders.map((f) => f.name), ['Policies', 'IDs', 'Education', 'Medical', 'Work', 'Home', 'Vehicle', 'Warranties', 'Pets']);
-      expect(find.text('Added Pets'), findsOneWidget);
+      expect(find.text('9 folders'), findsOneWidget);
     });
   });
 
@@ -895,7 +926,7 @@ void main() {
       final paper = await _addPhotos(tester, saba, visibility: 'both');
       await tester.runAsync(() => saba.relayTo(ancy));
       await _pump(tester, ancy, paperSheetPreview(paper.id));
-      expect(find.text("The file is on Saba's phone."), findsOneWidget);
+      expect(find.text('The file is on Saba’s phone'), findsOneWidget);
       expect(find.byKey(V3PaperView.photoPreviewKey), findsNothing);
       expect(find.byKey(V3PaperView.fileCardKey), findsNothing);
       expect(find.byType(Image), findsNothing);
@@ -999,7 +1030,7 @@ void main() {
       await _pump(tester, ancy, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
       expect(find.text('Bike insurance'), findsOneWidget);
       await _tap(tester, find.text('Bike insurance'));
-      expect(find.text("The file is on Saba's phone."), findsOneWidget);
+      expect(find.text('The file is on Saba’s phone'), findsOneWidget);
       expect(find.byKey(V3PaperView.fileCardKey), findsNothing);
       expect(find.byKey(V3PaperView.renewKey), findsNothing);
       final who = tester.widget<V3PaperValue>(
@@ -1220,9 +1251,286 @@ void main() {
       expect(paperRemindLabel(const []), "Don't remind me");
       expect(
         paperDeleteBody(pages: 3, earlier: 1, shared: true),
-        'Its details and its 3 pages go from this phone. The earlier version in History goes too. '
+        'Its details and its 3 pages go from this phone. Its earlier version goes too. '
         'It goes from both phones. This cannot be undone.',
       );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.19c Documents states', () {
+    _tw('Locked: the frame words, read as one sentence, then Unlock opens the stack', (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.lock.passes = false;
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.text('Your papers are locked'), findsOneWidget);
+      expect(find.text('Unlock with your phone’s lock to see them.'), findsOneWidget);
+      expect(find.text('Locked'), findsOneWidget);
+      expect(find.byKey(V3DocumentsPage.plusKey), findsNothing);
+      expect(find.byKey(V3DocStack.stackKey), findsNothing);
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.byKey(V3DocumentsLockGate.messageKey)).label,
+        'Your papers are locked. Unlock with your phone’s lock to see them.',
+      );
+      semantics.dispose();
+
+      phone.lock.passes = true;
+      await _tap(tester, find.byKey(V3DocumentsLockGate.unlockKey));
+      expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
+      expect(find.text('Your papers are locked'), findsNothing);
+    });
+
+    _tw('No screen lock: Open settings, then back with a lock set it asks and opens', (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.lock.screenLock = false;
+      final settings = _Settings();
+      await _pump(
+        tester,
+        phone,
+        const V3DocumentsPage(hasBottomNav: false),
+        extra: [phoneSettingsProvider.overrideWithValue(settings)],
+      );
+      expect(find.text('Set a screen lock first'), findsOneWidget);
+      expect(
+        find.text(
+          'Your phone has no lock, so anyone holding it could open your papers. '
+          'Set one in your phone’s settings, then come back.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Not locked'), findsOneWidget);
+      expect(find.byKey(V3DocumentsLockGate.unlockKey), findsNothing);
+      expect(phone.lock.prompts, 0);
+      final semantics = tester.ensureSemantics();
+      expect(
+        tester.getSemantics(find.byKey(V3DocumentsLockGate.messageKey)).label,
+        startsWith('Set a screen lock first. Your phone has no lock'),
+      );
+      semantics.dispose();
+
+      await _tap(tester, find.byKey(V3DocumentsLockGate.settingsKey));
+      expect(settings.opened, 1);
+
+      // Back from the phone's settings with a lock set.
+      phone.lock.screenLock = true;
+      ProviderScope.containerOf(tester.element(find.byType(V3DocumentsPage))).read(paperLockProvider.notifier)
+        ..leftForeground()
+        ..returnedToForeground();
+      await _settle(tester);
+      expect(phone.lock.prompts, 1);
+      expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
+    });
+
+    _tw('Edit folders: an empty folder asks plainly, goes, and Undo brings it back', (tester) async {
+      final phone = await _Phone.create(tester);
+      final pets = (await tester.runAsync(() => _repo(phone).addFolder(_home, 'Pets')))!;
+      await _pump(tester, phone, const V3EditFoldersPage(hasBottomNav: false));
+      expect(find.text('9 folders'), findsOneWidget);
+      // Rename in place: done and the focus leaving save once.
+      await _rename(tester, pets, 'Pet papers');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await _settle(tester);
+      expect(find.text('Renamed to Pet papers'), findsOneWidget);
+      expect((await tester.runAsync(() => phone.db.getDocFolders(_home)))!.last.name, 'Pet papers');
+      expect(find.text('Drag to reorder. A folder with papers asks where they go before it’s deleted.'), findsOneWidget);
+
+      await _tap(tester, find.byKey(V3EditFoldersPage.binKey(pets)));
+      expect(find.text('DELETE THIS FOLDER?'), findsOneWidget);
+      expect(find.text('Nothing in it.', findRichText: true), findsOneWidget);
+      expect(find.byType(V3Chip), findsNothing);
+      await _tap(tester, find.byKey(V3DeleteFolderPopup.yesKey));
+      var folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
+      expect(folders.map((f) => f.id), isNot(contains(pets)));
+      expect(find.text('Pet papers deleted'), findsOneWidget);
+      expect(find.text('8 folders'), findsOneWidget);
+
+      await _tap(tester, find.text('Undo'));
+      folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
+      expect(folders.last.name, 'Pet papers');
+    });
+
+    _tw('Edit folders: Keep it keeps the folder', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3EditFoldersPage(hasBottomNav: false));
+      await _tap(tester, find.byKey(V3EditFoldersPage.binKey(_insurance)));
+      await _tap(tester, find.byKey(V3DeleteFolderPopup.noKey));
+      final folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
+      expect(folders.map((f) => f.id), contains(_insurance));
+    });
+
+    _tw('Edit folders: a folder with papers asks where they go, moves them, Undo puts them back', (tester) async {
+      final phone = await _Phone.create(tester);
+      const vehicle = 'doc_folder:$_home:vehicle';
+      final before = (await tester.runAsync(phone.papers))!;
+      final inInsurance = {for (final p in before) if (p.folderId == _insurance) p.id};
+      expect(inInsurance, isNotEmpty);
+      await _pump(tester, phone, const V3EditFoldersPage(hasBottomNav: false));
+
+      await _tap(tester, find.byKey(V3EditFoldersPage.binKey(_insurance)));
+      expect(find.textContaining('in Insurance. Move them to:', findRichText: true), findsOneWidget);
+      // The other folders, never the one going.
+      expect(find.byKey(V3DeleteFolderPopup.toKey(_insurance)), findsNothing);
+      expect(find.byType(V3Chip), findsNWidgets(7));
+      await _tap(tester, find.byKey(V3DeleteFolderPopup.toKey(vehicle)));
+      await _tap(tester, find.byKey(V3DeleteFolderPopup.yesKey));
+
+      var papers = (await tester.runAsync(phone.papers))!;
+      expect(papers.where((p) => p.folderId == _insurance), isEmpty);
+      expect({for (final p in papers) if (inInsurance.contains(p.id)) p.folderId}, {vehicle});
+      expect((await tester.runAsync(() => phone.db.getDocFolders(_home)))!.map((f) => f.id), isNot(contains(_insurance)));
+      // A default folder that was deleted is tombstoned, so
+      // `ensureDefaultDocFolders` does not make it again.
+      expect(await tester.runAsync(() => phone.db.isTombstoned(_insurance)), isTrue);
+      expect(find.textContaining(RegExp(r'^Insurance deleted\. \d+ moved to Vehicle$')), findsOneWidget);
+
+      await _tap(tester, find.text('Undo'));
+      papers = (await tester.runAsync(phone.papers))!;
+      expect({for (final p in papers) if (inInsurance.contains(p.id)) p.folderId}, {_insurance});
+      expect((await tester.runAsync(() => phone.db.getDocFolders(_home)))!.map((f) => f.id), contains(_insurance));
+      expect(await tester.runAsync(() => phone.db.isTombstoned(_insurance)), isFalse);
+    });
+
+    _tw('Edit folders: the last folder cannot be deleted', (tester) async {
+      final phone = await _Phone.create(tester);
+      await tester.runAsync(() async {
+        await (phone.db.delete(phone.db.localDocFolders)..where((t) => t.id.equals(_insurance).not())).go();
+      });
+      await _pump(tester, phone, const V3EditFoldersPage(hasBottomNav: false));
+      expect(find.text('1 folder'), findsOneWidget);
+      final bin = tester.widget<V3PaperIconButton>(find.byKey(V3EditFoldersPage.binKey(_insurance)));
+      expect(bin.onTap, isNull);
+      expect(bin.semanticLabel, 'The last folder stays');
+      await _tap(tester, find.byKey(V3EditFoldersPage.binKey(_insurance)));
+      expect(find.byKey(V3DeleteFolderPopup.popupKey), findsNothing);
+      expect(await tester.runAsync(() => _repo(phone).deleteFolder(_home, _insurance)), isNull);
+      expect((await tester.runAsync(() => phone.db.getDocFolders(_home)))!, hasLength(1));
+    });
+
+    _tw('Edit folders: a screen reader moves a folder without the handle', (tester) async {
+      final phone = await _Phone.create(tester);
+      await _pump(tester, phone, const V3EditFoldersPage(hasBottomNav: false));
+      final row = tester.widget<Semantics>(find.byKey(V3EditFoldersPage.rowKey('doc_folder:$_home:ids')));
+      final actions = row.properties.customSemanticsActions!;
+      expect(actions.keys.map((a) => a.label), ['Move IDs down'], reason: 'the first folder only moves down');
+      actions.values.single();
+      await _settle(tester);
+      final folders = (await tester.runAsync(() => phone.db.getDocFolders(_home)))!;
+      expect(folders.take(2).map((f) => f.name), ['Insurance', 'IDs']);
+    });
+
+    _tw('Ran out: the burnt-edged card renews, and the old one moves to Earlier versions', (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.now = DateTime(2026, 11, 25, 9);
+      final paper = await _addWithFiles(tester, phone);
+      await _pump(tester, phone, paperSheetPreview(paper.id));
+      expect(find.byKey(V3PaperView.ranOutKey), findsOneWidget);
+      expect(find.text('RAN OUT ON 10 NOV', findRichText: true), findsOneWidget);
+      expect(find.text('This policy has ended.'), findsOneWidget);
+      expect(find.text('Add the new one so Cove reminds you next year.'), findsOneWidget);
+      expect(find.text('Ran out on'), findsOneWidget);
+      // One burnt button: the card's.
+      expect(find.byKey(V3PaperView.renewKey), findsNothing);
+      expect(find.byKey(V3PaperView.dateBlockKey), findsNothing);
+
+      phone.media.files.add(PaperPick(_pdf(9), photo: false, fileName: 'bike_2027.pdf'));
+      await _tap(tester, find.byKey(V3PaperView.ranOutRenewKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
+
+      // The old one moved down to Earlier versions.
+      expect(find.byKey(V3PaperView.historyKey), findsOneWidget);
+      expect(find.text('2026 policy', findRichText: true), findsOneWidget);
+      expect(find.text('Until 10 Nov 2026 · 2 pages', findRichText: true), findsOneWidget);
+      final versions = (await tester.runAsync(
+        () => (phone.db.select(phone.db.localPaperVersions)..where((t) => t.paperId.equals(paper.id))).get(),
+      ))!;
+      expect(versions.where((v) => v.isCurrent), hasLength(1));
+      expect(versions, hasLength(2));
+    });
+
+    _tw("Ran out on Ancy's phone: the card, with no button", (tester) async {
+      final keys = HomeKeyStore();
+      await tester.runAsync(() => keys.saveKey(_home, _bytes(32, 7)));
+      final saba = await _Phone.create(tester, fixture: V3MoreFixture.dayOne(), keys: keys);
+      final ancy = await _Phone.create(tester, viewer: _ancy, fixture: V3MoreFixture.dayOne(), keys: keys);
+      ancy.now = DateTime(2026, 11, 25, 9);
+      final paper = await _addWithFiles(tester, saba, visibility: 'both');
+      await tester.runAsync(() => saba.relayTo(ancy));
+      await _pump(tester, ancy, paperSheetPreview(paper.id));
+      expect(find.byKey(V3PaperView.ranOutKey), findsOneWidget);
+      expect(find.byKey(V3PaperView.ranOutRenewKey), findsNothing);
+      expect(find.byKey(V3PaperView.fileElsewhereKey), findsOneWidget);
+      expect(find.text('The file is on Saba’s phone'), findsOneWidget);
+      expect(find.text('It shows here once Saba’s phone is online.'), findsOneWidget);
+    });
+
+    for (final n in [0, 1, 3]) {
+      _tw('Earlier versions with $n', (tester) async {
+        final phone = await _Phone.create(tester);
+        final paper = await _addWithFiles(tester, phone, pages: 1);
+        await tester.runAsync(() async {
+          for (var i = 1; i <= n; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+            await _repo(phone).addNewVersion(paper.id, endsOn: '${2026 + i}-11-10', uploads: [PaperUpload(_pdf(20 + i))]);
+          }
+        });
+        await _pump(tester, phone, paperSheetPreview(paper.id), size: const Size(393, 1600));
+        final versions = (await tester.runAsync(
+          () => (phone.db.select(phone.db.localPaperVersions)..where((t) => t.paperId.equals(paper.id))).get(),
+        ))!;
+        final earlier = versions.where((v) => !v.isCurrent).toList();
+        expect(earlier, hasLength(n));
+        if (n == 0) {
+          expect(find.byKey(V3PaperView.historyKey), findsNothing);
+          return;
+        }
+        expect(find.byKey(V3PaperView.historyKey), findsOneWidget);
+        for (final v in earlier) {
+          expect(find.byKey(V3PaperView.historyRowKey(v.id)), findsOneWidget);
+        }
+        // Newest first; each runs from the end of the one before.
+        if (n == 3) {
+          expect(find.text('2028 policy', findRichText: true), findsOneWidget);
+          expect(find.text('10 Nov 2027 to 10 Nov 2028 · 1 page', findRichText: true), findsOneWidget);
+          expect(find.text('10 Nov 2026 to 10 Nov 2027 · 1 page', findRichText: true), findsOneWidget);
+          expect(find.text('Until 10 Nov 2026 · 1 page', findRichText: true), findsOneWidget);
+        } else {
+          expect(find.text('2026 policy', findRichText: true), findsOneWidget);
+        }
+        // Not run out: Add the new policy at the foot, with its line.
+        expect(find.byKey(V3PaperView.renewKey), findsOneWidget);
+        expect(find.text('The new one goes on top. This one moves to Earlier versions.'), findsOneWidget);
+        // A version's file opens like any file.
+        final oldest = earlier.firstWhere((v) => v.endsOn == '2026-11-10');
+        await _tap(tester, find.byKey(V3PaperView.historyRowKey(oldest.id)));
+        await _until(tester, () async => find.byKey(V3PaperViewerPage.pageKey).evaluate().isNotEmpty);
+        expect(find.byKey(V3PaperViewerPage.pageKey), findsOneWidget);
+      });
+    }
+
+    _tw('every state fits 320 x 568 at 200 percent', (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.now = DateTime(2026, 11, 25, 9);
+      const small = Size(320, 568);
+      phone.lock.passes = false;
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false), size: small, textScale: 2);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(V3DocumentsLockGate.unlockKey));
+      phone.lock.passes = true;
+      phone.lock.screenLock = false;
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false), size: small, textScale: 2);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(V3DocumentsLockGate.settingsKey));
+      phone.lock.screenLock = true;
+      await _pump(tester, phone, const V3EditFoldersPage(hasBottomNav: false), size: small, textScale: 2);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(V3EditFoldersPage.doneKey));
+      final paper = await _addWithFiles(tester, phone);
+      await _pump(tester, phone, paperSheetPreview(paper.id), size: small, textScale: 2);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(V3PaperView.ranOutRenewKey));
     });
   });
 }

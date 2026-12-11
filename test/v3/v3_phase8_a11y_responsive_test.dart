@@ -576,7 +576,11 @@ void main() {
         _is('Add the new policy'),
       ]);
       await _pumpSurface(tester, byId('v3_paper_expired'), size: tall);
-      expect(_traversal(tester), contains('Ran out 14 Oct 2026, 7 days ago'));
+      // V3.19c: a renewing paper that ran out is the card (692:46763).
+      expect(
+        _traversal(tester),
+        contains('Ran out on 14 Oct 2026. This policy has ended. Add the new one so Cove reminds you next year.'),
+      );
       await _pumpSurface(tester, byId('v3_folder_insurance'), size: tall);
       // V3.19b: the folder open in place (the deep link, so its arrow says
       // Back); each paper is one sentence.
@@ -595,10 +599,12 @@ void main() {
     ) async {
       final h = tester.ensureSemantics();
       for (final (id, line) in const [
-        ('v3_documents_locked', "Locked with your phone's lock."),
+        // V3.19c: each lock state is one sentence (692:46619, 692:46691).
+        ('v3_documents_locked', 'Your papers are locked. Unlock with your phone’s lock to see them.'),
         (
           'v3_documents_no_screen_lock',
-          'Set a screen lock on this phone to keep papers safe.',
+          'Set a screen lock first. Your phone has no lock, so anyone holding it could open your papers. '
+              'Set one in your phone’s settings, then come back.',
         ),
         ('v3_documents_web', 'Available in the Cove Android app'),
       ]) {

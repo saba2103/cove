@@ -105,6 +105,15 @@ Map<String, List<LocalFileTransfer>> paperRows(String state) {
         ),
       ],
     },
+    'comingFailed' => {
+      _paper: [
+        row(
+          'incoming_1',
+          FileTransferState.failed,
+          direction: FileTransferDirection.down,
+        ),
+      ],
+    },
     _ => const {},
   };
 }
@@ -209,6 +218,7 @@ Future<void> _pumpPaper(
   String state, {
   String viewer = V3MoreFixture.youId,
   bool shown = true,
+  bool filesArrived = false,
   List<Override> extra = const [],
   Size size = const Size(393, 1400),
   double textScale = 1,
@@ -218,7 +228,7 @@ Future<void> _pumpPaper(
     tester,
     paperSheetPreview(_paper, name: 'Car insurance'),
     [
-      ...documentsGoldenOverrides(V3MoreFixture.today(), viewerId: viewer),
+      ...documentsGoldenOverrides(V3MoreFixture.today(), viewerId: viewer, filesArrived: filesArrived),
       ...transferOverrides(paperRows(state), shown: shown),
       ...extra,
     ],
@@ -343,14 +353,53 @@ void main() {
       expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
     });
 
-    testWidgets("theirs: On its way, else on the owner's phone as today", (tester) async {
+    testWidgets("theirs: the frame's card wins over On its way (V3.19c)", (tester) async {
       await _pumpPaper(tester, 'coming', viewer: V3MoreFixture.ancyId);
-      expect(_line('On its way'), findsOneWidget);
-      expect(find.text("The file is on Saba's phone."), findsNothing);
+      expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
+      expect(find.text('The file is on Saba’s phone'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await _pumpPaper(tester, 'none', viewer: V3MoreFixture.ancyId);
       expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
-      expect(find.text("The file is on Saba's phone."), findsOneWidget);
+      expect(find.text('The file is on Saba’s phone'), findsOneWidget);
+    });
+
+    // V3.19c: a paper whose file is on the other phone, in each file state.
+    // Not here yet (no row, coming, or its trip failed): the frame's card,
+    // and no line. Partly here: the pages that came, with On its way for the
+    // rest. All here: the file, no line.
+    for (final st in ['none', 'coming', 'comingFailed']) {
+      testWidgets('theirs, not here yet ($st): the card only', (tester) async {
+        await _pumpPaper(tester, st, viewer: V3MoreFixture.ancyId);
+        expect(find.byKey(V3PaperView.fileElsewhereKey), findsOneWidget);
+        expect(find.text('The file is on Saba’s phone'), findsOneWidget);
+        expect(find.text('It shows here once Saba’s phone is online.'), findsOneWidget);
+        expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
+        expect(find.byKey(V3PaperView.fileCardKey), findsNothing);
+      });
+    }
+
+    testWidgets('theirs, partly here: the file and On its way for the rest', (tester) async {
+      await _pumpPaper(
+        tester,
+        'coming',
+        viewer: V3MoreFixture.ancyId,
+        filesArrived: true,
+      );
+      expect(find.byKey(V3PaperView.fileElsewhereKey), findsNothing);
+      expect(find.byKey(V3PaperView.fileCardKey), findsOneWidget);
+      expect(_line('On its way'), findsOneWidget);
+    });
+
+    testWidgets('theirs, all here: the file and no line', (tester) async {
+      await _pumpPaper(
+        tester,
+        'none',
+        viewer: V3MoreFixture.ancyId,
+        filesArrived: true,
+      );
+      expect(find.byKey(V3PaperView.fileElsewhereKey), findsNothing);
+      expect(find.byKey(V3PaperView.fileCardKey), findsOneWidget);
+      expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
     });
 
     testWidgets('none of the states show on web', (tester) async {

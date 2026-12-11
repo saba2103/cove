@@ -29,6 +29,7 @@ import 'package:cove/v3/documents/paper_media.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
+import 'package:cove/v3/documents/v3_edit_folders_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/documents/v3_paper_view.dart';
 import 'package:cove/v3/home/home_headline.dart' show homeClockNowProvider;
@@ -609,6 +610,12 @@ List<A11ySurface> buildV3Phase8ScreenA11ySurfaces() {
       overrides: () => lock(PaperLockState.web),
     ),
     screen(
+      id: 'v3_edit_folders',
+      title: 'V3EditFoldersPage (Edit folders · 692:46528)',
+      build: () => const V3EditFoldersPage(hasBottomNav: false),
+      overrides: docs,
+    ),
+    screen(
       id: 'v3_folder_insurance',
       title: 'V3FolderPage (Insurance · 486:33676)',
       build: () =>
@@ -863,12 +870,6 @@ List<A11ySurface> buildV3Phase8SheetA11ySurfaces() {
       id: 'v3_add_paper_sheet_empty',
       title: 'V3AddPaperSheet (empty)',
       build: () => v3A11yAddPaper(filled: false),
-      overrides: docs,
-    ),
-    sheet(
-      id: 'v3_edit_folders_sheet',
-      title: 'V3EditFoldersSheet (no frame)',
-      build: () => const V3EditFoldersSheet(),
       overrides: docs,
     ),
     sheet(
