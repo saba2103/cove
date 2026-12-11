@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19f`): Mood opens on insights; add today, voice note, photo, not enough yet (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - **Mood opens on your week** (692:43034): a white Today card on top ("How was today?", "A face, a few words, three good things. It takes a minute.", Ancy's check-in line and the burnt **Add today's mood**), then This week, mostly; Day by day (tap a day, yours or Ancy's shared ones); Felt most; Stands out; Three good things. Mood insights is now the Mood page.
+    - **Add today's mood** is a sheet (692:43455): faces and slider, How it felt, Today in a line with photo and mic, Three good things and **Save mood**. Nothing is saved until Save mood; closing with something picked asks first.
+    - **Voice note** (692:43555, 692:43684): the mic turns into a recording bar (burnt dot, live wave, mono timer, stop) up to 60 seconds; stop turns it into a player (play, the wave with the played part in ink, the length, × to record again). Start and stop are announced.
+    - **After saving** (692:43242) Today shows "Saved · …" and a row each for you and Ancy. A day opens view-only (692:43826); your own today has Edit, which ends with **Delete today's mood** (Undo in the toast). Ancy's days are read only.
+    - **Add a photo** (692:46306, 692:46319) is a pop-up: Take a photo / Choose from your phone, "One photo a day. Only you two see it." on a shared day and "One photo a day. It stays on this phone." on a Just me day. Once added: a 40 thumbnail, "Photo added" and ×, and the photo button goes.
+    - **Not enough yet** (692:46342): under 3 check-ins, "Two more check-ins and Cove shows how your week feels.", the 1 of 3 dots and Add today's mood. No week figure is shown under 3.
+  - *Under the Hood*:
+    - New `lib/v3/more/mood/mood_form.dart` (`MoodFormController`, `saveMoodForm`, `V3MoodForm`, `V3MoodVoiceNote`, `V3MoodPhotoThumb`) and `v3_mood_add_sheet.dart`. The day sheet's view and edit form reuse them. `V3MoodVoiceSheet` is removed; `V3MoodWeekInsights` is the insights body; `V3MoodWeekView.onOpenPartnerDay`; every week dot keeps a 44 area so the reader goes Thu to today. `V3MoodMedia.lengthOf`. Schema stays v23; sharing defaults unchanged (V3.19g).
+    - Tests: new groups in `test/v3/v3_mood_test.dart` (0 to 3 check-ins, Save mood the only writer, record/stop/play/delete, photo added and removed, edit and delete today, Ancy's day read only, numbers before and after, 200 percent), updated mood, file-sync, a11y and view tests; goldens `test/golden/v3_19f_mood_golden_test.dart` (each frame at 393 and 320, the sheet at 200 percent on 320 by 568); mood page goldens re-recorded.
 - **Phase 19 (`V3.19e`): Accounts & cards as passbooks, with the chip (`Dec 11, 2026`)**:
   - *Outcome*:
     - **Passbooks** (change 09, 692:44630): each bank account is the first page of its passbook, details only: the type and PASSBOOK in caps, the bank with the holder's photo, then NAME and A/C NO. (`•••• 7781`) under a hairline, with a stitched binding down the left. Tap opens the account. A screen reader hears one button: "Salary account, HDFC Bank, ending 7781, Saba".

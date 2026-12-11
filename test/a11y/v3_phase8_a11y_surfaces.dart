@@ -43,6 +43,8 @@ import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
+import 'package:cove/v3/more/mood/v3_mood_add_sheet.dart';
+import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_sheets.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
@@ -224,21 +226,7 @@ List<LocalMoodEntry> v3A11yYearOfMood() {
 List<Override> v3A11yInsightsOverrides(
   List<LocalMoodEntry> entries, {
   List<LocalGoodThing> goods = const [],
-}) => [
-  ...moodGoldenOverrides(entries),
-  v3MoodInsightGoodThingsProvider.overrideWith(
-    (ref, ids) => Stream.value([
-      for (final g in goods)
-        if (ids.split('|').contains(g.entryId)) g,
-    ]),
-  ),
-  activeHomeHabitsProvider.overrideWith(
-    (ref) => Stream.value(const <LocalHabit>[]),
-  ),
-  activeHomeAllHabitCheckinsProvider.overrideWith(
-    (ref) => Stream.value(const <LocalHabitCheckin>[]),
-  ),
-];
+}) => moodGoldenOverrides(entries, goods: goods);
 
 /// The lock held in one state; Unlock does nothing (no plugin in tests).
 class V3A11yLock extends PaperLockController {
@@ -311,6 +299,9 @@ List<Override> documentsGoldenOverrides(
 }
 
 class _Media implements V3MoodMedia {
+  @override
+  Future<Duration?> lengthOf(String path) async => const Duration(seconds: 3);
+
   @override
   Future<List<int>?> photo({required bool camera}) async => null;
   @override
@@ -525,8 +516,11 @@ List<A11ySurface> buildV3Phase8ScreenA11ySurfaces() {
     screen(
       id: 'v3_mood_page_past_day',
       title: 'V3MoodPage (a past day, read-only)',
-      build: () =>
-          V3MoodPage(date: DateTime(2026, 10, 19), hasBottomNav: false),
+      build: () => Scaffold(
+        body: SingleChildScrollView(
+          child: V3MoodDayView(day: DateTime(2026, 10, 19)),
+        ),
+      ),
       overrides: () => moodGoldenOverrides(today.moodEntries),
     ),
     screen(
@@ -854,9 +848,9 @@ List<A11ySurface> buildV3Phase8SheetA11ySurfaces() {
       overrides: mood,
     ),
     sheet(
-      id: 'v3_mood_voice_sheet',
-      title: 'V3MoodVoiceSheet (no frame)',
-      build: () => V3MoodVoiceSheet(media: _Media(), path: 'voice.m4a'),
+      id: 'v3_mood_add_sheet',
+      title: 'V3MoodAddSheet (692:43455)',
+      build: () => V3MoodAddSheet(day: DateTime(2026, 10, 21)),
       overrides: mood,
     ),
     // --- Documents ----------------------------------------------------------

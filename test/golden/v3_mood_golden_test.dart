@@ -4,6 +4,8 @@ import 'package:clock/clock.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
+import 'package:cove/sync/providers/cove_sync_providers.dart'
+    show activeHomeHabitsProvider, activeHomeAllHabitCheckinsProvider;
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
@@ -84,6 +86,19 @@ List<Override> moodGoldenOverrides(
       for (final a in attachments)
         if (a.entryId == id) a,
     ]),
+  ),
+  // V3.19f: Mood opens on the week's insights.
+  v3MoodInsightGoodThingsProvider.overrideWith(
+    (ref, ids) => Stream.value([
+      for (final g in goods)
+        if (ids.split('|').contains(g.entryId)) g,
+    ]),
+  ),
+  activeHomeHabitsProvider.overrideWith(
+    (ref) => Stream.value(const <LocalHabit>[]),
+  ),
+  activeHomeAllHabitCheckinsProvider.overrideWith(
+    (ref) => Stream.value(const <LocalHabitCheckin>[]),
   ),
 ];
 

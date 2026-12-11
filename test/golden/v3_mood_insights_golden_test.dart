@@ -1,8 +1,5 @@
 import 'package:clock/clock.dart';
-import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
-import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -12,21 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'golden_harness.dart';
 import 'v3_mood_golden_test.dart' show moodGoldenOverrides;
 
-List<Override> _insights(V3MoreFixture f) => [
-  ...moodGoldenOverrides(f.moodEntries),
-  v3MoodInsightGoodThingsProvider.overrideWith(
-    (ref, ids) => Stream.value([
-      for (final g in f.goodThings)
-        if (ids.split('|').contains(g.entryId)) g,
-    ]),
-  ),
-  activeHomeHabitsProvider.overrideWith(
-    (ref) => Stream.value(const <LocalHabit>[]),
-  ),
-  activeHomeAllHabitCheckinsProvider.overrideWith(
-    (ref) => Stream.value(const <LocalHabitCheckin>[]),
-  ),
-];
+List<Override> _insights(V3MoreFixture f) =>
+    moodGoldenOverrides(f.moodEntries, goods: f.goodThings);
 
 /// Mood insights (`V3.8f`, 486:33348): the frame's week and a week with
 /// fewer than 3 check-ins, at 393 and 320, 1x and 2x text.

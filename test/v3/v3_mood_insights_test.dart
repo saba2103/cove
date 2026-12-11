@@ -345,8 +345,10 @@ void main() {
       final f = V3MoreFixture.moodInsights();
       final db = await _db(f.moodEntries, f.goodThings);
       await _pump(tester, db);
-      expect(find.text('Mood insights'), findsOneWidget);
-      expect(find.text('Last 7 days · with Ancy'), findsOneWidget);
+      // V3.19f: the insights are the Mood page.
+      expect(find.text('Mood'), findsOneWidget);
+      expect(find.text('Wed 21 Oct · this week', findRichText: true), findsOneWidget);
+      expect(find.text('THIS WEEK, MOSTLY'), findsOneWidget);
       expect(find.bySemanticsLabel('Mostly Good'), findsOneWidget);
       expect(_text(tester, V3MoodInsightsPage.checkInsKey), '13 CHECK-INS');
       expect(
@@ -399,9 +401,15 @@ void main() {
     _testPage('fewer than 3 check-ins says Not enough yet', (tester) async {
       final db = await _db([_e(_you, 20, 5), _e(_you, 21, 5)]);
       await _pump(tester, db);
-      expect(find.text('Not enough yet'), findsOneWidget);
+      // V3.19f (Figma 692:46342): the card, and no figure invented.
+      expect(find.text('NOT ENOUGH YET'), findsOneWidget);
+      expect(
+        find.text('One more check-in and Cove shows how your week feels.'),
+        findsOneWidget,
+      );
       expect(find.byKey(V3MoodInsightsPage.goodOrGreatKey), findsNothing);
-      expect(_text(tester, V3MoodInsightsPage.checkInsKey), '2 CHECK-INS');
+      expect(find.byKey(V3MoodInsightsPage.checkInsKey), findsNothing);
+      expect(find.byKey(V3MoodInsightsPage.mostlyKey), findsNothing);
       await db.close();
     });
 
@@ -428,16 +436,21 @@ void main() {
     _testPage('with no partner the page is yours alone', (tester) async {
       final db = await _db([_e(_you, 20, 4), _e(_you, 21, 4), _e(_you, 19, 5)]);
       await _pump(tester, db, partner: false);
-      expect(find.text('Last 7 days'), findsOneWidget);
+      expect(find.text('Wed 21 Oct · this week', findRichText: true), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^Ancy')), findsNothing);
       expect(find.text('Only you see this.'), findsOneWidget);
       await db.close();
     });
 
-    _testPage('the check-in page says a tie with "and" too', (tester) async {
-      final db = await _db([_e(_you, 19, 3), _e(_you, 20, 4)]);
+    _testPage('the Mood page says a tie with "and" too', (tester) async {
+      final db = await _db([
+        _e(_you, 18, 3),
+        _e(_you, 19, 3),
+        _e(_you, 20, 4),
+        _e(_you, 21, 4),
+      ]);
       await _pump(tester, db, page: const V3MoodPage(hasBottomNav: false));
-      expect(find.text('Mostly okay and good'), findsOneWidget);
+      expect(find.bySemanticsLabel('Mostly Okay and good'), findsOneWidget);
       await db.close();
     });
 

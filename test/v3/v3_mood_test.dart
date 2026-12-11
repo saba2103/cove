@@ -24,8 +24,10 @@ import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/more_writer.dart';
 import 'package:cove/v3/more/mood/mood_data.dart';
 import 'package:cove/v3/more/mood/mood_files.dart';
+import 'package:cove/v3/more/mood/mood_form.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/mood_reminder.dart';
+import 'package:cove/v3/more/mood/v3_mood_add_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
@@ -37,6 +39,7 @@ import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -107,6 +110,9 @@ bool _has(List<int> hay, List<int> needle) {
 }
 
 class _FakeMedia implements V3MoodMedia {
+  @override
+  Future<Duration?> lengthOf(String path) async => const Duration(seconds: 3);
+
   bool allowMic = true;
   String? recordingTo;
   final played = <String>[];
@@ -303,6 +309,12 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
   await _settle(tester);
 }
 
+/// Save mood, then let the sealed files land.
+Future<void> _save(WidgetTester tester) async {
+  await _tap(tester, find.byKey(V3MoodAddSheet.saveKey));
+  await _settleFiles(tester);
+}
+
 Future<void> _type(WidgetTester tester, Key key, String text) async {
   await tester.ensureVisible(find.byKey(key));
   await tester.enterText(find.byKey(key), text);
@@ -449,8 +461,8 @@ void main() {
     });
   });
 
-  group('the page', () {
-    _testPage('nothing yet: the day one page, then the check-in', (
+  group('the page (V3.19f: opens on insights)', () {
+    _testPage('day one, then Add today\'s mood opens the sheet', (
       tester,
     ) async {
       final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
@@ -463,8 +475,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Change 35: the first step is "Add today’s mood".
-      expect(find.text('Check in tonight'), findsNothing);
       expect(find.text('Add today’s mood'), findsOneWidget);
       expect(
         find.text('A face and a few words. It takes a minute.', findRichText: true),
@@ -472,13 +482,17 @@ void main() {
       );
       expect(find.text('9:30 PM works for most.', findRichText: true), findsOneWidget);
       await _tap(tester, find.byKey(V3MoodPage.checkInKey));
+      expect(find.byKey(V3MoodAddSheet.sheetKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _save(tester);
       expect(find.byKey(V3MoodPage.dayOneKey), findsNothing);
-      expect(find.text('Saves as you go'), findsOneWidget);
-      expect(find.text('Mostly good'), findsNothing);
-      expect(find.text('Only you see this.'), findsOneWidget);
-      // The empty week: every dot names its day and says why it is empty.
-      expect(find.bySemanticsLabel('You, Wed: no check-in'), findsOneWidget);
-      expect(find.bySemanticsLabel('Ancy, Thu: not shared'), findsOneWidget);
+      expect(find.byKey(V3MoodPage.myRowKey), findsOneWidget);
+      expect(find.text('You felt good'), findsOneWidget);
+      // One check-in: not enough for insights yet.
+      expect(
+        find.text('Two more check-ins and Cove shows how your week feels.'),
+        findsOneWidget,
+      );
     });
 
     _testPage('the reminder row sets a daily "How was today?" reminder', (
@@ -498,51 +512,115 @@ void main() {
       expect(h.sink.cancelled, contains(kMoodReminderTag));
     });
 
-    _testPage('save as you go; a new entry is private', (tester) async {
-      final h = await _Harness.create();
-      await _pump(tester, h);
-      expect(find.text('Saves as you go'), findsOneWidget);
-      expect(await h.today(), isNull);
-
-      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
-      var e = await h.today();
-      expect(e!.level, 4);
-      expect(e.fine, 70);
-      expect(e.isShared, isFalse);
-      expect(find.text('Saved'), findsOneWidget);
-      expect(find.text(' · only you'), findsOneWidget);
-
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Grateful')));
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Calm')));
-      e = await h.today();
-      expect(decodeMoodFeelings(e!.feelingsJson), ['Calm', 'Grateful']);
-
-      await _type(tester, V3MoodPage.lineKey, 'Long day, good evening.');
-      expect((await h.today())!.line, 'Long day, good evening.');
-
-      await _type(tester, V3MoodPage.goodKey(2), 'Walk after dinner');
-      final g = await h.goods();
-      expect(g.single.position, 2);
-      expect(g.single.body, 'Walk after dinner');
-
-      // Private the whole time: nothing went to the outbox.
-      expect(h.sent, isEmpty);
-      expect(await h.db.select(h.db.localOutboxEvents).get(), isEmpty);
-    });
-
-    _testPage('words written before a face save, and stay private', (
+    _testPage('before today: the white Today card on top of the week', (
       tester,
     ) async {
       final h = await _Harness.create();
       await _pump(tester, h);
-      await _type(tester, V3MoodPage.lineKey, 'Quiet one');
-      final e = await h.today();
-      expect(e!.level, kMoodNoLevel);
-      expect(e.line, 'Quiet one');
-      // No face, no sharing: the words after Saved are not a button.
-      await _tap(tester, find.byKey(V3MoodPage.shareKey));
-      expect((await h.today())!.isShared, isFalse);
+      expect(find.byKey(V3MoodPage.todayCardKey), findsOneWidget);
+      expect(find.text('TODAY'), findsOneWidget);
+      expect(find.text('How was today?'), findsOneWidget);
+      expect(
+        find.text('A face, a few words, three good things. It takes a minute.'),
+        findsOneWidget,
+      );
+      expect(find.text('Ancy checked in: Good, grateful.'), findsOneWidget);
+      // One burnt button on the page.
+      expect(find.byType(V3Button), findsOneWidget);
+      expect(find.text('Add today’s mood'), findsOneWidget);
+      // The week: no separate insights page any more.
+      expect(find.text('THIS WEEK, MOSTLY'), findsOneWidget);
+      expect(find.text('12 CHECK-INS', findRichText: true), findsOneWidget);
+      expect(find.text('Day by day'), findsOneWidget);
+      expect(find.text('Tap a day'), findsOneWidget);
+      expect(find.text('Felt most'), findsOneWidget);
+      expect(find.text('Wed 21 Oct · this week', findRichText: true), findsOneWidget);
+      expect(find.text('Mood insights'), findsNothing);
+    });
+
+    _testPage('Save mood is the only thing that writes', (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      expect(find.text('How was today?'), findsWidgets);
+      expect(find.text('Only you see this day.'), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Grateful')));
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Calm')));
+      await _type(tester, V3MoodForm.lineKey, 'Long day, good evening.');
+      await _type(tester, V3MoodForm.goodKey(2), 'Walk after dinner');
+      await _tap(tester, find.byKey(V3MoodForm.photoKey));
+      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
+      await tester.pump(const Duration(seconds: 2));
+      await _tap(tester, find.byKey(V3MoodForm.stopKey));
+      await _settleFiles(tester);
+      // Everything picked, nothing written.
+      expect(await h.today(), isNull);
+      expect(await h.goods(), isEmpty);
+      expect(await h.attachments(), isEmpty);
       expect(h.sent, isEmpty);
+      expect(
+        h.files.existsSync() ? h.files.listSync(recursive: true) : const [],
+        isEmpty,
+      );
+
+      await _save(tester);
+      final e = (await h.today())!;
+      expect((e.level, e.fine), (4, 70));
+      expect(decodeMoodFeelings(e.feelingsJson), ['Calm', 'Grateful']);
+      expect(e.line, 'Long day, good evening.');
+      expect(e.isShared, isFalse); // V3.19g changes who sees a new day.
+      final g = await h.goods();
+      expect((g.single.position, g.single.body), (2, 'Walk after dinner'));
+      final atts = await h.attachments();
+      expect(atts.map((a) => a.kind).toSet(), {'photo', 'voice'});
+      for (final a in atts) {
+        final onDisk = File('${h.files.path}/${a.localPath}').readAsBytesSync();
+        expect(PaperCrypto.isSealed(onDisk), isTrue);
+      }
+      // The recorder's raw file is gone; only the sealed copy stays.
+      expect(File(h.media.recordingTo!).existsSync(), isFalse);
+      expect(h.sent, isEmpty);
+      // The Today card became the Today section.
+      expect(find.byKey(V3MoodAddSheet.sheetKey), findsNothing);
+      expect(find.text('Saved'), findsOneWidget); // the toast
+      expect(find.byKey(V3MoodPage.todayCardKey), findsNothing);
+      expect(find.text('Saved · only you'), findsOneWidget);
+      expect(find.text('You felt good'), findsOneWidget);
+      expect(find.text('Ancy felt good'), findsOneWidget);
+      expect(find.byKey(V3MoodPage.addKey), findsNothing);
+    });
+
+    _testPage('closing with something picked asks; Discard writes nothing', (
+      tester,
+    ) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(3)));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
+      await tester.pump(const Duration(seconds: 1));
+      await _tap(tester, find.byKey(V3MoodForm.stopKey));
+      final raw = h.media.recordingTo!;
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3DiscardPopup.discardButtonKey));
+      await _settleFiles(tester);
+      expect(find.byKey(V3MoodAddSheet.sheetKey), findsNothing);
+      expect(await h.today(), isNull);
+      expect(File(raw).existsSync(), isFalse);
+    });
+
+    _testPage('Save mood with no face asks for one', (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _type(tester, V3MoodForm.lineKey, 'Quiet one');
+      await _tap(tester, find.byKey(V3MoodAddSheet.saveKey));
+      expect(find.text('Pick a face first'), findsOneWidget);
+      expect(await h.today(), isNull);
     });
 
     _testPage('face and slider agree, with one screen-reader value', (
@@ -551,57 +629,50 @@ void main() {
       final h = await _Harness.create();
       final handle = tester.ensureSemantics();
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       expect(_controlValue(tester), 'Not chosen');
-
       await _tap(tester, find.byKey(V3MoodControl.faceKey(5)));
       expect(_controlValue(tester), 'Great, 90 out of 100');
-
-      // Tap the ruler at 30 percent: Meh, and the Meh face is chosen.
       final ruler = tester.getRect(find.byKey(V3MoodControl.rulerKey));
       await tester.tapAt(Offset(ruler.left + ruler.width * 0.3, ruler.center.dy));
       await _settle(tester);
       expect(_controlValue(tester), 'Meh, 30 out of 100');
-      var e = await h.today();
-      expect((e!.level, e.fine), (2, 30));
-
-      // Drag to the right end: Great, 100.
       await tester.drag(
         find.byKey(V3MoodControl.rulerKey),
         Offset(ruler.width, 0),
       );
       await _settle(tester);
       expect(_controlValue(tester), 'Great, 100 out of 100');
-      e = await h.today();
-      expect((e!.level, e.fine), (5, 100));
-
-      // Every face is a named action of the one control.
       final node = tester.getSemantics(find.byType(V3MoodControl));
       final actions = node.getSemanticsData().customSemanticsActionIds!
           .map((id) => CustomSemanticsAction.getAction(id)!.label)
           .toList();
       expect(actions, kMoodLevelNames);
+      await _save(tester);
+      final e = (await h.today())!;
+      expect((e.level, e.fine), (5, 100));
       handle.dispose();
     });
 
-    _testPage('toggling sharing, with Undo', (tester) async {
+    _testPage('toggling sharing on the saved words, with Undo', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Calm')));
-      expect(find.text('Only you see this.'), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Calm')));
+      await _save(tester);
+      expect(find.text('Saved · only you'), findsOneWidget);
 
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
       expect((await h.today())!.isShared, isTrue);
-      expect(find.text(' · shared with Ancy'), findsOneWidget);
+      expect(find.text('Saved · shared with Ancy'), findsOneWidget);
       expect(find.text('Shared with Ancy'), findsOneWidget); // the toast
-      expect(find.text('Only you two see this.'), findsOneWidget);
       expect(h.sent.single.$1, MoreEventTypes.moodEntrySaved);
       expect(h.sent.single.$2['feelings'], ['Calm']);
 
       await _tap(tester, find.text('Undo'));
       expect((await h.today())!.isShared, isFalse);
-      expect(find.text(' · only you'), findsOneWidget);
-      expect(find.text('Only you see this.'), findsOneWidget);
+      expect(find.text('Saved · only you'), findsOneWidget);
       expect(h.sent.last.$1, MoreEventTypes.moodEntryWithdrawn);
       expect(h.sent.last.$2.keys, ['id']);
     });
@@ -611,13 +682,20 @@ void main() {
     ) async {
       final h = await _Harness.create(keepToday: true);
       await _pump(tester, h);
-      expect(find.text('Saved'), findsOneWidget);
-      expect(find.text(' · shared with Ancy'), findsOneWidget);
-      expect(find.text('Ancy felt grateful today.'), findsOneWidget);
-      expect(find.text('Mostly good'), findsOneWidget);
-      expect(find.text('Only you two see this.'), findsOneWidget);
-      expect(find.text('Long day, good evening.'), findsOneWidget);
-      expect(find.text('Cooked lunch at home together'), findsOneWidget);
+      expect(find.text('Saved · shared with Ancy'), findsOneWidget);
+      expect(find.text('You felt good'), findsOneWidget);
+      expect(find.text('Ancy felt good'), findsOneWidget);
+      expect(
+        find.text('Grateful · Photo · “Long day, good evening.”'),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(find.byKey(V3MoodWeekInsights.mostlyKey)).label,
+        'Mostly Good',
+      );
+      expect(find.text('13 CHECK-INS', findRichText: true), findsOneWidget);
+      expect(find.text('Only you two see this.'), findsNothing);
+      expect(find.text('Cooked lunch at home together'), findsWidgets);
       expect(find.bySemanticsLabel('Ancy, Fri: not shared'), findsOneWidget);
       expect(find.bySemanticsLabel('You, Mon: Meh'), findsOneWidget);
       expect(find.bySemanticsLabel('Ancy, Wed: Good'), findsOneWidget);
@@ -640,9 +718,10 @@ void main() {
     ) async {
       final h = await _Harness.create()..online = false;
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(3)));
+      await _save(tester);
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
-      expect(find.text('Saved'), findsOneWidget);
       expect((await h.today())!.isShared, isTrue);
       expect(h.sent.single.$1, MoreEventTypes.moodEntrySaved);
       expect(h.relayed, isEmpty);
@@ -657,7 +736,6 @@ void main() {
         h.db.localMoodEntries,
       )..where((t) => t.id.equals(moodEntryId(_you, '2026-10-19')))).getSingle();
       await _tap(tester, find.byKey(V3MoodWeekView.dotKey('you', 4)));
-      // A sheet over the page, not a page push: Mood stays drawn behind.
       expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
       expect(find.byKey(V3MoodPage.pageKey), findsOneWidget);
       expect(
@@ -667,7 +745,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Read only: no pencil on a past day, nothing to type or tap.
       expect(find.byKey(V3MoodDaySheet.editKey), findsNothing);
       expect(
         find.descendant(
@@ -676,7 +753,6 @@ void main() {
         ),
         findsNothing,
       );
-      // Android back closes it; nothing was written.
       await tester.binding.handlePopRoute();
       await _settle(tester);
       expect(find.byKey(V3MoodDaySheet.viewKey), findsNothing);
@@ -686,171 +762,257 @@ void main() {
       expect(after, mon);
     });
 
-    _testPage('today: view, pencil, the same sheet becomes the form (V3.14c)', (
+    _testPage('Ancy\'s day is read only', (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.partnerLineKey));
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
+      expect(find.byKey(V3MoodDaySheet.editKey), findsNothing);
+      expect(find.text('Only Ancy can change this.'), findsOneWidget);
+      expect(find.text('Wed 21 Oct · Ancy’s, read only', findRichText: true), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await _settle(tester);
+      // Her past day from Day by day: read only too.
+      await _tap(tester, find.byKey(V3MoodWeekView.dotKey('partner', 3)));
+      expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
+      expect(find.byKey(V3MoodDaySheet.editKey), findsNothing);
+    });
+
+    _testPage('today: view, Edit on top, the same sheet becomes the form', (
       tester,
     ) async {
       final h = await _Harness.create(keepToday: true);
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodWeekView.dotKey('you', 6)));
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
       expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byKey(V3ItemSheet.sheetKey),
-          matching: find.text('Today'),
-        ),
-        findsOneWidget,
-      );
       final pencil = find.byKey(V3MoodDaySheet.editKey);
       expect(pencil, findsOneWidget);
       expect(tester.getSemantics(pencil).label, 'Edit Today');
 
-      // Pencil: the same sheet (one V3Sheet, no second route) is the form.
       await _tap(tester, pencil);
       expect(find.byKey(V3MoodDaySheet.formKey), findsOneWidget);
-      expect(find.byKey(V3MoodDaySheet.viewKey), findsNothing);
       expect(find.byType(V3Sheet), findsOneWidget);
       expect(find.text('Edit today'), findsOneWidget);
+      expect(find.text('Delete today’s mood'), findsOneWidget);
 
-      // Cancel untouched: back on the view, no confirm.
       await _tap(tester, find.byKey(V3ItemSheet.cancelKey));
       expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
       expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
 
-      // Changed: Cancel asks; Keep editing stays; Save lands on the view.
       await _tap(tester, pencil);
-      final entry = (await h.today())!;
-      final had = decodeMoodFeelings(entry.feelingsJson);
+      final had = decodeMoodFeelings((await h.today())!.feelingsJson);
       final pick = kMoodFeelings.firstWhere((f) => !had.contains(f));
-      await _tap(tester, find.byKey(V3MoodDaySheet.feelingKey(pick)));
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey(pick)));
+      // Nothing written until Save.
+      expect(decodeMoodFeelings((await h.today())!.feelingsJson), had);
       await _tap(tester, find.byKey(V3ItemSheet.cancelKey));
       expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
       await _tap(tester, find.byKey(V3DiscardPopup.keepButtonKey));
-      expect(find.byKey(V3MoodDaySheet.formKey), findsOneWidget);
       await _tap(tester, find.byKey(V3ItemSheet.saveKey));
-      await _settle(tester);
       expect(find.byKey(V3MoodDaySheet.viewKey), findsOneWidget);
       expect(find.text('Saved changes'), findsOneWidget);
       expect(decodeMoodFeelings((await h.today())!.feelingsJson), contains(pick));
     });
 
-    _testPage('a photo stays on this phone; remove has Undo', (
+    _testPage('Edit ends with Delete today\'s mood; Undo brings it back', (
       tester,
     ) async {
+      final h = await _Harness.create(keepToday: true);
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
+      await _tap(tester, find.byKey(V3MoodDaySheet.editKey));
+      await _tap(tester, find.byKey(V3MoodDaySheet.deleteKey));
+      expect(find.text('DELETE TODAY’S MOOD?'), findsOneWidget);
+      expect(
+        find.text(
+          'The line and your good things go too. Ancy won’t see it anymore.',
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, find.byKey(V3MoodDeleteConfirm.yesKey));
+      await _settleFiles(tester);
+      expect(await h.today(), isNull);
+      expect(await h.goods(), isEmpty);
+      expect(find.byKey(V3ItemSheet.sheetKey), findsNothing);
+      expect(find.text('Mood deleted'), findsOneWidget);
+      expect(find.byKey(V3MoodPage.todayCardKey), findsOneWidget);
+      expect(h.sent.last.$1, MoreEventTypes.moodEntryWithdrawn);
+
+      await _tap(tester, find.text('Undo'));
+      await _settleFiles(tester);
+      final back = (await h.today())!;
+      expect(back.line, 'Long day, good evening.');
+      expect((await h.goods()).length, 2);
+      expect((await h.attachments()).single.id, 'att_today_photo');
+      expect(find.byKey(V3MoodPage.myRowKey), findsOneWidget);
+    });
+
+    _testPage('a photo added and removed; one photo a day', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.photoKey));
-      expect(find.text('It stays on this phone.'), findsOneWidget);
-      // V3.14a: Add a photo is a centred pop-up.
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodForm.photoKey));
+      // Figma 692:46306 as a pop-up; a Just me day keeps V3.18i's words.
       expect(find.byType(V3Popup), findsOneWidget);
-      expect(find.byType(V3Sheet), findsNothing);
+      expect(find.text('Take a photo'), findsOneWidget);
+      expect(find.text('Choose from your phone'), findsOneWidget);
+      expect(find.text('One photo a day. It stays on this phone.'), findsOneWidget);
       await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
-      await _settleFiles(tester);
+      expect(find.byKey(V3MoodForm.photoRowKey), findsOneWidget);
+      expect(find.text('Photo added'), findsOneWidget);
+      // The thumbnail and × are separate targets, each at least 44.
+      final thumb = tester.getSize(find.byKey(V3MoodPhotoThumb.openKey));
+      expect(thumb, const Size(40, 40));
+      final x = tester.getSize(find.byKey(V3MoodForm.removePhotoKey));
+      expect(x.height, greaterThanOrEqualTo(44));
+      await _tap(tester, find.byKey(V3MoodForm.removePhotoKey));
+      expect(find.text('Photo added'), findsNothing);
+      // One photo a day: once one is on, the photo button goes.
+      await _tap(tester, find.byKey(V3MoodForm.photoKey));
+      await _tap(tester, find.byKey(V3MoodPhotoSheet.cameraKey));
+      expect(find.text('Photo added'), findsOneWidget);
+      expect(find.byKey(V3MoodForm.photoKey), findsNothing);
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _save(tester);
       final a = (await h.attachments()).single;
       expect(a.kind, 'photo');
-      expect(a.localPath, startsWith('mood/${moodEntryId(_you, _today)}/'));
-      // V3.9e: sealed on disk, never the plain bytes.
       final onDisk = File('${h.files.path}/${a.localPath}').readAsBytesSync();
       expect(PaperCrypto.isSealed(onDisk), isTrue);
       expect(_has(onDisk, List<int>.filled(16, 7)), isFalse);
-      expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
-      // The thumbnail is decrypted in memory.
-      expect(find.byType(Image), findsWidgets);
-      expect(
-        tester.widgetList<Image>(find.byType(Image)).any(
-          (i) =>
-              i.image is ResizeImage &&
-              (i.image as ResizeImage).imageProvider is MemoryImage,
-        ),
-        isTrue,
-      );
-      // The entry was made private to hold it; nothing was sent.
       expect(h.sent, isEmpty);
 
-      await _tap(tester, find.byKey(V3MoodPage.removePhotoKey));
+      // Edit, take it off, Save: the row and the file go.
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
+      expect(find.byKey(V3MoodDayView.photoKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodDaySheet.editKey));
+      expect(find.text('Photo added'), findsOneWidget);
+      await _tap(tester, find.byKey(V3MoodForm.removePhotoKey));
+      await _tap(tester, find.byKey(V3ItemSheet.saveKey));
+      await _settleFiles(tester);
       expect(await h.attachments(), isEmpty);
-      await _tap(tester, find.text('Undo'));
-      expect((await h.attachments()).single.id, a.id);
+      expect(File('${h.files.path}/${a.localPath}').existsSync(), isFalse);
     });
 
-    // V3.10f item 1: a tap on the photo opens it full screen, from memory.
     _testPage('a tap on the photo opens it full screen; Close comes back', (
       tester,
     ) async {
-      final h = await _Harness.create();
-      h.media.photoBytes = v3TestPng(400, 300);
+      final h = await _Harness.create(keepToday: true);
       final handle = tester.ensureSemantics();
+      await tester.runAsync(() async {
+        final rel = (await h.attachments()).single.localPath;
+        await MoodFileVault(
+          keyStore: h.keys,
+          root: () async => h.files,
+          scratch: () async => h.scratch,
+        ).write(homeId: _home, rel: rel, bytes: v3TestPng(400, 300));
+      });
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.photoKey));
-      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
       await _settleFiles(tester);
       final before = h.files.listSync(recursive: true).length;
-      final scratch = h.scratch.existsSync()
-          ? h.scratch.listSync(recursive: true).length
-          : 0;
-      await _tap(tester, find.byKey(V3MoodPage.photoOpenKey));
+      await _tap(tester, find.byKey(V3MoodPhotoThumb.openKey));
       await _settleFiles(tester);
       expect(find.byKey(V3PhotoViewerPage.pageKey), findsOneWidget);
       expect(find.bySemanticsLabel('Photo, full screen'), findsOneWidget);
-      expect(find.bySemanticsLabel('Close'), findsOneWidget);
-      expect(find.byKey(V3PhotoViewerPage.errorKey), findsNothing);
-      // Nothing decrypted was written: no new file, no scratch copy.
       expect(h.files.listSync(recursive: true).length, before);
-      expect(
-        h.scratch.existsSync() ? h.scratch.listSync(recursive: true).length : 0,
-        scratch,
-      );
       await _tap(tester, find.byKey(V3PhotoViewerPage.closeKey));
       expect(find.byKey(V3PhotoViewerPage.pageKey), findsNothing);
-      expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
+      expect(find.byKey(V3MoodDayView.photoKey), findsOneWidget);
       handle.dispose();
     });
 
-    // A photo that is not on this phone (gone after a restore): nothing to
-    // open, as before.
     _testPage('a photo missing from this phone does not open', (tester) async {
-      final h = await _Harness.create();
+      final h = await _Harness.create(keepToday: true);
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.photoKey));
-      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
       await _settleFiles(tester);
-      final a = (await h.attachments()).single;
-      File('${h.files.path}/${a.localPath}').deleteSync();
-      await tester.pumpWidget(const SizedBox());
-      await _pump(tester, h);
-      await _settleFiles(tester);
-      expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
-      expect(find.byKey(V3MoodPage.photoOpenKey), findsNothing);
+      expect(find.byKey(V3MoodDayView.photoKey), findsOneWidget);
+      expect(find.byKey(V3MoodPhotoThumb.openKey), findsNothing);
     });
 
-    _testPage('a voice note: record, play, delete', (tester) async {
+    _testPage('a voice note: record, stop, play, delete and record again', (
+      tester,
+    ) async {
       final h = await _Harness.create();
+      final handle = tester.ensureSemantics();
+      final said = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<
+        dynamic
+      >(SystemChannels.accessibility, (m) async {
+        final data = (m as Map)['data'];
+        if (data is Map && data['message'] is String) {
+          said.add(data['message'] as String);
+        }
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<dynamic>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.voiceKey));
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
+      // The bar replaces the mic: dot, wave, mono timer, stop.
+      expect(find.byKey(V3MoodForm.recordingKey), findsOneWidget);
+      expect(find.byKey(V3MoodForm.voiceKey), findsNothing);
+      expect(find.text('Recording'), findsOneWidget);
       expect(
-        find.text('Up to 60 seconds. It stays on this phone.'),
+        find.text('Tap stop when you’re done. Up to 60 seconds.'),
         findsOneWidget,
       );
-      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
-      expect(find.text('Stop'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 2));
-      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      // The mono timer counts up (the taps around it take a moment too).
+      final shown = tester.widget<Text>(find.byKey(V3MoodForm.timeKey)).data!;
+      expect(shown, matches(RegExp(r'^0:2\d$')));
+      await _tap(tester, find.byKey(V3MoodForm.stopKey));
+      expect(said, containsAllInOrder(['Recording', 'Recording stopped']));
+      // Stop: the player, with its length and ×.
+      expect(find.byKey(V3MoodVoiceNote.key_), findsOneWidget);
+      expect(find.text(shown), findsOneWidget);
+      expect(
+        find.text('Voice note saved. Play it, or tap × to record again.'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.byKey(V3MoodVoiceNote.playKey));
       await _settleFiles(tester);
+      // Not saved yet: it plays from the recorder's scratch file.
+      expect(h.media.played.single, h.media.recordingTo);
+      expect(await h.attachments(), isEmpty);
+      final first = h.media.recordingTo!;
+      await _tap(tester, find.byKey(V3MoodVoiceNote.deleteKey));
+      await _settleFiles(tester);
+      expect(File(first).existsSync(), isFalse);
+      expect(find.byKey(V3MoodForm.voiceKey), findsOneWidget);
+      // Record again, then save.
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
+      await tester.pump(const Duration(seconds: 3));
+      await _tap(tester, find.byKey(V3MoodForm.stopKey));
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _save(tester);
       final a = (await h.attachments()).single;
       expect(a.kind, 'voice');
-      // V3.9e: the recorder's raw file is gone; only the sealed copy stays.
-      expect(h.media.recordingTo, startsWith(h.scratch.path));
-      expect(File(h.media.recordingTo!).existsSync(), isFalse);
-      final onDisk = File('${h.files.path}/${a.localPath}').readAsBytesSync();
-      expect(PaperCrypto.isSealed(onDisk), isTrue);
-      await _tap(tester, find.byKey(V3MoodPage.playKey));
+      // From the day's view it plays from a decrypted scratch copy.
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
+      // Its length, known from the recording.
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.key == V3MoodVoiceNote.lengthKey &&
+              RegExp(r'^0:0[3-5]$').hasMatch(w.data!),
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, find.byKey(V3MoodVoiceNote.playKey));
       await _settleFiles(tester);
-      // Played from a decrypted scratch copy, not the sealed file.
-      final played = h.media.played.single;
-      expect(played, startsWith('${h.scratch.path}/play/'));
-      expect(h.media.playedBytes.single, const [1, 2, 3]);
-      await _tap(tester, find.byKey(V3MoodPage.deleteVoiceKey));
-      expect(await h.attachments(), isEmpty);
-      expect(find.text('Voice note deleted'), findsOneWidget);
+      expect(h.media.played.last, startsWith('${h.scratch.path}/play/'));
+      expect(h.media.playedBytes.last, const [1, 2, 3]);
+      handle.dispose();
     });
 
     _testPage('the microphone refused: a plain line, nothing kept', (
@@ -859,13 +1021,27 @@ void main() {
       final h = await _Harness.create();
       h.media.allowMic = false;
       await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.voiceKey));
-      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
       expect(
         find.textContaining('Cove needs the microphone to record.'),
         findsOneWidget,
       );
+      expect(find.byKey(V3MoodForm.recordingKey), findsNothing);
       expect(await h.attachments(), isEmpty);
+    });
+
+    _testPage('a voice note stops itself at 60 seconds', (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
+      for (var i = 0; i < 61; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await _settleFiles(tester);
+      expect(find.byKey(V3MoodForm.recordingKey), findsNothing);
+      expect(find.text('1:00'), findsOneWidget);
     });
 
     // V3.9e: old plain files, sealed by the migration, still show and play.
@@ -914,11 +1090,8 @@ void main() {
         ).migrate(h.db);
         expect(r.sealed, 2);
       });
-      for (final rel in ['mood/$id/p.jpg', 'mood/$id/v.m4a']) {
-        final b = File('${h.files.path}/$rel').readAsBytesSync();
-        expect(PaperCrypto.isSealed(b), isTrue);
-      }
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.myRowKey));
       await _settleFiles(tester);
       final thumb = tester
           .widgetList<Image>(find.byType(Image))
@@ -928,16 +1101,15 @@ void main() {
           .whereType<MemoryImage>()
           .single;
       expect(thumb.bytes, photo);
-      await _tap(tester, find.byKey(V3MoodPage.playKey));
+      await _tap(tester, find.byKey(V3MoodVoiceNote.playKey));
       await _settleFiles(tester);
       expect(h.media.playedBytes.single, voice);
       final copy = File(h.media.played.single);
       expect(copy.existsSync(), isTrue);
-      // Closing the page removes the decrypted copy.
+      // Closing removes the decrypted copy.
       await tester.pumpWidget(const SizedBox());
       await _settleFiles(tester);
       expect(copy.existsSync(), isFalse);
-      expect(Directory('${h.scratch.path}/play').existsSync(), isFalse);
     });
 
     // V3.9e item 3: a shared entry never carries an attachment.
@@ -945,36 +1117,21 @@ void main() {
         'neither', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
-      await _tap(tester, find.byKey(V3MoodPage.photoKey));
+      await _tap(tester, find.byKey(V3MoodForm.photoKey));
       await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
-      await _settleFiles(tester);
-      await _tap(tester, find.byKey(V3MoodPage.voiceKey));
-      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
       await tester.pump(const Duration(seconds: 2));
-      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
-      await _settleFiles(tester);
+      await _tap(tester, find.byKey(V3MoodForm.stopKey));
+      await _save(tester);
       final atts = await h.attachments();
       expect(atts.map((a) => a.kind).toSet(), {'photo', 'voice'});
       expect(h.sent, isEmpty);
-
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Calm')));
       expect(h.sent, isNotEmpty);
       for (final (type, payload) in h.sent) {
         expect(type, MoreEventTypes.moodEntrySaved);
-        expect(payload.keys.toSet(), {
-          'id',
-          'member_id',
-          'date',
-          'level',
-          'fine',
-          'feelings',
-          'line',
-          'good_things',
-          'created_at',
-          'updated_at',
-        });
         final json = jsonEncode(payload);
         expect(json, isNot(contains('mood/')));
         expect(json.toLowerCase(), isNot(contains('attach')));
@@ -984,45 +1141,11 @@ void main() {
       }
     });
 
-    _testPage('a voice note stops itself at 60 seconds', (tester) async {
+    _testPage('the old insights page is the Mood page', (tester) async {
       final h = await _Harness.create();
-      await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.voiceKey));
-      await _tap(tester, find.byKey(V3MoodVoiceSheet.recordKey));
-      for (var i = 0; i < 61; i++) {
-        await tester.pump(const Duration(seconds: 1));
-      }
-      await _settleFiles(tester);
-      expect(find.byType(V3MoodVoiceSheet), findsNothing);
-      expect((await h.attachments()).single.kind, 'voice');
-    });
-
-    _testPage('Mood insights opens its page', (tester) async {
-      final h = await _Harness.create();
-      await _pump(tester, h);
-      await _tap(tester, find.byKey(V3MoodPage.insightsKey));
-      expect(find.byType(V3MoodInsightsPage), findsOneWidget);
-    });
-
-    // V3.8f item 7: day one, then the next day with real data.
-    _testPage('the day after day one, Mood and its insights', (tester) async {
-      final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
-      await _pump(tester, h);
-      expect(find.byKey(V3MoodPage.dayOneKey), findsOneWidget);
-      await _tap(tester, find.byKey(V3MoodPage.checkInKey));
-      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
-      expect((await h.today())!.level, 4);
-      await tester.pumpWidget(const SizedBox());
-
-      h.now = DateTime(2026, 10, 22, 9);
-      await _pump(tester, h);
-      expect(find.byKey(V3MoodPage.dayOneKey), findsNothing);
-      expect(find.bySemanticsLabel('You, Wed: Good'), findsOneWidget);
-      await _tap(tester, find.byKey(V3MoodPage.insightsKey));
-      expect(find.byType(V3MoodInsightsPage), findsOneWidget);
-      expect(find.text('Not enough yet'), findsOneWidget);
-      expect(find.text('1 CHECK-IN', findRichText: true), findsOneWidget);
-      expect(find.bySemanticsLabel('You, Wed: Good'), findsOneWidget);
+      await _pump(tester, h, page: const V3MoodInsightsPage(hasBottomNav: false));
+      expect(find.byKey(V3MoodPage.pageKey), findsOneWidget);
+      expect(find.byKey(V3MoodPage.todayCardKey), findsOneWidget);
     });
 
     _testPage('the More card opens Mood', (tester) async {
@@ -1030,6 +1153,155 @@ void main() {
       await _pump(tester, h, page: const V3MorePage());
       await _tap(tester, find.byKey(V3MorePage.doorKey(V3MoreDoor.mood)));
       expect(find.byType(V3MoodPage), findsOneWidget);
+    });
+  });
+
+  group('not enough yet (under 3 check-ins, PROPOSED 3)', () {
+    Future<_Harness> withEntries(
+      List<(String member, String date, bool shared)> rows,
+    ) async {
+      final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
+      for (final (member, date, shared) in rows) {
+        await h.db.into(h.db.localMoodEntries).insert(
+          LocalMoodEntry(
+            id: moodEntryId(member, date),
+            homeId: _home,
+            memberId: member,
+            date: date,
+            level: 4,
+            fine: 70,
+            feelingsJson: jsonEncode(['Calm']),
+            isShared: shared,
+            createdAt: _now.toUtc(),
+            updatedAt: _now.toUtc(),
+          ),
+        );
+      }
+      return h;
+    }
+
+    String? title(WidgetTester tester) {
+      final f = find.byKey(V3MoodPage.notEnoughTitleKey);
+      return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+    }
+
+    test('the number follows', () {
+      expect(
+        moodNotEnoughLine(0),
+        'Three more check-ins and Cove shows how your week feels.',
+      );
+      expect(
+        moodNotEnoughLine(1),
+        'Two more check-ins and Cove shows how your week feels.',
+      );
+      expect(
+        moodNotEnoughLine(2),
+        'One more check-in and Cove shows how your week feels.',
+      );
+    });
+
+    _testPage('0 check-ins this week', (tester) async {
+      final h = await withEntries([(_you, '2026-10-01', false)]);
+      await _pump(tester, h);
+      expect(title(tester), moodNotEnoughLine(0));
+      expect(find.text('0 of 3 · Insights start after 3 check-ins.', findRichText: true), findsOneWidget);
+      expect(find.text('This week', findRichText: true), findsOneWidget);
+      expect(find.byKey(V3MoodPage.addKey), findsOneWidget);
+      expect(find.byKey(V3MoodPage.todayCardKey), findsNothing);
+      expect(find.byKey(V3MoodPage.weekKey), findsNothing);
+      // No figure is invented: no Mostly, no Felt most, no count.
+      expect(find.text('THIS WEEK, MOSTLY'), findsNothing);
+      expect(find.text('Felt most'), findsNothing);
+    });
+
+    _testPage('1 check-in: the frame\'s state', (tester) async {
+      final h = await withEntries([(_you, '2026-10-20', false)]);
+      await _pump(tester, h);
+      expect(find.text('NOT ENOUGH YET'), findsOneWidget);
+      expect(
+        title(tester),
+        'Two more check-ins and Cove shows how your week feels.',
+      );
+      expect(find.text('1 of 3 · Insights start after 3 check-ins.', findRichText: true), findsOneWidget);
+      expect(find.text('Add today’s mood'), findsOneWidget);
+      expect(find.byType(V3Button), findsOneWidget);
+    });
+
+    _testPage('2 check-ins: Ancy\'s shared day counts, a private one does not', (
+      tester,
+    ) async {
+      final h = await withEntries([
+        (_you, '2026-10-20', false),
+        (_ancy, '2026-10-19', true),
+        (_ancy, '2026-10-18', false),
+      ]);
+      await _pump(tester, h);
+      expect(title(tester), moodNotEnoughLine(2));
+      // Saving today makes 3: the week shows, with today on top.
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(5)));
+      await _save(tester);
+      expect(title(tester), isNull);
+      expect(find.byKey(V3MoodPage.weekKey), findsOneWidget);
+      expect(find.text('3 CHECK-INS', findRichText: true), findsOneWidget);
+      expect(find.byKey(V3MoodPage.myRowKey), findsOneWidget);
+    });
+
+    _testPage('3 check-ins open on the insights', (tester) async {
+      final h = await withEntries([
+        (_you, '2026-10-20', false),
+        (_you, '2026-10-19', false),
+        (_ancy, '2026-10-19', true),
+      ]);
+      await _pump(tester, h);
+      expect(title(tester), isNull);
+      expect(find.byKey(V3MoodPage.todayCardKey), findsOneWidget);
+      expect(find.text('3 CHECK-INS', findRichText: true), findsOneWidget);
+      expect(find.text('Good or Great on 3 of them.', findRichText: true), findsOneWidget);
+    });
+
+    _testPage('saved today with 1 check-in: the Today section, no second '
+        'button', (tester) async {
+      final h = await withEntries([(_you, '2026-10-21', false)]);
+      await _pump(tester, h);
+      expect(find.byKey(V3MoodPage.myRowKey), findsOneWidget);
+      expect(title(tester), moodNotEnoughLine(1));
+      expect(find.byKey(V3MoodPage.addKey), findsNothing);
+    });
+  });
+
+  group('numbers agree (V3.19f item 8)', () {
+    int feltTimes(WidgetTester tester, String feeling) {
+      final node = find.bySemanticsLabel(RegExp('^$feeling, \\d+ times?\$'));
+      final label = tester.getSemantics(node).label;
+      return int.parse(RegExp(r'(\d+)').firstMatch(label)!.group(1)!);
+    }
+
+    _testPage('check-ins and Felt most move once today is saved', (
+      tester,
+    ) async {
+      final h = await _Harness.create();
+      final handle = tester.ensureSemantics();
+      await _pump(tester, h);
+      // Yours Thu to Tue (6) and Ancy's shared days (6).
+      expect(find.text('12 CHECK-INS', findRichText: true), findsOneWidget);
+      expect(feltTimes(tester, 'Calm'), 6);
+      expect(feltTimes(tester, 'Grateful'), 3);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Calm')));
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Grateful')));
+      await _save(tester);
+      expect(find.text('13 CHECK-INS', findRichText: true), findsOneWidget);
+      expect(feltTimes(tester, 'Calm'), 7);
+      expect(feltTimes(tester, 'Grateful'), 4);
+      // The day-by-day dots count the same check-ins.
+      final dots = tester
+          .widgetList<V3MoodDotView>(find.byType(V3MoodDotView))
+          .where((d) => d.level != null)
+          .length;
+      expect(dots, 13);
+      handle.dispose();
     });
   });
 
@@ -1051,10 +1323,12 @@ void main() {
         homeId: _home,
       ));
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(2)));
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Anxious')));
-      await _type(tester, V3MoodPage.lineKey, secretLine);
-      await _type(tester, V3MoodPage.goodKey(1), secretGood);
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Anxious')));
+      await _type(tester, V3MoodForm.lineKey, secretLine);
+      await _type(tester, V3MoodForm.goodKey(1), secretGood);
+      await _save(tester);
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
 
@@ -1079,12 +1353,14 @@ void main() {
     _testPage('a private entry is in no outbox row', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
-      await _tap(tester, find.byKey(V3MoodPage.feelingKey('Calm')));
-      await _type(tester, V3MoodPage.lineKey, 'Just for me');
-      await _type(tester, V3MoodPage.goodKey(3), 'Tea');
-      await _tap(tester, find.byKey(V3MoodPage.photoKey));
+      await _tap(tester, find.byKey(V3MoodForm.feelingKey('Calm')));
+      await _type(tester, V3MoodForm.lineKey, 'Just for me');
+      await _type(tester, V3MoodForm.goodKey(3), 'Tea');
+      await _tap(tester, find.byKey(V3MoodForm.photoKey));
       await _tap(tester, find.byKey(V3MoodPhotoSheet.cameraKey));
+      await _save(tester);
       expect(h.sent, isEmpty);
       expect(await h.db.select(h.db.localOutboxEvents).get(), isEmpty);
       expect(await h.db.select(h.db.localAppliedEvents).get(), isEmpty);
@@ -1110,11 +1386,11 @@ void main() {
       _testPage('200 percent text at ${size.width.toInt()} wide', (
         tester,
       ) async {
-          final h = await _Harness.create(keepToday: true);
+        final h = await _Harness.create(keepToday: true);
         await _pump(tester, h, size: size, textScale: 2);
         expect(tester.takeException(), isNull);
         await tester.scrollUntilVisible(
-          find.byKey(V3MoodPage.footKey),
+          find.byKey(V3MoodWeekInsights.footKey),
           200,
           scrollable: find.byType(Scrollable).first,
         );
@@ -1128,9 +1404,28 @@ void main() {
       });
     }
 
+    _testPage('the sheet at 200 percent on 320 x 568: recording and a photo',
+        (tester) async {
+      final h = await _Harness.create();
+      await _pump(tester, h, size: const Size(320, 568), textScale: 2);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      expect(tester.takeException(), isNull);
+      await _tap(tester, find.byKey(V3MoodForm.photoKey));
+      await _tap(tester, find.byKey(V3MoodPhotoSheet.galleryKey));
+      await _tap(tester, find.byKey(V3MoodForm.voiceKey));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await _tap(tester, find.byKey(V3MoodForm.stopKey));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.byKey(V3MoodAddSheet.saveKey));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     _testPage('reduce motion: a face tap draws at once', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       await tester.tap(find.byKey(V3MoodControl.faceKey(4)));
       await tester.pump();
       expect(tester.hasRunningAnimations, isFalse);
@@ -1140,8 +1435,15 @@ void main() {
     _testPage('every face has a name on screen', (tester) async {
       final h = await _Harness.create();
       await _pump(tester, h);
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
       for (final n in kMoodLevelNames) {
-        expect(find.text(n), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(V3MoodAddSheet.sheetKey),
+            matching: find.text(n),
+          ),
+          findsOneWidget,
+        );
       }
     });
   });

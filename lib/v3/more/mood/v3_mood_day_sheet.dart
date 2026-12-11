@@ -12,71 +12,95 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../time/habits/habits_data.dart' show formatDayMonth;
 import '../../widgets/v3_widgets.dart';
+import '../files/file_transfer_line.dart';
+import '../files/file_transfers.dart' show FileTransferDirection;
 import 'mood_data.dart';
+import 'mood_form.dart';
 import 'mood_providers.dart';
 import 'v3_mood_widgets.dart';
 
-/// One mood day as a short item sheet over Mood (V3.14c; Figma `692:43826`
-/// "Cove · More · Mood · Today (view, Edit on top) · sheet", prototype
-/// `wave7.js` `SCREENS.moodEntry`, `wave8.js` `IV.moodEntry`).
+/// One mood day as a short item sheet over Mood (V3.14c, `V3.19f`; Figma
+/// `692:43826` "Cove · More · Mood · Today (view, Edit on top) · sheet",
+/// prototype `wave7.js` `SCREENS.moodEntry`).
 ///
 /// - **View:** "Today" (or the day), its date and who sees it, the face and
-///   its word, the ruler, the feelings, the day in a line, the three good
-///   things, your partner's shared day under yours today, and who can change
-///   it. Read only.
-/// - **Pencil:** only on your own entry for today (a past day stays read only,
-///   V3.8e). It turns the sheet into the check-in form under
-///   Cancel · Edit today · Save; Save writes the entry once and lands on the
-///   view with "Saved changes". A photo or voice note is added on the Mood
-///   page itself.
+///   its word, the ruler, the feelings, the day in a line, the photo and the
+///   voice note, the three good things, your partner's shared day under yours
+///   today, and who can change it.
+/// - **Yours, today:** Edit on top turns the sheet into the check-in form
+///   (the same form as Add today's mood) under Cancel · Edit today · Save,
+///   and the form ends with **Delete today's mood**. A past day stays read
+///   only (V3.8e).
+/// - **Your partner's day** is read only: no Edit.
 abstract final class V3MoodDaySheet {
   static const ValueKey<String> viewKey = ValueKey<String>('v3_mood_day_view');
   static const ValueKey<String> editKey = ValueKey<String>('v3_mood_day_edit');
   static const ValueKey<String> formKey = ValueKey<String>('v3_mood_day_form');
-  static const ValueKey<String> lineKey = ValueKey<String>('v3_mood_day_line');
-  static ValueKey<String> goodKey(int position) =>
-      ValueKey<String>('v3_mood_day_good_$position');
-  static ValueKey<String> feelingKey(String f) =>
-      ValueKey<String>('v3_mood_day_feeling_$f');
+  static const ValueKey<String> deleteKey = ValueKey<String>(
+    'v3_mood_day_delete',
+  );
 
   static V3ItemPage page({
     required DateTime day,
     required DateTime today,
     required bool canEdit,
+    bool mine = true,
+    Future<bool> Function()? onDelete,
   }) {
     final isToday = moodDay(day) == moodDay(today);
     final title = isToday ? 'Today' : formatDayMonth(day);
     return V3ItemPage(
-      id: 'mood:${moodDateKey(day)}',
+      id: 'mood:${mine ? 'mine' : 'partner'}:${moodDateKey(day)}',
       name: title,
       editTitle: isToday ? 'Edit today' : 'Edit $title',
       editKey: editKey,
-      view: (_) => V3MoodDayView(day: moodDay(day)),
-      edit: canEdit && isToday
-          ? (_, form) => _V3MoodDayForm(day: moodDay(day), form: form)
+      view: (_) => V3MoodDayView(day: moodDay(day), mine: mine),
+      edit: mine && canEdit && isToday
+          ? (_, form) => _V3MoodDayForm(
+              day: moodDay(day),
+              form: form,
+              onDelete: onDelete,
+            )
           : null,
     );
   }
 
-  /// Opens [day] over Mood. The pencil shows only when [canEdit] and [day]
-  /// is today.
+  /// Opens [day] over Mood: yours ([mine]) or your partner's (read only).
+  /// Edit shows only when [canEdit], [mine] and [day] is today.
   static Future<void> show(
     BuildContext context, {
     required DateTime day,
     required DateTime today,
     required bool canEdit,
-  }) =>
-      V3ItemSheet.open(
-        context,
-        page(day: day, today: today, canEdit: canEdit),
-      );
+    bool mine = true,
+    Future<bool> Function()? onDelete,
+  }) => V3ItemSheet.open(
+    context,
+    page(
+      day: day,
+      today: today,
+      canEdit: canEdit,
+      mine: mine,
+      onDelete: onDelete,
+    ),
+  );
 }
 
-/// The read-only day (692:44041).
+/// The read-only day (692:43826).
 class V3MoodDayView extends ConsumerWidget {
+  static const ValueKey<String> voiceKey = ValueKey<String>(
+    'v3_mood_day_voice',
+  );
+  static const ValueKey<String> photoKey = ValueKey<String>(
+    'v3_mood_day_photo',
+  );
+
   final DateTime day;
 
-  const V3MoodDayView({super.key, required this.day});
+  /// Your day, or your partner's shared one.
+  final bool mine;
+
+  const V3MoodDayView({super.key, required this.day, this.mine = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -85,15 +109,23 @@ class V3MoodDayView extends ConsumerWidget {
     final key = moodDateKey(day);
     final isToday = day == today;
     final entries = ref.watch(v3MoodEntriesProvider).value ?? const [];
-    final mine = entries
-        .where((e) => e.memberId == people.viewerId && e.date == key)
+    final memberId = mine ? people.viewerId : people.partnerId;
+    final entry = entries
+        .where(
+          (e) =>
+              e.memberId == memberId &&
+              e.date == key &&
+              (mine || (e.isShared && moodHasLevel(e.level))),
+        )
         .firstOrNull;
+    final entryId = moodEntryId(memberId ?? '', key);
     final goods =
-        ref
-            .watch(v3MoodGoodThingsProvider(moodEntryId(people.viewerId, key)))
-            .value ??
+        ref.watch(v3MoodGoodThingsProvider(entryId)).value ??
         const <LocalGoodThing>[];
-    final partnerDay = isToday && people.hasPartner
+    final attachments =
+        ref.watch(v3MoodAttachmentsProvider(entryId)).value ??
+        const <LocalMoodAttachment>[];
+    final partnerDay = mine && isToday && people.hasPartner
         ? entries
               .where(
                 (e) =>
@@ -108,8 +140,9 @@ class V3MoodDayView extends ConsumerWidget {
     final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
     final title = isToday ? 'Today' : formatDayMonth(day);
     final dateText = formatDayMonth(day);
+    final person = mine ? people.viewer : people.partner;
 
-    if (mine == null) {
+    if (entry == null) {
       return Column(
         key: V3MoodDaySheet.viewKey,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,13 +164,22 @@ class V3MoodDayView extends ConsumerWidget {
       );
     }
 
-    final shared = mine.isShared && moodHasLevel(mine.level);
-    final feelings = orderedMoodFeelings(decodeMoodFeelings(mine.feelingsJson));
+    final shared = entry.isShared && moodHasLevel(entry.level);
+    final feelings = orderedMoodFeelings(
+      decodeMoodFeelings(entry.feelingsJson),
+    );
     final goodLines = [
       for (final g in [...goods]..sort((a, b) => a.position - b.position))
         if (g.body.trim().isNotEmpty) g.body.trim(),
     ];
-    final line = mine.line?.trim() ?? '';
+    final line = entry.line?.trim() ?? '';
+    final photo = attachments.where((a) => a.kind == 'photo').firstOrNull;
+    final voice = attachments.where((a) => a.kind == 'voice').firstOrNull;
+    final home = ref.watch(activeHomeIdProvider) ?? '';
+    // Prototype `SCREENS.moodEntry`: "<date> · Ancy’s, read only".
+    final sub = mine
+        ? '$dateText · ${moodShareWords(shared: shared, partnerName: people.partnerName)}'
+        : '$dateText · ${people.partnerName}’s, read only';
 
     return Column(
       key: V3MoodDaySheet.viewKey,
@@ -159,32 +201,28 @@ class V3MoodDayView extends ConsumerWidget {
                   ),
                   const SizedBox(height: V3Space.xs),
                   V3InlineMonoText(
-                    text:
-                        '$dateText · ${moodShareWords(shared: shared, partnerName: people.partnerName)}',
-                    proseStyle: V3Text.small.copyWith(
-                      color: V3Colors.graphite,
-                    ),
+                    text: sub,
+                    proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
                   ),
                 ],
               ),
             ),
-            V3AvatarStack(people: [people.viewer], size: V3AvatarSize.s32),
+            if (person != null)
+              V3AvatarStack(people: [person], size: V3AvatarSize.s32),
           ],
         ),
-        if (moodHasLevel(mine.level)) ...[
+        if (moodHasLevel(entry.level)) ...[
           const SizedBox(height: V3Space.lg),
-          _Hero(level: mine.level),
+          _Hero(level: entry.level),
           const SizedBox(height: V3Space.cardPadding),
-          V3MoodRuler(fine: mine.fine),
+          V3MoodRuler(fine: entry.fine),
         ],
         if (feelings.isNotEmpty) ...[
           const SizedBox(height: V3Space.cardPadding),
           Wrap(
             spacing: V3Space.sm,
             runSpacing: V3Space.sm,
-            children: [
-              for (final f in feelings) _FeelingPill(f),
-            ],
+            children: [for (final f in feelings) _FeelingPill(f)],
           ),
         ],
         const SizedBox(height: V3Space.lg),
@@ -207,11 +245,36 @@ class V3MoodDayView extends ConsumerWidget {
           color: V3Colors.line,
           child: SizedBox(height: V3Size.hairline, width: double.infinity),
         ),
+        // `V3.18i`: each file says how its trip went, under it; theirs still
+        // coming says "On its way".
+        if (photo != null) ...[
+          const SizedBox(height: V3Space.gridGap),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: V3MinTapArea(
+              key: V3MoodDayView.photoKey,
+              child: V3MoodPhotoThumb(
+                attachment: photo,
+                vault: ref.read(v3MoodFileVaultProvider),
+                homeId: home,
+              ),
+            ),
+          ),
+          V3FileTransferLineFor(parentId: entry.id, fileIds: {photo.id}),
+        ],
+        if (voice != null) ...[
+          const SizedBox(height: V3Space.gridGap),
+          V3MoodVoiceNote(key: V3MoodDayView.voiceKey, saved: voice),
+          V3FileTransferLineFor(parentId: entry.id, fileIds: {voice.id}),
+        ],
+        if (!mine)
+          V3FileTransferLineFor(
+            parentId: entry.id,
+            excludeFileIds: {for (final a in attachments) a.id},
+            direction: FileTransferDirection.down,
+          ),
         const SizedBox(height: V3Space.lg),
-        Semantics(
-          header: true,
-          child: Text('THREE GOOD THINGS', style: caps),
-        ),
+        Semantics(header: true, child: Text('THREE GOOD THINGS', style: caps)),
         const SizedBox(height: V3Space.xs),
         if (goodLines.isEmpty)
           Padding(
@@ -265,7 +328,10 @@ class V3MoodDayView extends ConsumerWidget {
         ],
         const SizedBox(height: V3Space.cardPadding),
         Text(
-          shared
+          !mine
+              // Prototype `SCREENS.moodEntry`.
+              ? 'Only ${people.partnerName} can change this.'
+              : shared
               // Figma 692:44140.
               ? 'Only you two see this. ${people.partnerName} can’t change it.'
               : moodFootLine(todayShared: false),
@@ -331,7 +397,9 @@ class _PartnerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final feelings = orderedMoodFeelings(decodeMoodFeelings(entry.feelingsJson));
+    final feelings = orderedMoodFeelings(
+      decodeMoodFeelings(entry.feelingsJson),
+    );
     final line = entry.line?.trim() ?? '';
     final meta = [
       if (feelings.isNotEmpty) feelings.join(', '),
@@ -381,160 +449,87 @@ class _PartnerRow extends StatelessWidget {
   }
 }
 
-/// The check-in form inside the day's sheet (prototype `SHEETS.addMood` in
-/// edit mode). Saves once, on the bar's Save.
-// NO-FRAME: no Figma frame for Edit today; the fields and their order follow
-// the Mood page's check-in, under the item sheet's bar.
+/// Edit today inside the day's sheet: the same form as Add today's mood
+/// (prototype `SHEETS.addMood` in edit mode), saved once by the bar's Save,
+/// ending with **Delete today's mood** (entry 33).
 class _V3MoodDayForm extends ConsumerStatefulWidget {
   final DateTime day;
   final V3ItemForm form;
+  final Future<bool> Function()? onDelete;
 
-  const _V3MoodDayForm({required this.day, required this.form});
+  const _V3MoodDayForm({required this.day, required this.form, this.onDelete});
 
   @override
   ConsumerState<_V3MoodDayForm> createState() => _V3MoodDayFormState();
 }
 
 class _V3MoodDayFormState extends ConsumerState<_V3MoodDayForm> {
-  final TextEditingController _line = TextEditingController();
-  final List<TextEditingController> _goods = List.generate(
-    3,
-    (_) => TextEditingController(),
-  );
-  MoodDraft? _initial;
-  MoodDraft? _draft;
+  MoodFormController? _c;
   LocalMoodEntry? _entry;
   bool _saving = false;
 
   @override
   void dispose() {
-    _line.dispose();
-    for (final c in _goods) {
-      c.dispose();
-    }
+    _c?.discard();
+    _c?.dispose();
     super.dispose();
   }
 
-  bool get _changed {
-    final a = _initial, b = _draft;
-    if (a == null || b == null) return false;
-    return a.level != b.level ||
-        a.fine != b.fine ||
-        a.line != b.line ||
-        a.feelings.join('|') != b.feelings.join('|') ||
-        a.goodThings.join('|') != b.goodThings.join('|');
-  }
-
   Future<void> _save() async {
-    final draft = _draft;
+    final c = _c;
     final entry = _entry;
-    final home = ref.read(activeHomeIdProvider);
-    if (draft == null || entry == null || home == null || _saving) return;
+    if (c == null || entry == null || _saving) return;
     _saving = true;
-    final row = draft.toEntry(
-      homeId: home,
+    final ok = await saveMoodForm(
+      ref,
+      c,
       memberId: entry.memberId,
       dateKey: entry.date,
       createdAt: entry.createdAt,
-      now: DateTime.now().toUtc(),
     );
-    try {
-      await ref
-          .read(v3MoodWriterProvider)
-          .saveMoodEntry(row, goodThings: draft.goodThings);
-    } catch (_) {
-      // Never log the entry: it is private.
-      _saving = false;
-      return;
-    }
-    if (!mounted) return;
-    widget.form.toastHost?.show(
-      const CoveToastEntry(message: 'Saved changes'),
-    );
+    _saving = false;
+    if (!ok || !mounted) return;
+    widget.form.toastHost?.show(const CoveToastEntry(message: 'Saved changes'));
     widget.form.saved();
   }
 
-  void _set(MoodDraft next) => setState(() => _draft = next);
-
-  Widget _field({
-    required Key key,
-    required TextEditingController controller,
-    required String hint,
-    required String label,
-    required ValueChanged<String> onChanged,
-    Widget? leading,
-  }) => Container(
-    constraints: const BoxConstraints(minHeight: V3Size.sectionHeight),
-    decoration: const BoxDecoration(
-      border: Border(
-        bottom: BorderSide(color: V3Colors.line, width: V3Size.hairline),
-      ),
-    ),
-    child: Row(
-      children: [
-        if (leading != null) ExcludeSemantics(child: leading),
-        Expanded(
-          child: V3MinTapArea(
-            child: Semantics(
-              label: label,
-              child: TextField(
-                key: key,
-                controller: controller,
-                onChanged: onChanged,
-                minLines: 1,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                style: V3Text.secondary.copyWith(color: V3Colors.ink),
-                cursorColor: V3Colors.burnt,
-                decoration: InputDecoration(
-                  isDense: true,
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  hintText: hint,
-                  hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: V3Space.sheetTopPadding,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+  Future<void> _delete() async {
+    final onDelete = widget.onDelete;
+    if (onDelete == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (await onDelete() && mounted) widget.form.closeSheet();
+  }
 
   @override
   Widget build(BuildContext context) {
     final people = ref.watch(v3MoodPeopleProvider);
     final key = moodDateKey(widget.day);
+    final entryId = moodEntryId(people.viewerId, key);
     final entries = ref.watch(v3MoodEntriesProvider).value;
-    final goodsAsync = ref.watch(
-      v3MoodGoodThingsProvider(moodEntryId(people.viewerId, key)),
-    );
-    if (_draft == null && entries != null && goodsAsync.hasValue) {
+    final goodsAsync = ref.watch(v3MoodGoodThingsProvider(entryId));
+    final filesAsync = ref.watch(v3MoodAttachmentsProvider(entryId));
+    if (_c == null &&
+        entries != null &&
+        goodsAsync.hasValue &&
+        filesAsync.hasValue) {
       _entry = entries
           .where((e) => e.memberId == people.viewerId && e.date == key)
           .firstOrNull;
-      final d = _entry == null
-          ? const MoodDraft()
-          : MoodDraft.fromEntry(_entry!, goodsAsync.value!);
-      _initial = d;
-      _draft = d;
-      _line.text = d.line;
-      for (var i = 0; i < 3; i++) {
-        _goods[i].text = d.goodThings[i];
-      }
+      final files = filesAsync.value!;
+      _c = MoodFormController(
+        initial: _entry == null
+            ? const MoodDraft()
+            : MoodDraft.fromEntry(_entry!, goodsAsync.value!),
+        savedPhoto: files.where((a) => a.kind == 'photo').firstOrNull,
+        savedVoice: files.where((a) => a.kind == 'voice').firstOrNull,
+      );
     }
-    final draft = _draft;
-    widget.form.isChanged = () => _changed;
-    widget.form.setSave(draft == null || _entry == null ? null : _save);
-    if (draft == null) return const SizedBox.shrink();
+    final c = _c;
+    widget.form.isChanged = () => c?.changed ?? false;
+    widget.form.setSave(c == null || _entry == null ? null : _save);
+    if (c == null) return const SizedBox.shrink();
 
-    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
-    final shared = draft.shared && draft.hasLevel;
+    final shared = c.draft.shared && c.draft.hasLevel;
     return Padding(
       key: V3MoodDaySheet.formKey,
       padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
@@ -550,74 +545,15 @@ class _V3MoodDayFormState extends ConsumerState<_V3MoodDayForm> {
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.pickerGap),
-          V3MoodControl(
-            level: draft.level,
-            fine: draft.fine,
-            onChanged: (l, f) => _set(draft.copyWith(level: l, fine: f)),
-          ),
-          const SizedBox(height: V3Space.cardPadding),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: V3Space.sm,
-            children: [
-              for (final f in kMoodFeelings)
-                V3Chip(
-                  key: V3MoodDaySheet.feelingKey(f),
-                  label: f,
-                  variant: V3ChipVariant.filter,
-                  selected: draft.feelings.contains(f),
-                  onSelected: (on) => _set(
-                    draft.copyWith(
-                      feelings: on
-                          ? orderedMoodFeelings([...draft.feelings, f])
-                          : [
-                              for (final x in draft.feelings)
-                                if (x != f) x,
-                            ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: V3Space.lg),
-          Semantics(
-            header: true,
-            child: Text('TODAY IN A LINE', style: caps),
-          ),
-          _field(
-            key: V3MoodDaySheet.lineKey,
-            controller: _line,
-            hint: 'Start writing',
-            label: 'Today in a line',
-            onChanged: (v) => _set(_draft!.copyWith(line: v)),
-          ),
-          const SizedBox(height: V3Space.lg),
-          Semantics(
-            header: true,
-            child: Text('THREE GOOD THINGS', style: caps),
-          ),
-          for (var i = 0; i < 3; i++)
-            _field(
-              key: V3MoodDaySheet.goodKey(i + 1),
-              controller: _goods[i],
-              hint: 'Add one',
-              label: 'Good thing ${i + 1}',
-              leading: SizedBox(
-                width: V3Space.md,
-                child: Text(
-                  '${i + 1}',
-                  style: V3Text.monoSmall.copyWith(
-                    color: V3Colors.graphite,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-              ),
-              onChanged: (v) {
-                final g = [..._draft!.goodThings];
-                g[i] = v;
-                _set(_draft!.copyWith(goodThings: g));
-              },
+          V3MoodForm(controller: c, shared: shared),
+          if (widget.onDelete != null && _entry != null) ...[
+            const SizedBox(height: V3Space.lg),
+            V3DeleteLink(
+              buttonKey: V3MoodDaySheet.deleteKey,
+              label: 'Delete today’s mood',
+              onPressed: () => unawaited(_delete()),
             ),
+          ],
         ],
       ),
     );
@@ -632,31 +568,31 @@ class _FeelingPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-        decoration: CoveShape.decoration(
-          V3Radius.chip,
-          color: V3Colors.ink,
-          smoothing: V3Radius.smoothing,
+    decoration: CoveShape.decoration(
+      V3Radius.chip,
+      color: V3Colors.ink,
+      smoothing: V3Radius.smoothing,
+    ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: V3Space.cardPadding,
+          vertical: V3Space.xs,
         ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: V3Size.chipHeight),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: V3Space.cardPadding,
-              vertical: V3Space.xs,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: V3Text.pill.copyWith(
+                color: V3Colors.paper,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: V3Text.pill.copyWith(
-                    color: V3Colors.paper,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

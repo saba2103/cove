@@ -77,9 +77,9 @@ class MoodFileUploads {
     LocalMoodAttachment a,
     MoreWriter writer,
   ) async {
-    final entry = await (db.select(db.localMoodEntries)
-          ..where((t) => t.id.equals(a.entryId)))
-        .getSingleOrNull();
+    final entry = await (db.select(
+      db.localMoodEntries,
+    )..where((t) => t.id.equals(a.entryId))).getSingleOrNull();
     if (entry == null || entry.memberId != viewerId()) return;
     await writer.fileRemoved(
       owner: FileTransferOwner.mood,
@@ -92,9 +92,9 @@ class MoodFileUploads {
   /// Queues every attachment of [entryId] when it is the viewer's and
   /// shared. Returns how many were queued (refused ones included).
   Future<int> queueEntry(String entryId) async {
-    final entry = await (db.select(db.localMoodEntries)
-          ..where((t) => t.id.equals(entryId)))
-        .getSingleOrNull();
+    final entry = await (db.select(
+      db.localMoodEntries,
+    )..where((t) => t.id.equals(entryId))).getSingleOrNull();
     if (entry == null || !entry.isShared || entry.memberId != viewerId()) {
       return 0;
     }
@@ -135,10 +135,11 @@ class MoodFileUploads {
     try {
       await vault?.migrate(db);
     } catch (_) {}
-    final entries = await (db.select(db.localMoodEntries)
-          ..where((t) =>
-              t.isShared.equals(true) & t.memberId.equals(viewerId())))
-        .get();
+    final entries =
+        await (db.select(db.localMoodEntries)..where(
+              (t) => t.isShared.equals(true) & t.memberId.equals(viewerId()),
+            ))
+            .get();
     final dir = await root();
     if (dir == null) return false;
     var plainLeft = false;
@@ -166,10 +167,9 @@ class MoodFileUploads {
     final f = moreFileAt(dir, rel);
     try {
       if (!await f.exists()) return null;
-      final head = await f.openRead(0, PaperCrypto.overhead).fold<List<int>>(
-            <int>[],
-            (a, b) => a..addAll(b),
-          );
+      final head = await f
+          .openRead(0, PaperCrypto.overhead)
+          .fold<List<int>>(<int>[], (a, b) => a..addAll(b));
       if (!PaperCrypto.isSealed(head)) return null;
       return await f.length();
     } catch (_) {
@@ -220,11 +220,13 @@ class MoodFileDownloads {
       // bytes were on the way.
       final e = await _entry(facts.parentId);
       if (e == null) return _missing(facts.parentId);
-      final still = await (db.select(db.localFileTransfers)
-            ..where((t) =>
-                t.fileId.equals(row.fileId) &
-                t.direction.equals(FileTransferDirection.down)))
-          .getSingleOrNull();
+      final still =
+          await (db.select(db.localFileTransfers)..where(
+                (t) =>
+                    t.fileId.equals(row.fileId) &
+                    t.direction.equals(FileTransferDirection.down),
+              ))
+              .getSingleOrNull();
       if (!e.isShared ||
           still == null ||
           await db.isTombstoned(fileTombstoneId(facts.fileId))) {
@@ -232,19 +234,23 @@ class MoodFileDownloads {
       }
       // One photo and one voice note per entry, as on the author's phone:
       // the newer file takes the place of the one it replaced.
-      final old = await (db.select(db.localMoodAttachments)
-            ..where((t) =>
-                t.entryId.equals(e.id) &
-                t.kind.equals(kind) &
-                t.id.equals(facts.fileId).not()))
-          .get();
+      final old =
+          await (db.select(db.localMoodAttachments)..where(
+                (t) =>
+                    t.entryId.equals(e.id) &
+                    t.kind.equals(kind) &
+                    t.id.equals(facts.fileId).not(),
+              ))
+              .get();
       for (final o in old) {
         replaced.add(o.localPath);
-        await (db.delete(db.localMoodAttachments)
-              ..where((t) => t.id.equals(o.id)))
-            .go();
+        await (db.delete(
+          db.localMoodAttachments,
+        )..where((t) => t.id.equals(o.id))).go();
       }
-      await db.into(db.localMoodAttachments).insert(
+      await db
+          .into(db.localMoodAttachments)
+          .insert(
             LocalMoodAttachment(
               id: facts.fileId,
               entryId: e.id,
@@ -269,12 +275,12 @@ class MoodFileDownloads {
   /// An entry that is not here: withdrawn (its file goes) or not come yet.
   Future<FilePlaced> _missing(String entryId) async =>
       await db.isTombstoned(moodEntryTombstoneId(entryId))
-          ? FilePlaced.dropped
-          : FilePlaced.notYet;
+      ? FilePlaced.dropped
+      : FilePlaced.notYet;
 
-  Future<LocalMoodEntry?> _entry(String id) => (db.select(db.localMoodEntries)
-        ..where((t) => t.id.equals(id)))
-      .getSingleOrNull();
+  Future<LocalMoodEntry?> _entry(String id) => (db.select(
+    db.localMoodEntries,
+  )..where((t) => t.id.equals(id))).getSingleOrNull();
 }
 
 /// The engine's placer for both owners: papers (`V3.18f`) and mood
@@ -284,5 +290,5 @@ FilePlacer fileSyncPlacer({
   required FilePlacer mood,
 }) =>
     (row, facts, rel) => row.owner == FileTransferOwner.mood
-        ? mood(row, facts, rel)
-        : paper(row, facts, rel);
+    ? mood(row, facts, rel)
+    : paper(row, facts, rel);

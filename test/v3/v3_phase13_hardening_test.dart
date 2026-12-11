@@ -51,7 +51,7 @@ const Map<String, List<String>> _headers = {
   'v3_all_loans_page': ['Back', 'All loans'],
   'v3_close_early_page': ['Back', 'Close early', 'Tick what you could pay off.'],
   'v3_rest_days_page': ['Back', 'One miss is fine'],
-  'v3_mood_insights': ['Back', 'Mood insights', 'Last 7 days · with Ancy'],
+  'v3_mood_insights': ['Back', 'Mood', 'Wed 21 Oct', 'View, Together'],
 };
 
 /// The round + of each page, and its name (V3.13e: ink on white).

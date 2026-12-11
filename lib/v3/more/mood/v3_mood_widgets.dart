@@ -381,7 +381,8 @@ class V3MoodDotView extends StatelessWidget {
       ),
     );
     // Rows are 36 apart (prototype `.w2-mrow`); a tappable dot still gets
-    // the 48 target without moving the rows.
+    // the 48 target without moving the rows. An inert dot keeps the same
+    // area so the screen reader still reads a row Thu to today.
     final cell = Semantics(
       label: semanticLabel,
       button: onTap != null,
@@ -397,7 +398,7 @@ class V3MoodDotView extends StatelessWidget {
         ),
       ),
     );
-    return onTap == null ? cell : V3MinTapArea(child: cell);
+    return V3MinTapArea(child: cell);
   }
 }
 
@@ -415,6 +416,9 @@ class V3MoodWeekView extends StatelessWidget {
   /// Opens one of your days as a sheet (V3.14c). Null to make dots inert.
   final ValueChanged<DateTime>? onOpenDay;
 
+  /// Opens one of your partner's shared days, read only (`V3.19f`).
+  final ValueChanged<DateTime>? onOpenPartnerDay;
+
   /// 22 on the check-in, 26 on Mood insights ("Day by day").
   final double dotSize;
 
@@ -430,6 +434,7 @@ class V3MoodWeekView extends StatelessWidget {
     required this.viewer,
     required this.partner,
     this.onOpenDay,
+    this.onOpenPartnerDay,
     this.dotSize = V3MoodDotView.size,
     this.rowHeight = V3MoodDotView.rowHeight,
     this.showViewer = true,
@@ -499,9 +504,12 @@ class V3MoodWeekView extends StatelessWidget {
                         ? 'no check-in'
                         : 'not shared'}',
                 // V3.14c: today opens too (its view has the pencil).
-                onTap: mine && onOpenDay != null && dots[i].level != null
-                    ? () => onOpenDay!(dots[i].day)
-                    : null,
+                onTap: dots[i].level == null
+                    ? null
+                    : switch ((mine ? onOpenDay : onOpenPartnerDay)) {
+                        final open? => () => open(dots[i].day),
+                        null => null,
+                      },
               ),
           ]),
         ],

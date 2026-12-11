@@ -54,9 +54,9 @@ class MoodFileVault {
     MoreFilesRoot? root,
     MoodScratchRoot? scratch,
     Uint8List Function(Uint8List key, Uint8List plain)? sealer,
-  })  : root = root ?? defaultMoreFilesRoot,
-        scratch = scratch ?? defaultMoodScratchRoot,
-        sealer = sealer ?? PaperCrypto.seal;
+  }) : root = root ?? defaultMoreFilesRoot,
+       scratch = scratch ?? defaultMoodScratchRoot,
+       sealer = sealer ?? PaperCrypto.seal;
 
   /// Smaller files seal and open in place; an isolate costs more than that.
   static const int _inlineLimit = 64 * 1024;
@@ -158,7 +158,11 @@ class MoodFileVault {
   }) async {
     try {
       if (!await recorded.exists()) return false;
-      return await write(homeId: homeId, rel: rel, bytes: await recorded.readAsBytes());
+      return await write(
+        homeId: homeId,
+        rel: rel,
+        bytes: await recorded.readAsBytes(),
+      );
     } finally {
       await _deleteQuietly(recorded);
     }
@@ -176,10 +180,12 @@ class MoodFileVault {
   /// times.
   Future<MoodMigrationResult> migrate(AppDatabase db) async {
     var sealed = 0, already = 0, failed = 0;
-    final rows = await db.customSelect(
-      'SELECT a.local_path AS p, e.home_id AS h FROM local_mood_attachments a '
-      'JOIN local_mood_entries e ON e.id = a.entry_id;',
-    ).get();
+    final rows = await db
+        .customSelect(
+          'SELECT a.local_path AS p, e.home_id AS h FROM local_mood_attachments a '
+          'JOIN local_mood_entries e ON e.id = a.entry_id;',
+        )
+        .get();
     for (final r in rows) {
       final file = await _file(r.data['p'].toString());
       if (file == null || !await file.exists()) continue;
@@ -205,7 +211,11 @@ class MoodFileVault {
         failed++;
       }
     }
-    return MoodMigrationResult(sealed: sealed, alreadySealed: already, failed: failed);
+    return MoodMigrationResult(
+      sealed: sealed,
+      alreadySealed: already,
+      failed: failed,
+    );
   }
 
   static Future<void> _deleteQuietly(File f) async {

@@ -17,6 +17,7 @@ import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
+import 'package:cove/v3/more/mood/v3_mood_widgets.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:drift/drift.dart' show Value;
@@ -440,12 +441,20 @@ void main() {
       tester,
     ) async {
       final h = tester.ensureSemantics();
-      await _pumpSurface(tester, byId('v3_mood_page'), size: tall);
-      final nodes = _nodes(tester);
-      final control = nodes.where((n) => n.label == 'How was today?').toList();
-      expect(control, hasLength(1));
-      final d = control.single.getSemanticsData();
-      expect(d.flagsCollection.isSlider, isTrue);
+      // V3.19f: the control lives on Add today's mood.
+      await _pumpSurface(tester, byId('v3_mood_add_sheet'), size: tall);
+      SemanticsData control() => _nodes(tester)
+          .singleWhere(
+            (n) =>
+                n.label == 'How was today?' &&
+                n.getSemanticsData().flagsCollection.isSlider,
+          )
+          .getSemanticsData();
+      // Nothing chosen yet still reads as the control, with a word.
+      expect(control().value, 'Not chosen');
+      await tester.tap(find.byKey(V3MoodControl.faceKey(4)));
+      await tester.pumpAndSettle();
+      final d = control();
       expect(d.value, 'Good, 70 out of 100');
       expect(d.increasedValue, 'Good, 75 out of 100');
       expect(d.decreasedValue, 'Good, 65 out of 100');
@@ -453,41 +462,29 @@ void main() {
       expect(d.hasAction(SemanticsAction.decrease), isTrue);
       expect(d.hasAction(SemanticsAction.customAction), isTrue);
       // No face or ruler is a node of its own.
+      final nodes = _nodes(tester);
       for (final word in ['Low', 'Meh', 'Okay', 'Good', 'Great']) {
         expect(nodes.where((n) => n.label == word), isEmpty, reason: word);
       }
-      // Nothing chosen yet still reads as the control, with a word.
-      await _pumpSurface(tester, byId('v3_mood_page_not_yet'), size: tall);
-      final empty = _nodes(
-        tester,
-      ).singleWhere((n) => n.label == 'How was today?').getSemanticsData();
-      expect(empty.value, 'Not chosen');
       h.dispose();
     });
 
-    testWidgets('Mood: the order down the page, the fields named, the week '
-        'dots one row at a time, Thu to today', (tester) async {
+    testWidgets('Mood: the order down the page, the week dots one row at a '
+        'time, Thu to today', (tester) async {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_mood_page'), size: tall);
       final labels = _traversal(tester);
+      // V3.19f: the page opens on insights, today on top.
       _expectInOrder(labels, [
         _is('Back'),
         _is('Mood'),
-        _is('Saved'),
-        _is('Shared with Ancy'),
-        _is('How was today?'),
-        _is('Calm'),
-        _is('Ancy felt calm and grateful today.'),
-        // The field: its name, then its hint, as one node.
-        _is('Today in a line\nStart writing'),
-        _is('Add a photo'),
-        _is('Record a voice note'),
-        _is('Good thing 1\nAdd one'),
-        _is('Good thing 2\nAdd one'),
-        _is('Good thing 3\nAdd one'),
-        _is('This week'),
-        _is('Mostly good'),
-        _is('Mood insights'),
+        _is('Today'),
+        (l) => l.contains('You felt good'),
+        (l) => l.contains('Ancy felt good'),
+        _is('THIS WEEK, MOSTLY'),
+        _is('Mostly Good'),
+        _is('Day by day'),
+        _is('Felt most'),
       ]);
       final dots = labels
           .where((l) => RegExp(r'^(You|Ancy), \w{3}: ').hasMatch(l))
@@ -508,14 +505,12 @@ void main() {
         'Ancy, Tue: Good',
         'Ancy, Wed: Good',
       ]);
-      // The leading numbers are in the names, not read on their own.
-      expect(labels.where((l) => l == '1' || l == '2' || l == '3'), isEmpty);
-      // A written line is read with its name.
-      await _pumpSurface(tester, byId('v3_mood_page_private'), size: tall);
-      final written = _nodes(tester)
+      // A written line is read with its name in the form.
+      await _pumpSurface(tester, byId('v3_mood_add_sheet'), size: tall);
+      final field = _nodes(tester)
           .map((n) => n.getSemanticsData())
-          .where((d) => d.value == 'Long day, good evening.');
-      expect(written.single.label, contains('Today in a line'));
+          .where((d) => d.label.contains('Today in a line'));
+      expect(field, isNotEmpty);
       h.dispose();
     });
 
@@ -525,7 +520,7 @@ void main() {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_mood_insights'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('Mood insights'),
+        _is('Mood'),
         _is('Mostly Good'),
         _is('Good or Great on 9 of them.'),
         _is('Day by day'),
@@ -579,7 +574,9 @@ void main() {
       // V3.19c: a renewing paper that ran out is the card (692:46763).
       expect(
         _traversal(tester),
-        contains('Ran out on 14 Oct 2026. This policy has ended. Add the new one so Cove reminds you next year.'),
+        contains(
+          'Ran out on 14 Oct 2026. This policy has ended. Add the new one so Cove reminds you next year.',
+        ),
       );
       await _pumpSurface(tester, byId('v3_folder_insurance'), size: tall);
       // V3.19b: the folder open in place (the deep link, so its arrow says
@@ -600,7 +597,10 @@ void main() {
       final h = tester.ensureSemantics();
       for (final (id, line) in const [
         // V3.19c: each lock state is one sentence (692:46619, 692:46691).
-        ('v3_documents_locked', 'Your papers are locked. Unlock with your phone’s lock to see them.'),
+        (
+          'v3_documents_locked',
+          'Your papers are locked. Unlock with your phone’s lock to see them.',
+        ),
         (
           'v3_documents_no_screen_lock',
           'Set a screen lock first. Your phone has no lock, so anyone holding it could open your papers. '
@@ -742,11 +742,13 @@ void main() {
         _is('Delete everything'),
         _is('Keep it all'),
       ]);
-      await _pumpSurface(tester, byId('v3_mood_voice_sheet'), size: tall);
+      // V3.19f: Add today's mood, the title first and Save mood last.
+      await _pumpSurface(tester, byId('v3_mood_add_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('Voice note'),
-        _starts('Up to 60 seconds.'),
-        _is('Record'),
+        _is('How was today?'),
+        _is('Only you see this day.'),
+        _is('Record a voice note'),
+        _is('Save mood'),
       ]);
       h.dispose();
     });
@@ -891,18 +893,11 @@ void main() {
         }
       }
       await _pumpSurface(tester, byId('v3_mood_page_past_day'), size: tall);
-      expect(
-        _nodes(tester)
-            .singleWhere((n) => n.label == 'How was today?')
-            .getSemanticsData()
-            .value,
-        'Meh, 30 out of 100',
-      );
+      // V3.19f: a past day is the read-only view; its face says its word.
+      expect(_nodes(tester).where((n) => n.label == 'Meh'), isNotEmpty);
       // V3.19a: a black due tab is also said in words on its folder.
       await _pumpSurface(tester, byId('v3_documents_page'), size: tall);
-      final dated = _traversal(
-        tester,
-      ).where((l) => l.contains(', next due '));
+      final dated = _traversal(tester).where((l) => l.contains(', next due '));
       expect(dated, hasLength(2));
       await _pumpSurface(tester, byId('v3_todo_goa_packing'), size: tall);
       expect(_traversal(tester), contains('2 of 4 done'));
@@ -980,7 +975,9 @@ void main() {
         );
         expect(tester.takeException(), isNull, reason: 'Documents @ $size');
         expect(
-          find.bySemanticsLabel(RegExp('^${RegExp.escape(_kLongName)}, 3 papers')),
+          find.bySemanticsLabel(
+            RegExp('^${RegExp.escape(_kLongName)}, 3 papers'),
+          ),
           findsOneWidget,
           reason: 'Documents @ $size',
         );
@@ -994,16 +991,15 @@ void main() {
         );
         expect(tester.takeException(), isNull, reason: 'Folder @ $size');
         expect(
-          find.bySemanticsLabel(RegExp('^${RegExp.escape(_kLongName)}, 3 papers')),
+          find.bySemanticsLabel(
+            RegExp('^${RegExp.escape(_kLongName)}, 3 papers'),
+          ),
           findsOneWidget,
           reason: 'Folder @ $size',
         );
         h.dispose();
         for (final (name, page) in <(String, Widget)>[
-          (
-            'Paper',
-            paperSheetPreview('paper_car_insurance'),
-          ),
+          ('Paper', paperSheetPreview('paper_car_insurance')),
         ]) {
           await _pumpPage(
             tester,
@@ -1099,7 +1095,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'Mood @ $size');
         var scrollable = _pageScrollable();
         await tester.scrollUntilVisible(
-          find.byKey(V3MoodPage.insightsKey),
+          find.byKey(V3MoodWeekInsights.footKey),
           500,
           scrollable: scrollable,
           maxScrolls: 100,

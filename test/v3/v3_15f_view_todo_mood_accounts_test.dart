@@ -226,7 +226,7 @@ void main() {
       expect(find.byKey(V3MoodPage.partnerViewKey), findsOneWidget);
       expect(find.byType(V3MoodControl), findsNothing);
       expect(find.text('HOW WAS TODAY?'), findsNothing);
-      expect(find.byKey(V3MoodPage.lineKey), findsNothing);
+      expect(find.byKey(V3MoodPage.addKey), findsNothing);
       expect(find.text("Ancy's week"), findsOneWidget);
       expect(find.byKey(V3ViewKeys.pill), findsOneWidget);
       // Only her row; Fri 16 was "Just me", so it never shows.
@@ -252,7 +252,8 @@ void main() {
           (tester) async {
         final me = onAncy ? 'Ancy' : 'Saba';
         await pumpMood(tester, onAncyPhone: onAncy, person: me);
-        expect(find.byType(V3MoodControl), findsOneWidget);
+        // V3.19f: your view adds today; the check-in is its sheet.
+        expect(find.byKey(V3MoodPage.partnerViewKey), findsNothing);
         expect(find.text("$me's week"), findsOneWidget);
         expect(find.byKey(V3MoodWeekView.dotKey('you', 0)), findsOneWidget);
         expect(
@@ -265,10 +266,10 @@ void main() {
 
     _testWidgets('Together is the shared week, as today', (tester) async {
       await pumpMood(tester, onAncyPhone: false);
-      expect(find.byType(V3MoodControl), findsOneWidget);
+      expect(find.byKey(V3MoodPage.partnerViewKey), findsNothing);
       expect(find.byKey(V3MoodWeekView.dotKey('you', 0)), findsOneWidget);
       expect(find.byKey(V3MoodWeekView.dotKey('partner', 0)), findsOneWidget);
-      expect(find.text('Wed 21 Oct'), findsOneWidget);
+      expect(find.text('Wed 21 Oct · this week', findRichText: true), findsOneWidget);
       expect(find.byKey(V3MoodPage.viewSubKey), findsNothing);
     });
 
@@ -393,7 +394,7 @@ void main() {
     c.read(v3ViewProvider.notifier).tabChanged();
     await tester.pumpAndSettle();
     expect(find.byKey(V3MoodPage.partnerViewKey), findsNothing);
-    expect(find.byType(V3MoodControl), findsOneWidget);
+    expect(find.byKey(V3MoodPage.pageKey), findsOneWidget);
   });
 
   // -------------------------------------------------------- Accessibility

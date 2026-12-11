@@ -1,14 +1,8 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../features/app_shell.dart' show AppShell;
-import '../../add/v3_add_picker_sheet.dart' show V3AddFlow;
 import '../../add/v3_inline_mono_text.dart';
 import '../../charts/v3_tick_bar.dart';
-import '../../home/home_headline.dart' show HomeNowWidgetRef;
 import '../../shell/v3_nav.dart';
-import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../view/v3_view.dart';
@@ -16,19 +10,57 @@ import '../../widgets/v3_widgets.dart';
 import 'mood_data.dart';
 import 'mood_insights.dart';
 import 'mood_providers.dart';
+import 'v3_mood_page.dart';
 import 'v3_mood_widgets.dart';
 
-/// Cove v3 **Mood insights** (`V3.8f`, Figma 486:33348): the last 7 days,
-/// your check-ins and your partner's shared ones. Read-only. There is no
-/// range choice (the frame has none).
-class V3MoodInsightsPage extends ConsumerStatefulWidget {
-  static const String routeName = '/v3/more/mood/insights';
-  static const ValueKey<String> pageKey = ValueKey<String>(
-    'v3_mood_insights_page',
+/// The old **Mood insights** page (`V3.8f`). Since `V3.19f` (entry 33) Mood
+/// opens on the insights, so this is the Mood page itself.
+class V3MoodInsightsPage extends StatelessWidget {
+  static const String routeName = V3MoodPage.routeName;
+  static const ValueKey<String> pageKey = V3MoodPage.pageKey;
+  static const ValueKey<String> backKey = V3MoodPage.backKey;
+  static const ValueKey<String> mostlyKey = V3MoodWeekInsights.mostlyKey;
+  static const ValueKey<String> checkInsKey = V3MoodWeekInsights.checkInsKey;
+  static const ValueKey<String> goodOrGreatKey =
+      V3MoodWeekInsights.goodOrGreatKey;
+  static const ValueKey<String> legendKey = V3MoodWeekInsights.legendKey;
+  static const ValueKey<String> feltMostKey = V3MoodWeekInsights.feltMostKey;
+  static const ValueKey<String> standsOutKey = V3MoodWeekInsights.standsOutKey;
+  static const ValueKey<String> goodThingsKey =
+      V3MoodWeekInsights.goodThingsKey;
+  static const ValueKey<String> footKey = V3MoodWeekInsights.footKey;
+
+  final bool hasBottomNav;
+  final ValueChanged<V3NavPlace>? onSelectNavPlace;
+
+  const V3MoodInsightsPage({
+    super.key,
+    this.hasBottomNav = true,
+    this.onSelectNavPlace,
+  });
+
+  static Future<void> push(
+    BuildContext context, {
+    bool hasBottomNav = true,
+    ValueChanged<V3NavPlace>? onSelectNavPlace,
+  }) => V3MoodPage.push(
+    context,
+    hasBottomNav: hasBottomNav,
+    onSelectNavPlace: onSelectNavPlace,
   );
-  static const ValueKey<String> backKey = ValueKey<String>(
-    'v3_mood_insights_back',
+
+  @override
+  Widget build(BuildContext context) => V3MoodPage(
+    hasBottomNav: hasBottomNav,
+    onSelectNavPlace: onSelectNavPlace,
   );
+}
+
+/// The week under Today on the Mood page (`V3.8f`, Figma 692:43034):
+/// This week, mostly; Day by day (tap a day); Felt most; Stands out; Three
+/// good things; the foot line. Shown from 3 check-ins
+/// ([MoodInsights.enough]); under that the page shows "Not enough yet".
+class V3MoodWeekInsights extends StatelessWidget {
   static const ValueKey<String> mostlyKey = ValueKey<String>(
     'v3_mood_insights_mostly',
   );
@@ -60,139 +92,27 @@ class V3MoodInsightsPage extends ConsumerStatefulWidget {
   /// "Day by day" rows and "Felt most" rows (frame 43 and 45 apart).
   static const double rowHeight = V3Size.rowMinHeight - V3Space.gridGap;
 
-  final bool hasBottomNav;
-  final ValueChanged<V3NavPlace>? onSelectNavPlace;
+  final MoodInsights insights;
+  final V3MoodPeople people;
+  final V3View view;
 
-  const V3MoodInsightsPage({
+  /// Opens a day: yours ([mine] true) or your partner's.
+  final void Function(DateTime day, {required bool mine})? onOpenDay;
+
+  const V3MoodWeekInsights({
     super.key,
-    this.hasBottomNav = true,
-    this.onSelectNavPlace,
+    required this.insights,
+    required this.people,
+    this.view = V3View.together,
+    this.onOpenDay,
   });
-
-  static Future<void> push(
-    BuildContext context, {
-    bool hasBottomNav = true,
-    ValueChanged<V3NavPlace>? onSelectNavPlace,
-  }) => Navigator.of(context).push<void>(
-    CupertinoPageRoute<void>(
-      settings: const RouteSettings(name: routeName),
-      builder: (_) => V3MoodInsightsPage(
-        hasBottomNav: hasBottomNav,
-        onSelectNavPlace: onSelectNavPlace,
-      ),
-    ),
-  );
-
-  @override
-  ConsumerState<V3MoodInsightsPage> createState() => _V3MoodInsightsPageState();
-}
-
-class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
-  final ScrollController _scroll = ScrollController();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _handleNavSelect(BuildContext context, V3NavPlace place) {
-    final nav = Navigator.of(context);
-    if (place == V3NavPlace.more) {
-      if (_scroll.hasClients && _scroll.offset > 0) {
-        _scroll.jumpTo(0);
-        return;
-      }
-      if (nav.canPop()) {
-        nav.maybePop();
-      } else {
-        widget.onSelectNavPlace?.call(place);
-      }
-      return;
-    }
-    if (nav.canPop()) nav.popUntil((r) => r.isFirst);
-    if (widget.onSelectNavPlace != null) return widget.onSelectNavPlace!(place);
-    AppShell.maybeNavigateTo(context, switch (place) {
-      V3NavPlace.home => 'home',
-      V3NavPlace.money => 'money',
-      V3NavPlace.time => 'day',
-      V3NavPlace.more => 'more',
-    });
-  }
-
-  Widget? _bottomBar(BuildContext context) {
-    final insideShell =
-        context.findAncestorWidgetOfExactType<V3Shell>() != null;
-    if (!widget.hasBottomNav || insideShell) return null;
-    return Builder(
-      builder: (navContext) => V3Nav(
-        selected: V3NavPlace.more,
-        onSelect: (p) => _handleNavSelect(navContext, p),
-        onAdd: () =>
-            V3AddFlow.show(navContext, anchor: ref.homeNow()),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    final people = ref.watch(v3MoodPeopleProvider);
-    final insights = ref.watch(v3MoodInsightsProvider).value;
-    // V3.15f: the view holds from Mood into insights.
-    final view = people.hasPartner
-        ? ref.watch(v3ViewProvider)
-        : V3View.together;
-    // NO-FRAME: insights in a person's view say "Saba's week" (the Mood
-    // page's words) and show that person's photo only.
-    final partnerLine =
-        moodViewSub(
-          view,
-          viewerName: people.viewer.name,
-          partnerName: people.partnerName,
-        ) ??
-        (people.hasPartner
-            ? 'Last 7 days · with ${people.partnerName}'
-            : 'Last 7 days');
-    final header = V3PageHeader(
-      title: 'Mood insights',
-      onBack: () => Navigator.of(context).maybePop(),
-      backButtonKey: V3MoodInsightsPage.backKey,
-      subtitlePlain: partnerLine,
-      subtitleChild: V3InlineMonoText(
-        text: partnerLine,
-        proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
-      ),
-      trailing: V3AvatarStack(
-        people: switch (view) {
-          V3View.together => [people.viewer, ?people.partner],
-          V3View.viewer => [people.viewer],
-          V3View.partner => [?people.partner],
-        },
-        size: V3AvatarSize.s32,
-      ),
-    );
-
-    return V3Scaffold(
-      key: V3MoodInsightsPage.pageKey,
-      controller: _scroll,
-      hasBottomNav: widget.hasBottomNav,
-      headerGap: V3Space.lg,
-      bottomBar: _bottomBar(context),
-      header: header,
-      body: insights == null
-          ? const SizedBox.shrink()
-          : _body(context, insights, people, view: view),
-    );
-  }
-
-  Widget _body(
-    BuildContext context,
-    MoodInsights m,
-    V3MoodPeople people, {
-    V3View view = V3View.together,
-  }) {
+    final m = insights;
     final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
     final graphite = V3Text.secondary.copyWith(color: V3Colors.graphite);
+    final open = onOpenDay;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -201,9 +121,12 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
           alignment: WrapAlignment.spaceBetween,
           spacing: V3Space.sm,
           children: [
-            Text('MOSTLY', style: caps),
+            Semantics(
+              header: true,
+              child: Text('THIS WEEK, MOSTLY', style: caps),
+            ),
             V3InlineMonoText(
-              key: V3MoodInsightsPage.checkInsKey,
+              key: checkInsKey,
               text: moodCheckInsLabel(m.checkIns),
               proseStyle: caps,
               monoStyle: V3Text.monoCaps.copyWith(
@@ -218,21 +141,33 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
         if (m.enough) ...[
           const SizedBox(height: V3Space.xs),
           V3InlineMonoText(
-            key: V3MoodInsightsPage.goodOrGreatKey,
+            key: goodOrGreatKey,
             text: 'Good or Great on ${m.goodOrGreat} of them.',
             proseStyle: graphite,
           ),
         ],
         const SizedBox(height: V3Space.xl),
-        const V3Section(label: 'Day by day'),
+        V3Section(
+          label: 'Day by day',
+          trailing: open == null
+              ? null
+              : Text(
+                  'Tap a day',
+                  style: V3Text.small.copyWith(color: V3Colors.graphite),
+                ),
+        ),
         const SizedBox(height: V3Space.md),
         V3MoodWeekView(
           week: m.week,
           viewer: people.viewer,
-          partner: people.hasPartner ? people.partner : null,
+          partner: people.hasPartner && view != V3View.viewer
+              ? people.partner
+              : null,
           showViewer: view != V3View.partner,
           dotSize: V3Size.dayCircle,
-          rowHeight: V3MoodInsightsPage.rowHeight,
+          rowHeight: rowHeight,
+          onOpenDay: open == null ? null : (d) => open(d, mine: true),
+          onOpenPartnerDay: open == null ? null : (d) => open(d, mine: false),
         ),
         const SizedBox(height: V3Space.sm),
         _legend(context),
@@ -240,7 +175,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
           const SizedBox(height: V3Space.lg),
           const V3Section(label: 'Felt most'),
           Column(
-            key: V3MoodInsightsPage.feltMostKey,
+            key: feltMostKey,
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -267,7 +202,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
             ),
           ),
           Column(
-            key: V3MoodInsightsPage.goodThingsKey,
+            key: goodThingsKey,
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -282,10 +217,10 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
         ],
         const SizedBox(height: V3Space.md),
         Text(
-          people.hasPartner && m.allMineShared
+          people.hasPartner && (m.allMineShared || view == V3View.partner)
               ? moodFootLine(todayShared: true)
               : moodFootLine(todayShared: false),
-          key: V3MoodInsightsPage.footKey,
+          key: footKey,
           style: V3Text.small.copyWith(color: V3Colors.graphite),
         ),
       ],
@@ -300,13 +235,13 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
     if (!m.enough) {
       return Text(
         'Not enough yet',
-        key: V3MoodInsightsPage.mostlyKey,
+        key: mostlyKey,
         style: V3Text.headline.copyWith(color: V3Colors.ink),
       );
     }
     final words = moodMostlyWords(m.mostly);
     return Semantics(
-      key: V3MoodInsightsPage.mostlyKey,
+      key: mostlyKey,
       label: 'Mostly $words',
       excludeSemantics: true,
       child: Wrap(
@@ -328,8 +263,8 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
               for (final l in m.mostly) ...[
                 if (l != m.mostly.first) const SizedBox(width: V3Space.sm),
                 Container(
-                  width: V3MoodInsightsPage.heroFace,
-                  height: V3MoodInsightsPage.heroFace,
+                  width: heroFace,
+                  height: heroFace,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: V3Colors.moodLevels[l - 1],
@@ -356,7 +291,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
         : V3MoodWeekView.nameColumn;
     return ExcludeSemantics(
       child: Padding(
-        key: V3MoodInsightsPage.legendKey,
+        key: legendKey,
         padding: EdgeInsetsDirectional.only(start: indent),
         child: Wrap(
           spacing: V3Space.gridGap,
@@ -426,9 +361,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
         label: '${f.feeling}, ${moodTimesLabel(f.times)}',
         excludeSemantics: true,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: V3MoodInsightsPage.rowHeight,
-          ),
+          constraints: const BoxConstraints(minHeight: rowHeight),
           child: large
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: V3Space.sm),
@@ -469,7 +402,7 @@ class _V3MoodInsightsPageState extends ConsumerState<V3MoodInsightsPage> {
   // NO-FRAME: the detail wordings other than "Both Great." ("You Great,
   // Ancy Good.", "Ancy Great.", "Great."), built from the frame's card.
   Widget _standsOut(MoodStandsOut s) => V3WidgetCard(
-    key: V3MoodInsightsPage.standsOutKey,
+    key: standsOutKey,
     padding: const EdgeInsets.all(V3Space.md),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

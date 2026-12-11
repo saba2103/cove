@@ -19,7 +19,6 @@ import 'package:cove/v3/joining/v3_joined_screen.dart';
 import 'package:cove/v3/joining/v3_welcome_screen.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
-import 'package:cove/v3/more/mood/mood_providers.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
@@ -97,21 +96,7 @@ List<Override> moreOverrides() {
 
 List<Override> insightsOverrides() {
   final f = V3MoreFixture.moodInsights();
-  return [
-    ...moodGoldenOverrides(f.moodEntries),
-    v3MoodInsightGoodThingsProvider.overrideWith(
-      (ref, ids) => Stream.value([
-        for (final g in f.goodThings)
-          if (ids.split('|').contains(g.entryId)) g,
-      ]),
-    ),
-    activeHomeHabitsProvider.overrideWith(
-      (ref) => Stream.value(const <LocalHabit>[]),
-    ),
-    activeHomeAllHabitCheckinsProvider.overrideWith(
-      (ref) => Stream.value(const <LocalHabitCheckin>[]),
-    ),
-  ];
+  return moodGoldenOverrides(f.moodEntries, goods: f.goodThings);
 }
 
 Widget sheet(Widget child) =>

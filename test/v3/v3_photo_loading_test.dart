@@ -127,7 +127,7 @@ void main() {
     const places = <String, String>{
       'lib/v3/documents/v3_paper_view.dart': 'V3PhotoReveal(', // strip and paper viewer
       'lib/v3/widgets/v3_photo_viewer.dart': 'V3PhotoReveal(', // Mood, paper and gallery viewer
-      'lib/v3/more/mood/v3_mood_page.dart': 'V3PhotoReveal(', // Mood thumbnail
+      'lib/v3/more/mood/mood_form.dart': 'V3PhotoReveal(', // Mood thumbnail
       'lib/v3/home/widgets/photo_carousel.dart': 'V3PhotoReveal(', // Home carousel and gallery tiles
       'lib/v3/home/widgets/photo_widget.dart': 'V3HomePhotoImage(', // Home single photo
       'lib/v3/home/v3_home_photos_page.dart': 'V3HomePhotoImage(', // gallery tiles

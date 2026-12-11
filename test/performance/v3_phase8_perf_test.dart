@@ -17,7 +17,6 @@ import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
 import 'package:cove/sync/db/app_database.dart';
-import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/documents/v3_documents_page.dart';
 import 'package:cove/v3/documents/v3_documents_stack.dart';
 import 'package:cove/v3/documents/v3_folder_page.dart';
@@ -25,6 +24,7 @@ import 'package:cove/v3/more/export/cove_export.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/more_perf_fixtures.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
+import 'package:cove/v3/more/mood/v3_mood_add_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_insights_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_widgets.dart';
@@ -83,22 +83,8 @@ void _record(String key, Map<String, num> stats) {
 
 double _ms(double v) => double.parse(v.toStringAsFixed(2));
 
-List<Override> _insightsOverrides(V3MoreFixture f) => [
-  ...moodGoldenOverrides(f.moodEntries, goods: f.goodThings),
-  v3MoodInsightGoodThingsProvider.overrideWith((ref, ids) {
-    final want = ids.split('|').toSet();
-    return Stream.value([
-      for (final g in f.goodThings)
-        if (want.contains(g.entryId)) g,
-    ]);
-  }),
-  activeHomeHabitsProvider.overrideWith(
-    (ref) => Stream.value(const <LocalHabit>[]),
-  ),
-  activeHomeAllHabitCheckinsProvider.overrideWith(
-    (ref) => Stream.value(const <LocalHabitCheckin>[]),
-  ),
-];
+List<Override> _insightsOverrides(V3MoreFixture f) =>
+    moodGoldenOverrides(f.moodEntries, goods: f.goodThings);
 
 /// Counts mood saves; writes nothing.
 class _CountingWriter extends MoreWriter {
@@ -298,10 +284,20 @@ void main() {
         const V3MoodPage(),
       );
       _summary['mood_page_mount_ms'] = _ms(mountMs);
-      expect(find.byKey(V3MoodPage.mostlyKey), findsOneWidget);
+      expect(find.byKey(V3MoodWeekInsights.mostlyKey), findsOneWidget);
       await bench.scroll('mood_page_scroll_year');
 
-      // Drag the ruler end to end and back: each move redraws the page.
+      // V3.19f: the faces and ruler live in Add today's mood. Drag the ruler
+      // end to end and back: each move redraws only the control.
+      await bench.start(
+        [
+          ...moodGoldenOverrides(f.moodEntries, goods: f.goodThings),
+          v3MoodWriterProvider.overrideWithValue(writer),
+        ],
+        Scaffold(
+          body: V3MoodAddSheet(day: DateTime(2026, 10, 21)),
+        ),
+      );
       final ruler = tester.getRect(find.byKey(V3MoodControl.rulerKey));
       final gesture = await tester.startGesture(ruler.centerLeft);
       final drag = <double>[];
@@ -317,8 +313,8 @@ void main() {
       final dragStats = _stats(drag);
       _record('mood_page_ruler_drag', dragStats);
       expect(dragStats['p90_ms']! as double, lessThan(16.0));
-      // One save for the whole drag, not one per move.
-      expect(writer.saves, lessThanOrEqualTo(2));
+      // Nothing is written until Save mood.
+      expect(writer.saves, 0);
     });
   });
 
@@ -333,7 +329,7 @@ void main() {
           const V3MoodInsightsPage(),
         );
         _summary['mood_insights_mount_ms'] = _ms(mountMs);
-        expect(find.byKey(V3MoodInsightsPage.mostlyKey), findsOneWidget);
+        expect(find.byKey(V3MoodWeekInsights.mostlyKey), findsOneWidget);
         await bench.scroll('mood_insights_scroll_year');
       });
     },

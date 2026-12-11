@@ -67,6 +67,9 @@ Future<void> _render(
 
 class _Media implements V3MoodMedia {
   @override
+  Future<Duration?> lengthOf(String path) async => const Duration(seconds: 3);
+
+  @override
   Future<List<int>?> photo({required bool camera}) async => null;
   @override
   Future<bool> startRecording(String path) async => false;
@@ -85,19 +88,9 @@ Widget _sheet(Widget sheet) =>
 
 void main() {
   testWidgets('photo pop-up, shared day', (t) =>
-      _render(t, 'a_mood_photo_shared', _sheet(V3MoodPhotoSheet(shared: ValueNotifier(true)))));
+      _render(t, 'a_mood_photo_shared', _sheet(const V3MoodPhotoSheet(shared: true))));
   testWidgets('photo pop-up, Just me day', (t) =>
-      _render(t, 'b_mood_photo_just_me', _sheet(V3MoodPhotoSheet(shared: ValueNotifier(false)))));
-  testWidgets('voice note, shared day', (t) => _render(
-        t,
-        'c_mood_voice_shared',
-        _sheet(V3MoodVoiceSheet(media: _Media(), path: 'v.m4a', shared: ValueNotifier(true))),
-      ));
-  testWidgets('voice note, Just me day', (t) => _render(
-        t,
-        'd_mood_voice_just_me',
-        _sheet(V3MoodVoiceSheet(media: _Media(), path: 'v.m4a', shared: ValueNotifier(false))),
-      ));
+      _render(t, 'b_mood_photo_just_me', _sheet(const V3MoodPhotoSheet())));
   testWidgets('Delete everything, a file unreachable', (t) => _render(
         t,
         'e_delete_everything_files_left',

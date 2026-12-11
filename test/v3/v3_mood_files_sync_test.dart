@@ -26,6 +26,8 @@ import 'package:cove/v3/more/mood/mood_data.dart';
 import 'package:cove/v3/more/mood/mood_file_sync.dart';
 import 'package:cove/v3/more/mood/mood_files.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
+import 'package:cove/v3/more/mood/mood_form.dart';
+import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -593,16 +595,19 @@ void main() {
 
       await settle();
       expect(find.byKey(V3MoodPage.partnerViewKey), findsOneWidget);
-      // Where your own would be, with no marker of where it came from.
-      expect(find.byKey(V3MoodPage.photoAttachmentKey), findsOneWidget);
-      expect(find.byKey(V3MoodPage.voiceAttachmentKey), findsOneWidget);
+      // V3.19f: her day opens as a read-only sheet, files and all.
+      await tester.tap(find.byKey(V3MoodPage.partnerRowKey));
+      await settle();
+      expect(find.byKey(V3MoodDayView.photoKey), findsOneWidget);
+      expect(find.byKey(V3MoodDayView.voiceKey), findsOneWidget);
       // Read only: only the author removes or replaces it.
-      expect(find.byKey(V3MoodPage.removePhotoKey), findsNothing);
-      expect(find.byKey(V3MoodPage.deleteVoiceKey), findsNothing);
+      expect(find.byKey(V3MoodForm.removePhotoKey), findsNothing);
+      expect(find.byKey(V3MoodVoiceNote.deleteKey), findsNothing);
+      expect(find.byKey(V3MoodDaySheet.editKey), findsNothing);
 
-      await tester.ensureVisible(find.byKey(V3MoodPage.playKey));
+      await tester.ensureVisible(find.byKey(V3MoodVoiceNote.playKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3MoodPage.playKey));
+      await tester.tap(find.byKey(V3MoodVoiceNote.playKey));
       await tester.pumpAndSettle();
       for (var i = 0; i < 10 && media.played.isEmpty; i++) {
         await settle();
@@ -641,6 +646,9 @@ class _FixedAuth extends AuthNotifier {
 }
 
 class _Media implements V3MoodMedia {
+  @override
+  Future<Duration?> lengthOf(String path) async => const Duration(seconds: 3);
+
   final played = <String>[];
   final playedBytes = <List<int>>[];
   final done = StreamController<void>.broadcast();

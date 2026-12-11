@@ -125,9 +125,7 @@ final v3MoodInsightsProvider = Provider<AsyncValue<MoodInsights>>((ref) {
   final checkins = ref.watch(activeHomeAllHabitCheckinsProvider).value;
   // V3.15f: your view counts only yours; the partner's view only their
   // shared check-ins (a "Just me" day never crosses).
-  final view = people.hasPartner
-      ? ref.watch(v3ViewProvider)
-      : V3View.together;
+  final view = people.hasPartner ? ref.watch(v3ViewProvider) : V3View.together;
   final partnerView = view == V3View.partner;
   return AsyncValue.data(
     buildMoodInsights(
@@ -231,6 +229,9 @@ abstract class V3MoodMedia {
   Future<void> play(String path);
   Future<void> stopPlaying();
 
+  /// How long the recording at [path] is; null when it cannot say.
+  Future<Duration?> lengthOf(String path);
+
   /// Fires when a playback reaches its end.
   Stream<void> get playbackDone;
 }
@@ -281,6 +282,19 @@ class _PluginMoodMedia implements V3MoodMedia {
   @override
   Future<void> stopPlaying() async {
     await _player?.stop();
+  }
+
+  @override
+  Future<Duration?> lengthOf(String path) async {
+    final p = AudioPlayer();
+    try {
+      await p.setSource(DeviceFileSource(path));
+      return await p.getDuration();
+    } catch (_) {
+      return null;
+    } finally {
+      unawaited(p.dispose());
+    }
   }
 
   @override

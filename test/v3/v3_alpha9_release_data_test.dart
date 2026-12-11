@@ -43,7 +43,7 @@ import 'package:cove/v3/more/more_writer.dart';
 import 'package:cove/v3/more/mood/mood_file_sync.dart';
 import 'package:cove/v3/more/mood/mood_files.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
-import 'package:cove/v3/more/mood/v3_mood_page.dart';
+import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show Variable, driftRuntimeOptions;
 import 'package:drift/native.dart';
@@ -341,13 +341,26 @@ Future<List<String>> _look(WidgetTester tester, _Phone p, String name, Widget pa
   return words;
 }
 
+/// A day as `V3.19f` opens it: your day and, under it, your partner's.
+Widget _moodDay(DateTime day) => Scaffold(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            V3MoodDayView(day: DateTime(day.year, day.month, day.day)),
+            V3MoodDayView(day: DateTime(day.year, day.month, day.day), mine: false),
+          ],
+        ),
+      ),
+    );
+
 Map<String, Widget> _screens() => {
       'documents': const V3DocumentsPage(hasBottomNav: false),
       'saba_shared_paper': paperSheetPreview(_sabaShared),
       'saba_just_you_paper': paperSheetPreview(_sabaJustYou),
       'ancy_shared_paper': paperSheetPreview(_ancyShared),
-      'mood_shared_day': V3MoodPage(date: _sharedDay, hasBottomNav: false),
-      'mood_just_me_day': V3MoodPage(date: _justMeDay, hasBottomNav: false),
+      'mood_shared_day': _moodDay(_sharedDay),
+      'mood_just_me_day': _moodDay(_justMeDay),
     };
 
 Future<Map<String, List<String>>> _lookAll(WidgetTester tester, _Phone p, String stage) async {

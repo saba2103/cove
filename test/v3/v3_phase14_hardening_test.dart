@@ -333,8 +333,8 @@ const Map<String, String> _sheetAllow = {
       'flow: hand a routine over',
   'lib/v3/home/v3_home_edit_sheets.dart::V3AddWidgetSheet':
       'Edit Home: a gallery of live widget previews',
-  'lib/v3/more/mood/v3_mood_sheets.dart::V3MoodVoiceSheet':
-      'a voice note player',
+  'lib/v3/more/mood/v3_mood_add_sheet.dart::V3MoodAddSheet':
+      'multi-step add: faces, feelings, a line, a photo, a voice note',
   // Filters.
   'lib/v3/spends/v3_spends_filter_sheet.dart::V3SpendsFilterSheet': 'filter',
   // The gallery.

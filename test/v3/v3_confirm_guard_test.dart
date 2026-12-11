@@ -84,13 +84,8 @@ const Map<String, String> _allow = {
   'lib/v3/more/files/file_transfers.dart::drop::dbDelete':
       'Drops one finished or moot transfer row (V3.18d); no file or record '
           'goes.',
-  'lib/v3/more/mood/v3_mood_page.dart::_addPhoto::dbDelete':
-      'A new photo replaces the old one while editing a mood day.',
-  'lib/v3/more/mood/v3_mood_page.dart::_addVoice::dbDelete':
-      'A new voice note replaces the old one while editing a mood day.',
-  'lib/v3/more/mood/v3_mood_page.dart::_removeAttachment::dbDelete':
-      'Removes a photo or voice note while editing a mood day; toast with '
-          'Undo. Not one of change 49\'s confirms.',
+  'lib/v3/more/mood/mood_form.dart::drop::dbDelete':
+      'Save mood: a photo or voice note taken off or replaced in the form goes.',
 };
 
 final RegExp _member = RegExp(

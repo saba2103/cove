@@ -14,6 +14,8 @@ import 'package:cove/v3/more/files/file_transfers.dart';
 import 'package:cove/v3/more/more_fixtures.dart';
 import 'package:cove/v3/more/mood/mood_data.dart';
 import 'package:cove/v3/more/mood/mood_providers.dart';
+import 'package:cove/v3/more/mood/mood_form.dart';
+import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_sheets.dart';
 import 'package:cove/v3/more/profile/v3_profile_pages.dart';
@@ -119,6 +121,9 @@ Map<String, List<LocalFileTransfer>> paperRows(String state) {
 }
 
 class _Media implements V3MoodMedia {
+  @override
+  Future<Duration?> lengthOf(String path) async => const Duration(seconds: 3);
+
   @override
   Future<List<int>?> photo({required bool camera}) async => null;
   @override
@@ -257,6 +262,17 @@ Future<void> _pumpMood(
   size: size,
   textScale: textScale,
 );
+
+/// V3.19f: a day's files show on its view sheet; open it from its row.
+Future<void> _openRow(WidgetTester tester, Key row) async {
+  await tester.ensureVisible(find.byKey(row));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(row));
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pumpAndSettle();
+  }
+}
 
 Finder _line(String text) => find.descendant(
   of: find.byKey(V3FileTransferLineView.lineKey),
@@ -473,10 +489,11 @@ void main() {
   group('a Mood photo and voice note', () {
     testWidgets("my photo: Couldn't send; my voice note: Sending", (tester) async {
       await _pumpMood(tester);
+      await _openRow(tester, V3MoodPage.myRowKey);
       expect(
         find.descendant(
           of: find.ancestor(
-            of: find.byKey(V3MoodPage.photoAttachmentKey),
+            of: find.byKey(V3MoodDayView.photoKey),
             matching: find.byType(Column),
           ).first,
           matching: _line("Couldn't send. Try again"),
@@ -486,7 +503,7 @@ void main() {
       expect(
         find.descendant(
           of: find.ancestor(
-            of: find.byKey(V3MoodPage.voiceAttachmentKey),
+            of: find.byKey(V3MoodDayView.voiceKey),
             matching: find.byType(Column),
           ).first,
           matching: _line('Sending'),
@@ -504,6 +521,7 @@ void main() {
           voiceState: FileTransferState.done,
         ),
       );
+      await _openRow(tester, V3MoodPage.myRowKey);
       expect(_line('Stays on this phone'), findsOneWidget);
       expect(find.byKey(V3FileTransferLineView.lineKey), findsOneWidget);
     });
@@ -511,14 +529,17 @@ void main() {
     testWidgets("theirs: On its way on Ancy's shared day", (tester) async {
       await _pumpMood(tester, partner: true);
       expect(find.byKey(V3MoodPage.partnerViewKey), findsOneWidget);
+      await _openRow(tester, V3MoodPage.partnerRowKey);
       expect(_line('On its way'), findsOneWidget);
     });
 
     testWidgets('none of the states show on web', (tester) async {
       await _pumpMood(tester, shown: false);
+      await _openRow(tester, V3MoodPage.myRowKey);
       expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await _pumpMood(tester, shown: false, partner: true);
+      await _openRow(tester, V3MoodPage.partnerRowKey);
       expect(find.byKey(V3FileTransferLineView.lineKey), findsNothing);
     });
 
@@ -529,35 +550,28 @@ void main() {
   });
 
   group('the privacy words follow the share switch', () {
-    testWidgets('photo sheet', (tester) async {
-      final shared = ValueNotifier(true);
-      await _pump(tester, Scaffold(body: V3MoodPhotoSheet(shared: shared)), const []);
-      expect(find.text('Only the two of you can see it.'), findsOneWidget);
-      shared.value = false;
-      await tester.pump();
-      expect(find.text('It stays on this phone.'), findsOneWidget);
-      expect(find.text('Only the two of you can see it.'), findsNothing);
+    testWidgets('photo pop-up: the frame\'s words on a shared day, V3.18i\'s on a Just me day', (tester) async {
+      await _pump(tester, const Scaffold(body: V3MoodPhotoSheet(shared: true)), const []);
+      expect(find.text('One photo a day. Only you two see it.'), findsOneWidget);
+      await _pump(tester, const Scaffold(body: V3MoodPhotoSheet()), const []);
+      expect(find.text('One photo a day. It stays on this phone.'), findsOneWidget);
     });
 
-    testWidgets('voice note sheet', (tester) async {
-      final shared = ValueNotifier(false);
-      await _pump(
-        tester,
-        Scaffold(body: V3MoodVoiceSheet(media: _Media(), path: 'v.m4a', shared: shared)),
-        const [],
-      );
-      expect(find.text('Up to 60 seconds. It stays on this phone.'), findsOneWidget);
-      shared.value = true;
-      await tester.pump();
-      expect(find.text('Up to 60 seconds. Only the two of you can hear it.'), findsOneWidget);
-    });
-
-    testWidgets('opened from a shared day, the photo sheet says so', (tester) async {
+    testWidgets('opened from a shared day, the photo pop-up says so', (tester) async {
       await _pumpMood(tester);
-      await tester.ensureVisible(find.byKey(V3MoodPage.photoKey));
-      await tester.tap(find.byKey(V3MoodPage.photoKey));
+      await _openRow(tester, V3MoodPage.myRowKey);
+      await tester.tap(find.byKey(V3MoodDaySheet.editKey));
       await tester.pumpAndSettle();
-      expect(find.text('Only the two of you can see it.'), findsOneWidget);
+      // One photo a day: take today's off first, then the button is back.
+      if (find.byKey(V3MoodForm.removePhotoKey).evaluate().isNotEmpty) {
+        await tester.ensureVisible(find.byKey(V3MoodForm.removePhotoKey));
+        await tester.tap(find.byKey(V3MoodForm.removePhotoKey));
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.byKey(V3MoodForm.photoKey));
+      await tester.tap(find.byKey(V3MoodForm.photoKey));
+      await tester.pumpAndSettle();
+      expect(find.text('One photo a day. Only you two see it.'), findsOneWidget);
     });
 
     test('privacy page no longer says shared files never leave', () {
@@ -617,7 +631,7 @@ void main() {
         '// NO-FRAME: file transfer line',
       ],
       'lib/v3/more/mood/v3_mood_sheets.dart': [
-        '// NO-FRAME (PROPOSED, V3.18i): the privacy line',
+        '// PROPOSED (V3.19f): "One photo a day." with V3.18i',
       ],
       'lib/v3/more/profile/v3_profile_pages.dart': [
         "// NO-FRAME (PROPOSED, V3.18i): a shared paper's files go too now.",
@@ -635,7 +649,7 @@ void main() {
     }
     // The old promise is gone wherever it is no longer true.
     final mood = File('lib/v3/more/mood/v3_mood_sheets.dart').readAsStringSync();
-    expect(mood, contains('Only the two of you can see it.'));
+    expect(mood, contains('One photo a day. Only you two see it.'));
     expect(
       File('lib/v3/more/profile/v3_profile_pages.dart').readAsStringSync(),
       isNot(contains('They stay on the phone that added them.')),

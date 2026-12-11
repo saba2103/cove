@@ -39,6 +39,8 @@ List<A11ySurface> v3ScreenSurfaces() => [
 /// V3.14c: these open as item sheets now; the dim covers the status bar
 /// like every other sheet.
 const Set<String> kItemSheetSurfaceIds = {
+  // V3.19f: a past mood day is an item sheet's view now.
+  'v3_mood_page_past_day',
   'v3_spend_category_detail_page',
   'v3_spend_detail_page',
   'v3_spend_detail_with_card',
