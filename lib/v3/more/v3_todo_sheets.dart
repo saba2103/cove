@@ -1,13 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../../sync/db/app_database.dart';
+import '../add/v3_inline_mono_text.dart';
 import '../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
-import '../time/habits/habits_data.dart' show formatDayMonth;
+import '../pickers/picker_maths.dart'
+    show pickerTakesName, pickerWeekdayDayMonth;
+import '../pickers/v3_choice_pickers.dart' show V3WhoPick, showV3WhoPicker;
+import '../pickers/v3_row_pickers.dart' show showV3TakesPicker;
+import '../savings/v3_saving_pickers.dart' show V3SavingDatePickerSheet;
+import '../time/add_plan/v3_pick_a_day_sheet.dart' show AddPlanRow;
 import '../widgets/v3_widgets.dart';
 import 'todo_data.dart';
 
@@ -29,23 +34,69 @@ class _Caps extends StatelessWidget {
   );
 }
 
-/// A list's name: "New list" (from the "+ New list" chip) or "Rename".
+/// Most characters a list name may hold (V3.19h).
+const int kTodoListNameMax = 40;
+
+/// Why a list name cannot be saved, or null when it can (V3.19h): empty,
+/// longer than [kTodoListNameMax], or the name of another list (any case).
+enum V3TodoListNameProblem { empty, tooLong, taken }
+
+V3TodoListNameProblem? todoListNameProblem(
+  String name, {
+  Iterable<String> otherNames = const [],
+}) {
+  final v = name.trim();
+  if (v.isEmpty) return V3TodoListNameProblem.empty;
+  if (v.characters.length > kTodoListNameMax) {
+    return V3TodoListNameProblem.tooLong;
+  }
+  final low = v.toLowerCase();
+  if (otherNames.any((n) => n.trim().toLowerCase() == low)) {
+    return V3TodoListNameProblem.taken;
+  }
+  return null;
+}
+
+/// A list's name: "New list" (from the "+ New list" chip) or "Rename list".
 /// Returns the trimmed name, or null when closed. A pop-up (V3.14a; frames
-/// `692:46154` and `692:46171`) that asks "Discard this?" once touched.
+/// `692:46154` and `692:46171`, prototype `wave9.js` `dv_newList`) that asks
+/// "Discard this?" once touched.
 class V3TodoListNameSheet extends StatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_name_sheet');
   static const ValueKey<String> fieldKey = ValueKey('v3_todo_list_name_field');
   static const ValueKey<String> saveKey = ValueKey('v3_todo_list_name_save');
+  static const ValueKey<String> lineKey = ValueKey('v3_todo_list_name_line');
+  static const ValueKey<String> takenKey = ValueKey('v3_todo_list_name_taken');
+
+  /// The frame's line under the field.
+  static const String line = 'Both of you see it and can add to it.';
+
+  // PROPOSED (V3.19h, no frame): the duplicate-name line, from Edit
+  // category's "That category already exists".
+  static const String taken = 'That list already exists';
 
   final String? initial;
-  const V3TodoListNameSheet({super.key, this.initial});
 
-  static Future<String?> show(BuildContext context, {String? initial}) =>
-      V3Popup.show<String>(
-        context: context,
-        barrierLabel: 'Close',
-        builder: (_) => V3TodoListNameSheet(initial: initial),
-      );
+  /// The names of the home's other lists (shown and archived): a name
+  /// already used cannot be saved.
+  final Iterable<String> otherNames;
+
+  const V3TodoListNameSheet({
+    super.key,
+    this.initial,
+    this.otherNames = const [],
+  });
+
+  static Future<String?> show(
+    BuildContext context, {
+    String? initial,
+    Iterable<String> otherNames = const [],
+  }) => V3Popup.show<String>(
+    context: context,
+    barrierLabel: 'Close',
+    builder: (_) =>
+        V3TodoListNameSheet(initial: initial, otherNames: otherNames),
+  );
 
   @override
   State<V3TodoListNameSheet> createState() => _V3TodoListNameSheetState();
@@ -59,8 +110,15 @@ class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
 
   bool get _isNew => widget.initial == null;
   String get _value => _name.text.trim();
+  V3TodoListNameProblem? get _problem => todoListNameProblem(
+    _value,
+    otherNames: widget.otherNames.where(
+      (n) =>
+          n.trim().toLowerCase() != (widget.initial ?? '').trim().toLowerCase(),
+    ),
+  );
   bool get _canSave =>
-      _value.isNotEmpty && _value != (widget.initial ?? '').trim();
+      _problem == null && _value != (widget.initial ?? '').trim();
 
   @override
   void initState() {
@@ -80,6 +138,7 @@ class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
   @override
   Widget build(BuildContext context) {
     final label = _isNew ? 'New list' : 'Rename list';
+    final taken = _problem == V3TodoListNameProblem.taken;
     return V3DiscardGuard(
       isChanged: () => _value != (widget.initial ?? '').trim(),
       child: V3Popup(
@@ -100,11 +159,25 @@ class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
               fieldKey: V3TodoListNameSheet.fieldKey,
               capsLabel: 'NAME',
               semanticLabel: 'List name',
-              hintText: _isNew ? 'Groceries, Diwali, Goa trip' : 'List name',
+              hintText: 'Groceries, Diwali, Goa trip',
               controller: _name,
               focusNode: _focus,
+              maxLength: kTodoListNameMax,
               onChanged: (_) => setState(() {}),
             ),
+            const SizedBox(height: V3Space.gridGap),
+            if (taken)
+              Text(
+                V3TodoListNameSheet.taken,
+                key: V3TodoListNameSheet.takenKey,
+                style: V3Text.secondary.copyWith(color: V3Colors.burnt),
+              )
+            else
+              Text(
+                V3TodoListNameSheet.line,
+                key: V3TodoListNameSheet.lineKey,
+                style: V3Text.small.copyWith(color: V3Colors.graphite),
+              ),
             const SizedBox(height: V3Space.pageMargin),
             V3Button.primary(
               key: V3TodoListNameSheet.saveKey,
@@ -122,26 +195,40 @@ class _V3TodoListNameSheetState extends State<V3TodoListNameSheet> {
 }
 
 /// What the list menu chose.
-enum V3TodoListAction { rename, archive, delete, archived }
+enum V3TodoListAction { rename, archive, archived, delete }
 
-/// The list menu: Rename, Archive, Delete this list, and Archived at the foot.
-/// A pop-up (V3.14a; frame `692:46186`). The "Archived" row is V3.9f
-/// (PROPOSED, d26).
+/// The list menu (V3.19h; frame `692:46186`, prototype `wave9.js`
+/// `dv_listMenu`): the list's name and open count in caps, Rename list,
+/// Archive list with its line, then Delete list in burnt, last. Each row is
+/// at least 48 high.
 class V3TodoListMenuSheet extends StatelessWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_todo_list_menu');
   static ValueKey<String> actionKey(V3TodoListAction a) =>
       ValueKey('v3_todo_list_menu_${a.name}');
 
+  /// The frame's line under Archive list.
+  static const String archiveLine = 'Done with it? It moves to Archived.';
+
   final String listName;
-  const V3TodoListMenuSheet({super.key, required this.listName});
+  final int openCount;
+  const V3TodoListMenuSheet({
+    super.key,
+    required this.listName,
+    this.openCount = 0,
+  });
+
+  /// "Home · 2 open" (the frame's caps line).
+  static String capsFor(String name, int open) => '$name · $open open';
 
   static Future<V3TodoListAction?> show(
     BuildContext context, {
     required String listName,
+    int openCount = 0,
   }) => V3Popup.show<V3TodoListAction>(
     context: context,
     barrierLabel: 'Close',
-    builder: (_) => V3TodoListMenuSheet(listName: listName),
+    builder: (_) =>
+        V3TodoListMenuSheet(listName: listName, openCount: openCount),
   );
 
   @override
@@ -150,12 +237,21 @@ class V3TodoListMenuSheet extends StatelessWidget {
       V3TodoListAction a,
       String label, {
       Color color = V3Colors.ink,
-    }) => V3Row(
-      key: actionKey(a),
-      title: label,
-      titleWidget: Text(label, style: V3Text.rowTitle.copyWith(color: color)),
-      showSeparator: a != V3TodoListAction.archived,
-      onTap: () => Navigator.of(context).pop(a),
+      String? subLine,
+      String? semanticLabel,
+      bool separator = true,
+    }) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: V3Row(
+        key: actionKey(a),
+        title: label,
+        titleWidget: Text(label, style: V3Text.rowTitle.copyWith(color: color)),
+        subLine: subLine,
+        semanticLabel: semanticLabel,
+        excludeSemanticsWhenLabeled: semanticLabel != null,
+        showSeparator: separator,
+        onTap: () => Navigator.of(context).pop(a),
+      ),
     );
     return V3Popup(
       key: sheetKey,
@@ -164,25 +260,33 @@ class V3TodoListMenuSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _Caps(listName),
+          V3InlineMonoText(
+            text: capsFor(listName, openCount).toUpperCase(),
+            proseStyle: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            monoStyle: V3Text.monoCaps.copyWith(color: V3Colors.graphite),
+          ),
           const SizedBox(height: V3Space.sm),
           row(V3TodoListAction.rename, 'Rename list'),
-          V3Row(
-            key: actionKey(V3TodoListAction.archive),
-            title: 'Archive list',
-            subLine: 'Done with it? It moves to Archived.',
-            onTap: () => Navigator.of(context).pop(V3TodoListAction.archive),
+          row(V3TodoListAction.archive, 'Archive list', subLine: archiveLine),
+          // NO-FRAME: "Archived lists" in the list menu (frame 692:46186 has
+          // no way to the Archived page; kept from V3.9f, above Delete so the
+          // destructive row stays last).
+          row(V3TodoListAction.archived, 'Archived lists'),
+          row(
+            V3TodoListAction.delete,
+            'Delete list',
+            color: V3Colors.burnt,
+            semanticLabel: 'Delete list, destructive',
+            separator: false,
           ),
-          row(V3TodoListAction.delete, 'Delete list', color: V3Colors.burnt),
-          row(V3TodoListAction.archived, 'Archived'),
         ],
       ),
     );
   }
 }
 
-/// "Delete this list?" asks once and says what happens to its to-dos
-/// (rule 6). A [V3ConfirmPopup] (V3.14a; frame `692:46201`).
+/// "Delete this list?" asks once and says how many open to-dos go (V3.14a;
+/// frame `692:46201`, prototype `CONF.delList`).
 class V3TodoDeleteListSheet extends StatelessWidget {
   static const ValueKey<String> popupKey = ValueKey(
     'v3_todo_delete_list_popup',
@@ -191,31 +295,43 @@ class V3TodoDeleteListSheet extends StatelessWidget {
   static const ValueKey<String> keepKey = ValueKey('v3_todo_keep_list');
 
   final String listName;
+  final int openCount;
   final int itemCount;
   final String? partnerName;
 
   const V3TodoDeleteListSheet({
     super.key,
     required this.listName,
+    required this.openCount,
     required this.itemCount,
     this.partnerName,
   });
 
-  /// "Its 3 to-dos go too, for both of you." / "It has no to-dos."
-  static String bodyFor(int itemCount, String? partnerName) {
-    if (itemCount == 0) return 'It has no to-dos.';
-    final what = itemCount == 1
-        ? 'Its 1 to-do goes'
-        : 'Its $itemCount to-dos go';
+  /// "Its 2 open to-dos go too, for both of you." (frame). With none open
+  /// but some done: "Its to-dos go too, for both of you." (PROPOSED, the
+  /// frame's sentence without the count); with none at all: "It has no
+  /// to-dos." (V3.8c).
+  static String bodyFor({
+    required int openCount,
+    required int itemCount,
+    String? partnerName,
+  }) {
+    if (itemCount <= 0) return 'It has no to-dos.';
     final who = (partnerName == null || partnerName.trim().isEmpty)
         ? ''
         : ', for both of you';
+    final what = switch (openCount) {
+      <= 0 => 'Its to-dos go',
+      1 => 'Its 1 open to-do goes',
+      _ => 'Its $openCount open to-dos go',
+    };
     return '$what too$who.';
   }
 
   static Future<bool> show(
     BuildContext context, {
     required String listName,
+    required int openCount,
     required int itemCount,
     String? partnerName,
   }) async {
@@ -224,6 +340,7 @@ class V3TodoDeleteListSheet extends StatelessWidget {
       barrierLabel: 'Keep it',
       builder: (_) => V3TodoDeleteListSheet(
         listName: listName,
+        openCount: openCount,
         itemCount: itemCount,
         partnerName: partnerName,
       ),
@@ -236,16 +353,17 @@ class V3TodoDeleteListSheet extends StatelessWidget {
     key: popupKey,
     question: 'Delete this list?',
     title: listName,
-    line: bodyFor(itemCount, partnerName),
+    line: bodyFor(
+      openCount: openCount,
+      itemCount: itemCount,
+      partnerName: partnerName,
+    ),
     yesLabel: 'Delete list',
     noLabel: 'Keep it',
     yesKey: confirmKey,
     noKey: keepKey,
   );
 }
-
-/// Who a to-do is for, in the item sheet.
-enum V3TodoWho { you, partner, nobody }
 
 /// What the item sheet returns.
 @immutable
@@ -284,33 +402,31 @@ class V3TodoItemEdit {
       listId = '';
 }
 
-/// The item sheet: title, notes, due date, who, "Takes", list, delete.
-// NO-FRAME: to-do detail sheet (restyled from the v2 ListItemDetailSheet; the
-// prototype's "Hold a to-do" sheet has only the title, List chips, Save and
-// "Delete this to-do"). Notes, Due, Who and Takes have no frame.
+/// The to-do's details (V3.19h; frame "A to-do's details" `692:46267`,
+/// prototype `wave9.js` `dv_todoDetail`): the title, Notes, then Due, Who,
+/// Takes and List as rows that open the Phase 14 pickers, Save changes and
+/// the bin "Delete this to-do". Inside the item sheet ([form]) the bar's Save
+/// stands in for Save changes (V3.14j).
 class V3TodoItemSheet extends StatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_todo_item_sheet');
   static const ValueKey<String> titleKey = ValueKey('v3_todo_item_title');
   static const ValueKey<String> notesKey = ValueKey('v3_todo_item_notes');
   static const ValueKey<String> dueKey = ValueKey('v3_todo_item_due');
-  static const ValueKey<String> noDueKey = ValueKey('v3_todo_item_no_due');
-  static const ValueKey<String> otherKey = ValueKey('v3_todo_item_takes_other');
-  static const ValueKey<String> otherFieldKey = ValueKey(
-    'v3_todo_item_takes_other_field',
-  );
+  static const ValueKey<String> whoKey = ValueKey('v3_todo_item_who');
+  static const ValueKey<String> takesKey = ValueKey('v3_todo_item_takes');
+  static const ValueKey<String> listKey = ValueKey('v3_todo_item_list');
   static const ValueKey<String> saveKey = ValueKey('v3_todo_item_save');
   static const ValueKey<String> deleteKey = ValueKey('v3_todo_item_delete');
-  static ValueKey<String> takesKey(int m) => ValueKey('v3_todo_item_takes_$m');
-  static ValueKey<String> whoKey(V3TodoWho w) =>
-      ValueKey('v3_todo_item_who_${w.name}');
-  static ValueKey<String> listKey(String id) =>
-      ValueKey('v3_todo_item_list_$id');
 
   final LocalListItem item;
   final List<LocalList> lists;
   final String viewerId;
   final String? partnerId;
   final String? partnerName;
+
+  /// The faces of the Who picker; [you] falls back to "You".
+  final V3AvatarPerson? you;
+  final V3AvatarPerson? partner;
 
   /// "you" or the partner's name, for the caps line.
   final String addedBy;
@@ -331,6 +447,8 @@ class V3TodoItemSheet extends StatefulWidget {
     required this.partnerName,
     required this.addedBy,
     required this.today,
+    this.you,
+    this.partner,
     this.form,
     this.onSave,
     this.onDelete,
@@ -338,6 +456,23 @@ class V3TodoItemSheet extends StatefulWidget {
 
   @override
   State<V3TodoItemSheet> createState() => _V3TodoItemSheetState();
+}
+
+/// Who a to-do is for, in words: the person's name, "Both" or "Nobody"
+/// (the frame shows the name, "Saba").
+String todoWhoValue({
+  required String? owner,
+  required String viewerId,
+  required String? partnerId,
+  required String youName,
+  required String? partnerName,
+}) {
+  final o = owner?.trim();
+  if (o == null || o.isEmpty) return 'Nobody';
+  if (o == viewerId || o == 'me' || o == 'local_user') return youName;
+  final p = partnerName?.trim() ?? '';
+  if (p.isNotEmpty && (o == partnerId || o == 'partner')) return p;
+  return 'Both';
 }
 
 class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
@@ -349,93 +484,127 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
   late final TextEditingController _notes = TextEditingController(
     text: widget.item.notes ?? '',
   );
-  late final TextEditingController _other = TextEditingController(
-    text: _isChoice(widget.item.estimateMinutes)
-        ? ''
-        : (widget.item.estimateMinutes?.toString() ?? ''),
-  );
   final FocusNode _titleFocus = FocusNode();
   final FocusNode _notesFocus = FocusNode();
-  final FocusNode _otherFocus = FocusNode();
 
   late DateTime? _due = widget.item.dueDate?.toLocal();
   late String? _owner = widget.item.owner;
   bool _ownerChanged = false;
   late int? _estimate = widget.item.estimateMinutes;
-  late bool _otherOn =
-      widget.item.estimateMinutes != null &&
-      !_isChoice(widget.item.estimateMinutes);
   late String _listId = widget.item.listId;
-
-  static bool _isChoice(int? m) =>
-      m != null && kTodoEstimateChoices.contains(m);
+  bool _picked = false;
 
   bool get _hasPartner =>
       widget.partnerName != null && widget.partnerName!.trim().isNotEmpty;
 
-  V3TodoWho? get _who {
-    final o = _owner?.trim();
-    if (o == null || o.isEmpty) return V3TodoWho.nobody;
-    if (o == widget.viewerId || o == 'me' || o == 'local_user') {
-      return V3TodoWho.you;
-    }
-    if (o == widget.partnerId || o == 'partner') return V3TodoWho.partner;
-    return null; // "both" / "either" from v2: no single chip.
+  String get _youName {
+    final n = widget.you?.name.trim() ?? '';
+    return n.isEmpty ? 'You' : n;
   }
 
   @override
   void dispose() {
     _title.dispose();
     _notes.dispose();
-    _other.dispose();
     _titleFocus.dispose();
     _notesFocus.dispose();
-    _otherFocus.dispose();
     super.dispose();
   }
 
-  void _setWho(V3TodoWho w) => setState(() {
-    _ownerChanged = true;
-    _owner = switch (w) {
-      V3TodoWho.you => widget.viewerId,
-      V3TodoWho.partner => widget.partnerId ?? 'partner',
-      V3TodoWho.nobody => null,
-    };
-  });
+  DateTime get _today =>
+      DateTime(widget.today.year, widget.today.month, widget.today.day);
 
   Future<void> _pickDue() async {
-    final first = DateTime(
-      widget.today.year,
-      widget.today.month,
-      widget.today.day,
-    );
-    final picked = await showDatePicker(
+    final first = _today;
+    final res = await V3SavingDatePickerSheet.show(
       context: context,
+      title: 'Due',
       initialDate: _due ?? first,
-      firstDate: (_due != null && _due!.isBefore(first)) ? _due! : first,
-      lastDate: DateTime(first.year + 5, first.month, first.day),
+      today: first,
+      earliestAllowedDate: (_due != null && _due!.isBefore(first))
+          ? _due
+          : first,
+      allowClear: true,
+    );
+    if (res == null || !mounted) return;
+    final d = res.date;
+    setState(() {
+      _picked = true;
+      _due = res.cleared || d == null ? null : DateTime(d.year, d.month, d.day);
+    });
+  }
+
+  Future<void> _pickWho() async {
+    if (!_hasPartner) return;
+    final o = _owner?.trim();
+    final current = (o == widget.viewerId || o == 'me' || o == 'local_user')
+        ? V3WhoPick.you
+        : (o == widget.partnerId || o == 'partner')
+        ? V3WhoPick.partner
+        : V3WhoPick.both;
+    final picked = await showV3WhoPicker(
+      context,
+      current: current,
+      you: widget.you ?? V3AvatarPerson(name: _youName),
+      partner:
+          widget.partner ?? V3AvatarPerson(name: widget.partnerName!.trim()),
     );
     if (picked == null || !mounted) return;
-    setState(() => _due = DateTime(picked.year, picked.month, picked.day));
+    setState(() {
+      _picked = true;
+      _ownerChanged = true;
+      _owner = switch (picked) {
+        V3WhoPick.you => widget.viewerId,
+        V3WhoPick.partner => widget.partnerId ?? 'partner',
+        V3WhoPick.both => 'both',
+      };
+    });
+  }
+
+  Future<void> _pickTakes() async {
+    final picked = await showV3TakesPicker(
+      context,
+      minutes: _estimate ?? 15,
+      picked: _estimate != null,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _picked = true;
+      _estimate = picked.clamp(1, kTodoEstimateMaxMinutes);
+    });
+  }
+
+  Future<void> _pickList() async {
+    // NO-FRAME: the List picker (the frame's List row opens nothing; built
+    // as the Phase 14 rows picker with the home's lists).
+    final r = await V3Picker.show<String>(
+      context,
+      builder: (_) => V3Picker(
+        label: 'List',
+        rule: false,
+        chooser: V3PickerRows<String>(
+          options: [for (final l in widget.lists) V3PickerOption(l.id, l.name)],
+          isPicked: (id) => id == _listId,
+        ),
+      ),
+    );
+    if (r == null || !mounted) return;
+    setState(() {
+      _picked = true;
+      _listId = r.value;
+    });
   }
 
   void _save() {
     final title = _title.text.trim();
     if (title.isEmpty) return;
-    var estimate = _estimate;
-    if (_otherOn) {
-      final v = int.tryParse(_other.text.trim());
-      estimate = (v == null || v <= 0)
-          ? null
-          : v.clamp(1, kTodoEstimateMaxMinutes);
-    }
     final edit = V3TodoItemEdit(
       title: title,
       notes: _notes.text.trim(),
       dueDate: _due,
       owner: _owner,
       ownerChanged: _ownerChanged,
-      estimateMinutes: estimate,
+      estimateMinutes: _estimate,
       listId: _listId,
     );
     final form = widget.form;
@@ -479,12 +648,12 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
   }
 
   bool get _changed =>
+      _picked ||
       _title.text != widget.item.title ||
       _notes.text != (widget.item.notes ?? '');
 
   @override
   Widget build(BuildContext context) {
-    final who = _who;
     final form = widget.form;
     if (form != null) {
       form.isChanged = () => _changed;
@@ -492,27 +661,24 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
       return Padding(
         key: V3TodoItemSheet.sheetKey,
         padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin),
-        child: _fields(who),
+        child: _fields(),
       );
     }
     return V3DiscardGuard(
       key: _guard,
       isChanged: () => _changed,
-      child: _buildSheet(who),
+      child: V3Sheet(
+        key: V3TodoItemSheet.sheetKey,
+        capsLabel: 'To-do · added by ${widget.addedBy}',
+        onDismiss: () => _guard.currentState?.requestClose(),
+        child: _fields(),
+      ),
     );
   }
 
-  Widget _buildSheet(V3TodoWho? who) {
-    return V3Sheet(
-      key: V3TodoItemSheet.sheetKey,
-      capsLabel: 'To-do · added by ${widget.addedBy}',
-      onDismiss: () => _guard.currentState?.requestClose(),
-      child: _fields(who),
-    );
-  }
-
-  Widget _fields(V3TodoWho? who) {
+  Widget _fields() {
     final inSheet = widget.form != null;
+    final list = widget.lists.where((l) => l.id == _listId).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -534,129 +700,43 @@ class _V3TodoItemSheetState extends State<V3TodoItemSheet> {
           hintText: 'Notes (optional)',
           controller: _notes,
           focusNode: _notesFocus,
+          multiline: true,
         ),
-        const SizedBox(height: V3Space.lg),
-        const _Caps('Due'),
-        const SizedBox(height: V3Space.xs),
-        Wrap(
-          spacing: V3Space.sm,
-          children: [
-            V3Chip(
-              key: V3TodoItemSheet.noDueKey,
-              label: 'No date',
-              selected: _due == null,
-              onSelected: (_) => setState(() => _due = null),
-            ),
-            V3Chip(
-              key: V3TodoItemSheet.dueKey,
-              label: _due == null ? 'Pick a date' : formatDayMonth(_due!),
-              monoFigures: true,
-              selected: _due != null,
-              onSelected: (_) => _pickDue(),
-            ),
-          ],
+        AddPlanRow(
+          key: V3TodoItemSheet.dueKey,
+          label: 'Due',
+          value: _due == null ? 'No date' : pickerWeekdayDayMonth(_due!),
+          onTap: () => unawaited(_pickDue()),
         ),
-        const SizedBox(height: V3Space.md),
-        const _Caps('Who'),
-        const SizedBox(height: V3Space.xs),
-        Wrap(
-          spacing: V3Space.sm,
-          children: [
-            V3Chip(
-              key: V3TodoItemSheet.whoKey(V3TodoWho.you),
-              label: 'You',
-              selected: who == V3TodoWho.you,
-              onSelected: (_) => _setWho(V3TodoWho.you),
-            ),
-            if (_hasPartner)
-              V3Chip(
-                key: V3TodoItemSheet.whoKey(V3TodoWho.partner),
-                label: widget.partnerName!.trim(),
-                selected: who == V3TodoWho.partner,
-                onSelected: (_) => _setWho(V3TodoWho.partner),
-              ),
-            V3Chip(
-              key: V3TodoItemSheet.whoKey(V3TodoWho.nobody),
-              label: 'Nobody',
-              selected: who == V3TodoWho.nobody,
-              onSelected: (_) => _setWho(V3TodoWho.nobody),
-            ),
-          ],
-        ),
-        const SizedBox(height: V3Space.md),
-        const _Caps('Takes'),
-        const SizedBox(height: V3Space.xs),
-        Wrap(
-          spacing: V3Space.sm,
-          children: [
-            for (final m in kTodoEstimateChoices)
-              V3Chip(
-                key: V3TodoItemSheet.takesKey(m),
-                label: '$m min',
-                monoFigures: true,
-                selected: !_otherOn && _estimate == m,
-                onSelected: (_) => setState(() {
-                  _otherOn = false;
-                  _estimate = _estimate == m ? null : m;
-                }),
-              ),
-            V3Chip(
-              key: V3TodoItemSheet.otherKey,
-              label: 'Other',
-              selected: _otherOn,
-              onSelected: (_) {
-                setState(() => _otherOn = !_otherOn);
-                if (_otherOn) _otherFocus.requestFocus();
-              },
-            ),
-          ],
-        ),
-        if (_otherOn) ...[
-          const SizedBox(height: V3Space.xs),
-          Semantics(
-            label: 'Minutes',
-            child: TextField(
-              key: V3TodoItemSheet.otherFieldKey,
-              controller: _other,
-              focusNode: _otherFocus,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: V3Text.monoSmall.copyWith(color: V3Colors.ink),
-              cursorColor: V3Colors.burnt,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: 'min',
-                hintStyle: V3Text.secondary.copyWith(color: V3Colors.midText),
-                suffixText: 'min',
-                suffixStyle: V3Text.secondary.copyWith(
-                  color: V3Colors.graphite,
-                ),
-              ),
-            ),
+        AddPlanRow(
+          key: V3TodoItemSheet.whoKey,
+          label: 'Who',
+          value: todoWhoValue(
+            owner: _owner,
+            viewerId: widget.viewerId,
+            partnerId: widget.partnerId,
+            youName: _youName,
+            partnerName: widget.partnerName,
           ),
-        ],
-        if (widget.lists.length > 1) ...[
-          const SizedBox(height: V3Space.md),
-          const _Caps('List'),
-          const SizedBox(height: V3Space.xs),
-          Wrap(
-            spacing: V3Space.sm,
-            children: [
-              for (final l in widget.lists)
-                V3Chip(
-                  key: V3TodoItemSheet.listKey(l.id),
-                  label: l.name,
-                  selected: _listId == l.id,
-                  onSelected: (_) => setState(() => _listId = l.id),
-                ),
-            ],
-          ),
-        ],
+          onTap: _hasPartner ? () => unawaited(_pickWho()) : null,
+        ),
+        AddPlanRow(
+          key: V3TodoItemSheet.takesKey,
+          label: 'Takes',
+          value: _estimate == null ? '' : pickerTakesName(_estimate!),
+          onTap: () => unawaited(_pickTakes()),
+        ),
+        AddPlanRow(
+          key: V3TodoItemSheet.listKey,
+          label: 'List',
+          value: list?.name ?? '',
+          onTap: widget.lists.length > 1 ? () => unawaited(_pickList()) : null,
+        ),
         const SizedBox(height: V3Space.pageMargin),
         if (!inSheet) ...[
           V3Button.primary(
             key: V3TodoItemSheet.saveKey,
-            label: 'Save',
+            label: 'Save changes',
             expand: true,
             onPressed: _title.text.trim().isEmpty ? null : _save,
           ),
@@ -691,6 +771,8 @@ abstract final class V3TodoItem {
     required String viewerId,
     required String? partnerId,
     required String? partnerName,
+    V3AvatarPerson? you,
+    V3AvatarPerson? partner,
     required String addedBy,
     required DateTime today,
     required Future<({LocalListItem item, String message})?> Function(
@@ -713,6 +795,7 @@ abstract final class V3TodoItem {
           viewerId: viewerId,
           partnerId: partnerId,
           partnerName: partnerName,
+          youName: you?.name,
           addedBy: addedBy,
         ),
       ),
@@ -723,6 +806,8 @@ abstract final class V3TodoItem {
         viewerId: viewerId,
         partnerId: partnerId,
         partnerName: partnerName,
+        you: you,
+        partner: partner,
         addedBy: addedBy,
         today: today,
         form: form,
@@ -745,6 +830,7 @@ class V3TodoView extends StatelessWidget {
   final String viewerId;
   final String? partnerId;
   final String? partnerName;
+  final String? youName;
   final String addedBy;
 
   const V3TodoView({
@@ -754,19 +840,9 @@ class V3TodoView extends StatelessWidget {
     required this.viewerId,
     required this.partnerId,
     required this.partnerName,
+    this.youName,
     required this.addedBy,
   });
-
-  String? get _who {
-    final o = item.owner?.trim();
-    if (o == null || o.isEmpty) return 'Nobody';
-    if (o == viewerId || o == 'me' || o == 'local_user') return 'You';
-    if (o == partnerId || o == 'partner') {
-      final p = partnerName?.trim() ?? '';
-      return p.isEmpty ? null : p;
-    }
-    return 'Both';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -791,15 +867,26 @@ class V3TodoView extends StatelessWidget {
         V3ViewRow(label: 'Notes', value: notes),
         V3ViewRow(
           label: 'Due',
-          value: due == null ? 'No date' : formatDayMonth(due),
+          value: due == null ? 'No date' : pickerWeekdayDayMonth(due),
           mono: due != null,
         ),
-        V3ViewRow(label: 'Who', value: _who),
+        V3ViewRow(
+          label: 'Who',
+          value: todoWhoValue(
+            owner: item.owner,
+            viewerId: viewerId,
+            partnerId: partnerId,
+            youName: (youName?.trim().isNotEmpty ?? false)
+                ? youName!.trim()
+                : 'You',
+            partnerName: partnerName,
+          ),
+        ),
         V3ViewRow(
           label: 'Takes',
           value: item.estimateMinutes == null
               ? null
-              : '${item.estimateMinutes} min',
+              : pickerTakesName(item.estimateMinutes!),
           mono: true,
         ),
         V3ViewRow(label: 'List', value: list?.name, last: true),

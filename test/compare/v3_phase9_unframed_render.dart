@@ -178,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(V3TodoArchivedPage.pageKey), findsOneWidget);
     await _shot('v3_9f_archived_lists');
-    await tester.tap(find.byKey(V3TodoArchivedPage.restoreKey('list_goa')));
+    await tester.tap(find.byKey(V3TodoArchivedPage.bringBackKey('list_goa')));
     await tester.pumpAndSettle();
     await _shot('v3_9f_archived_lists_empty');
     await tester.pumpWidget(const SizedBox());

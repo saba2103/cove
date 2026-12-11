@@ -108,19 +108,25 @@ TextStyle _monoLine(Color color) =>
 /// prototype `wave7.js` §3 `d1Page`). Used on its own by Home and Spends,
 /// which draw their own top.
 class V3DayOneSteps extends StatelessWidget {
-  static const ValueKey<String> startHereKey =
-      ValueKey<String>('v3_day_one_start_here');
-  static const ValueKey<String> stepCountKey =
-      ValueKey<String>('v3_day_one_step_count');
-  static const ValueKey<String> firstButtonKey =
-      ValueKey<String>('v3_day_one_first_button');
-  static const ValueKey<String> firstLineKey =
-      ValueKey<String>('v3_day_one_first_line');
+  static const ValueKey<String> startHereKey = ValueKey<String>(
+    'v3_day_one_start_here',
+  );
+  static const ValueKey<String> stepCountKey = ValueKey<String>(
+    'v3_day_one_step_count',
+  );
+  static const ValueKey<String> firstButtonKey = ValueKey<String>(
+    'v3_day_one_first_button',
+  );
+  static const ValueKey<String> firstLineKey = ValueKey<String>(
+    'v3_day_one_first_line',
+  );
   static const ValueKey<String> thenKey = ValueKey<String>('v3_day_one_then');
-  static const ValueKey<String> allSetKey =
-      ValueKey<String>('v3_day_one_all_set');
-  static const ValueKey<String> allSetButtonKey =
-      ValueKey<String>('v3_day_one_all_set_button');
+  static const ValueKey<String> allSetKey = ValueKey<String>(
+    'v3_day_one_all_set',
+  );
+  static const ValueKey<String> allSetButtonKey = ValueKey<String>(
+    'v3_day_one_all_set_button',
+  );
 
   /// The row (or button) of the step at [index], whatever key the page gave.
   static ValueKey<String> rowKey(int index) =>
@@ -303,9 +309,9 @@ class _V3DayOneRow extends StatelessWidget {
       fontWeight: FontWeight.w400,
       color: V3Colors.graphite,
     );
-    final scaled = MediaQuery.textScalerOf(context).scale(
-      numberStyle.fontSize!,
-    );
+    final scaled = MediaQuery.textScalerOf(
+      context,
+    ).scale(numberStyle.fontSize!);
     final ring = math.max(_kRing, scaled + V3Space.md);
     // NO-FRAME: a done step, a green ring with a white check and "Done"
     // (prototype `.d1-n.done`; no frame shows one).
@@ -418,4 +424,169 @@ class V3DayOnePicture extends StatelessWidget {
       ),
     );
   }
+}
+
+/// An empty page built like a Day one page (change 68; prototype `wave10.js`
+/// `emptyPage`, `style.css` `.dv-empty2`): the area's illustration at 140,
+/// a headline (Bold 26), one line (graphite), HOW IT SHOWS over a ghost of
+/// the row that will appear, then the one action.
+class V3EmptyPage extends StatelessWidget {
+  static const ValueKey<String> howItShowsKey = ValueKey<String>(
+    'v3_empty_how_it_shows',
+  );
+  static const ValueKey<String> ghostKey = ValueKey<String>('v3_empty_ghost');
+
+  /// One of the `V3Art` names.
+  final String picture;
+  final String headline;
+  final String line;
+  final V3GhostRow? ghost;
+  final Widget? action;
+
+  const V3EmptyPage({
+    super.key,
+    required this.picture,
+    required this.headline,
+    required this.line,
+    this.ghost,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      V3DayOnePicture(picture),
+      Semantics(
+        header: true,
+        child: Text(
+          headline,
+          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+        ),
+      ),
+      const SizedBox(height: V3Space.navPadding),
+      V3InlineMonoText(
+        text: line,
+        proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        monoStyle: _monoLine(V3Colors.graphite),
+      ),
+      if (ghost != null) ...[
+        const SizedBox(height: V3Space.pickerSectionTop),
+        // Decoration: the screen reader skips the label and the ghost.
+        ExcludeSemantics(
+          child: Text(
+            'HOW IT SHOWS',
+            key: howItShowsKey,
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+        ),
+        const SizedBox(height: V3Space.sm),
+        ExcludeSemantics(
+          child: Opacity(
+            key: ghostKey,
+            opacity: 0.55,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _V3DashedHairline(),
+                ghost!,
+                const _V3DashedHairline(),
+              ],
+            ),
+          ),
+        ),
+      ],
+      if (action != null) ...[const SizedBox(height: V3Space.lg), action!],
+    ],
+  );
+}
+
+/// The ghost of a row on an empty page (prototype `ghostRow`): a title, its
+/// line and an optional word on the right, never tappable.
+class V3GhostRow extends StatelessWidget {
+  final String title;
+  final String line;
+  final String? trailing;
+
+  const V3GhostRow({
+    super.key,
+    required this.title,
+    required this.line,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: V3Space.md),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              V3InlineMonoText(
+                text: title,
+                proseStyle: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+                monoStyle: V3Text.cardTitle.copyWith(
+                  color: V3Colors.ink,
+                  fontFamily: V3Text.monoFamily,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+              const SizedBox(height: 2),
+              V3InlineMonoText(
+                text: line,
+                proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
+                monoStyle: _monoLine(
+                  V3Colors.graphite,
+                ).copyWith(fontSize: V3Text.small.fontSize),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: V3Space.gridGap),
+          Text(
+            trailing!,
+            style: V3Text.cardTitle.copyWith(color: V3Colors.graphite),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// A 1px dashed hairline in ghost grey (`.dv-ghost` borders).
+class _V3DashedHairline extends StatelessWidget {
+  const _V3DashedHairline();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+    height: V3Size.hairline,
+    child: CustomPaint(painter: _V3DashPainter()),
+  );
+}
+
+class _V3DashPainter extends CustomPainter {
+  const _V3DashPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = V3Colors.ghost
+      ..strokeWidth = size.height;
+    const dash = 4.0, gap = 3.0;
+    final y = size.height / 2;
+    for (var x = 0.0; x < size.width; x += dash + gap) {
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(math.min(x + dash, size.width), y),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_V3DashPainter oldDelegate) => false;
 }

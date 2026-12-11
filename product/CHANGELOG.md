@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19h`): To-do lists (new, rename, menu, archived, details) (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - **New list / Rename list** (692:46154, 692:46171): one name field ("Groceries, Diwali, Goa trip"), "Both of you see it and can add to it.", **Add list** / **Save**. Names are 1 to 40 characters and cannot repeat another list's name ("That list already exists").
+    - **List menu** (692:46186): "Home · 2 open", Rename list, Archive list ("Done with it? It moves to Archived."), Archived lists, and **Delete list** in burnt, last. Delete asks "Its 2 open to-dos go too, for both of you." with the real count.
+    - **Archived lists** (692:46215): "2 lists", each list with "12 done · archived 15 Nov 2025" and **Bring back** (was Restore), toast "<name> is back" with Undo.
+    - **Archived lists, empty** (692:46241, change 68): the To-do illustration, "Nothing archived yet", the line, HOW IT SHOWS with the ghost Diwali 2025 row, and **See your lists**.
+    - **A to-do's details** (692:46267): Due, Who, Takes and List are rows that open the pickers; Notes wraps; Save changes and the bin Delete this to-do.
+  - *Under the Hood*:
+    - `todoListNameProblem`, `kTodoListNameMax` and the `takenKey` line in `V3TodoListNameSheet`; `V3TodoListMenuSheet(openCount:)` with the action order rename, archive, archived, delete; `V3TodoDeleteListSheet.bodyFor(openCount:, itemCount:)`. `V3TodoItemSheet` uses `AddPlanRow` and `V3SavingDatePickerSheet`, `showV3WhoPicker`, `showV3TakesPicker` (now with an optional `start` and `picked`) and a `V3Picker` of lists; `todoWhoValue`. `V3TodoWho` is removed.
+    - `V3TodoArchivedPage` rebuilt: `V3ArchivedTodoList`, `todoArchivedLine`, `todoArchivedCountTitle`; `AppDatabase.watchArchivedListsDone` and `watchListArchivedAt` (archive date from the activity log, no schema change). New shared `V3EmptyPage` and `V3GhostRow` in `v3_day_one.dart`. `V3IncomeUnderlineTextField` gains `maxLength` and `multiline`.
+    - Tests: new groups in `test/v3/v3_todo_page_test.dart` (names refused, menu order, height and semantics, delete with 0 and 3 open, archive and bring back with dates, empty page, two viewers over `LocalStateStoreImpl`), updated item-sheet test; goldens `test/golden/v3_19h_todo_lists_golden_test.dart` (each pop-up, the details sheet, Archived lists with rows and empty, at 393 and 320 by 568, 1x and 2x).
 - **Phase 19 (`V3.19g`): Mood is shared by default, with a Just me switch (`Dec 11, 2026`)**:
   - *Outcome*:
     - **A new day is shared with Ancy unless Just me is on** (entry 48, 692:43455). Above Save mood: **Just me** with "Off, so Ancy sees it once you save." and a switch, off by default; on, it says "Only you see this day." and so does the line under "How was today?".

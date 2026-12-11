@@ -11,10 +11,13 @@ import 'picker_maths.dart';
 // One tap picks and closes.
 
 /// How long it takes: chips, four to a row (change 63). Resolves to minutes.
+/// Without a [start] (a to-do, V3.19h) there is no "in your day" line; with
+/// [picked] false no chip is marked (nothing chosen yet).
 Future<int?> showV3TakesPicker(
   BuildContext context, {
   required int minutes,
-  required int start,
+  int? start,
+  bool picked = true,
 }) async {
   final r = await V3Picker.show<int>(
     context,
@@ -23,14 +26,14 @@ Future<int?> showV3TakesPicker(
       hero: minutes % 60 == 0 && minutes >= 60
           ? V3PickerHero.amount('${minutes ~/ 60}', unit: 'h')
           : V3PickerHero.amount('$minutes', unit: 'min'),
-      line: pickerTakesLine(start, minutes),
+      line: start == null ? null : pickerTakesLine(start, minutes),
       rule: false,
       chooser: V3PickerChipGrid<int>(
         options: [
           for (final m in kPickerTakesMinutes)
             V3PickerOption(m, pickerTakesName(m)),
         ],
-        isPicked: (m) => m == minutes,
+        isPicked: (m) => picked && m == minutes,
       ),
     ),
   );
@@ -139,11 +142,7 @@ Future<PickerRepeat?> showV3RepeatsPicker(
       chooser: V3PickerRows<PickerRepeat>(
         options: [
           for (final p in PickerRepeat.values)
-            V3PickerOption(
-              p,
-              pickerRepeatName(p),
-              pickerRepeatPattern(p, day),
-            ),
+            V3PickerOption(p, pickerRepeatName(p), pickerRepeatPattern(p, day)),
         ],
         isPicked: (p) => p == current,
       ),

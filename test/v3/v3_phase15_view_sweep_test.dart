@@ -1203,8 +1203,6 @@ void main() {
 /// None is a view; [V3View] is the only one.
 const Map<String, String> _allowedPeopleEnums = {
   'V3View': 'the one view (lib/v3/view/v3_view.dart), held in memory',
-  'V3TodoWho':
-      "a to-do's owner in its form (you / partner / nobody), an item field",
   'V3TimeOwner':
       'whose a plan, routine or habit is, as the phone reads '
       'it (viewer / partner / both / other), an item field',

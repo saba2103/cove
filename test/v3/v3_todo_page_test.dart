@@ -15,11 +15,14 @@ import 'package:cove/v3/more/todo_data.dart';
 import 'package:cove/v3/more/v3_todo_archived_page.dart';
 import 'package:cove/v3/more/v3_todo_page.dart';
 import 'package:cove/v3/more/v3_todo_sheets.dart';
+import 'package:cove/v3/pickers/v3_choice_pickers.dart';
+import 'package:cove/v3/widgets/v3_day_one.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show kDoubleTapTimeout, kLongPressTimeout;
+import 'package:flutter/gestures.dart'
+    show kDoubleTapTimeout, kLongPressTimeout;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -40,9 +43,8 @@ class _FixedHomeId extends ActiveHomeNotifier {
 
 class _FixedAuth extends AuthNotifier {
   @override
-  AsyncValue<CoveUser?> build() => const AsyncData<CoveUser?>(
-    CoveUser(id: _you, email: 'you@example.com'),
-  );
+  AsyncValue<CoveUser?> build() =>
+      const AsyncData<CoveUser?>(CoveUser(id: _you, email: 'you@example.com'));
 }
 
 const _header = V3HomeHeaderData(
@@ -87,9 +89,9 @@ class _Harness {
     }),
   ];
 
-  Future<LocalListItem?> item(String id) =>
-      (db.select(db.localListItems)..where((t) => t.id.equals(id)))
-          .getSingleOrNull();
+  Future<LocalListItem?> item(String id) => (db.select(
+    db.localListItems,
+  )..where((t) => t.id.equals(id))).getSingleOrNull();
 }
 
 Future<ProviderContainer> _pump(
@@ -179,14 +181,21 @@ void main() {
     test('the count line names who added the open ones', () {
       expect(
         todoCountLine(
-          openItems: [it('a'), it('b', by: _ancy)],
+          openItems: [
+            it('a'),
+            it('b', by: _ancy),
+          ],
           viewerId: _you,
           partnerName: 'Ancy',
         ),
         '2 open · added by both of you',
       );
       expect(
-        todoCountLine(openItems: [it('a')], viewerId: _you, partnerName: 'Ancy'),
+        todoCountLine(
+          openItems: [it('a')],
+          viewerId: _you,
+          partnerName: 'Ancy',
+        ),
         '1 open · added by you',
       );
       expect(
@@ -197,14 +206,8 @@ void main() {
         ),
         '1 open · added by Ancy',
       );
-      expect(
-        todoCountLine(openItems: [it('a')], viewerId: _you),
-        '1 open',
-      );
-      expect(
-        todoCountLine(openItems: const [], viewerId: _you),
-        'All done',
-      );
+      expect(todoCountLine(openItems: [it('a')], viewerId: _you), '1 open');
+      expect(todoCountLine(openItems: const [], viewerId: _you), 'All done');
     });
 
     test('the progress line shows only once one is done', () {
@@ -215,10 +218,11 @@ void main() {
     test('moving and renumbering', () {
       expect(moveTodoId(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
       expect(moveTodoId(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
-      expect(
-        changedSortOrders(['c', 'a', 'b'], {'a': 0, 'b': 1, 'c': 2}),
-        {'c': 0, 'a': 1, 'b': 2},
-      );
+      expect(changedSortOrders(['c', 'a', 'b'], {'a': 0, 'b': 1, 'c': 2}), {
+        'c': 0,
+        'a': 1,
+        'b': 2,
+      });
       expect(changedSortOrders(['a', 'b'], {'a': 0, 'b': 1}), isEmpty);
       expect(nextSortOrder([null, 3, 1]), 4);
       expect(nextSortOrder(const []), 0);
@@ -227,8 +231,14 @@ void main() {
     test('the estimate line and the owner', () {
       final base = it('a');
       expect(todoSubLine(base), isNull);
-      expect(todoSubLine(base.copyWith(estimateMinutes: const Value(5))), '5 min');
-      expect(todoSubLine(base.copyWith(estimateMinutes: const Value(60))), '1h');
+      expect(
+        todoSubLine(base.copyWith(estimateMinutes: const Value(5))),
+        '5 min',
+      );
+      expect(
+        todoSubLine(base.copyWith(estimateMinutes: const Value(60))),
+        '1h',
+      );
       List<V3AvatarPerson> p(String? owner) => todoOwnerPeople(
         owner: owner,
         viewerId: _you,
@@ -388,9 +398,11 @@ void main() {
       final h = await _Harness.create();
       addTearDown(h.db.close);
       final c = await _pump(tester, h);
-      await c.read(listControllerProvider).reorderLists(
-        orderedIds: ['list_goa', 'list_general', 'list_groceries'],
-      );
+      await c
+          .read(listControllerProvider)
+          .reorderLists(
+            orderedIds: ['list_goa', 'list_general', 'list_groceries'],
+          );
       await tester.pumpAndSettle();
       final lists = await h.db.select(h.db.localLists).get();
       expect(
@@ -432,9 +444,16 @@ void main() {
         tester.widget<Text>(find.byKey(V3ItemSheet.barTitleKey)).data,
         'Edit to-do',
       );
-      await tester.tap(find.byKey(V3TodoItemSheet.takesKey(15)));
-      await tester.tap(find.byKey(V3TodoItemSheet.whoKey(V3TodoWho.nobody)));
-      await tester.pump();
+      // V3.19h: Takes and Who are rows that open the Phase 14 pickers.
+      await tester.tap(find.byKey(V3TodoItemSheet.takesKey));
+      await tester.pumpAndSettle();
+      expect(find.text('HOW LONG IT TAKES'), findsOneWidget);
+      await tester.tap(find.byKey(V3PickerChipGrid.chipKey('15 min')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3TodoItemSheet.whoKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3FaceTiles.tileKey(V3WhoPick.both)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3ItemSheet.saveKey));
       await tester.pumpAndSettle();
       // Save lands on the view, with the new values.
@@ -442,27 +461,29 @@ void main() {
       expect(find.text('Saved changes'), findsOneWidget);
       final saved = await h.item('todo_gas');
       expect(saved!.estimateMinutes, 15);
-      expect(saved.owner, isNull);
+      expect(saved.owner, 'both');
       await tester.tap(find.byKey(V3ItemSheet.closeKey));
       await tester.pumpAndSettle();
       expect(_rowText('todo_gas', '15 min'), findsOneWidget);
-      expect(find.byKey(V3TodoPage.ownerKey('todo_gas')), findsNothing);
 
-      // Other: any number of minutes.
+      // Takes 2 h and a move to another list (the List picker).
       await tester.tap(find.text('Gas cylinder'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3TodoItem.editKey));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3TodoItemSheet.otherKey));
-      await tester.pump();
-      await tester.enterText(find.byKey(V3TodoItemSheet.otherFieldKey), '90');
-      await tester.ensureVisible(find.byKey(V3TodoItemSheet.listKey('list_goa')));
-      await tester.tap(find.byKey(V3TodoItemSheet.listKey('list_goa')));
-      await tester.pump();
+      await tester.tap(find.byKey(V3TodoItemSheet.takesKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3PickerChipGrid.chipKey('2 h')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(V3TodoItemSheet.listKey));
+      await tester.tap(find.byKey(V3TodoItemSheet.listKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3PickerRows.rowKey('Goa packing')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3ItemSheet.saveKey));
       await tester.pumpAndSettle();
       final moved = await h.item('todo_gas');
-      expect(moved!.estimateMinutes, 90);
+      expect(moved!.estimateMinutes, 120);
       expect(moved.listId, 'list_goa');
       expect(moved.sortOrder, 4);
       expect(find.text('Moved to Goa packing'), findsOneWidget);
@@ -525,7 +546,10 @@ void main() {
         find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.archive)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Goa packing archived'), findsOneWidget);
+      expect(
+        find.text('Goa packing archived. Find it under Archived lists'),
+        findsOneWidget,
+      );
       expect(find.byKey(V3TodoPage.chipKey('list_goa')), findsNothing);
       expect(await h.item('todo_swimwear'), isNotNull);
       expect(h.events.last.type, 'list_updated');
@@ -555,7 +579,10 @@ void main() {
       expect(find.byType(V3Sheet), findsNothing);
       expect(find.text('DELETE THIS LIST?'), findsOneWidget);
       expect(find.text('Goa packing'), findsWidgets);
-      expect(find.text('Its 4 to-dos go too, for both of you.'), findsOneWidget);
+      expect(
+        find.text('Its 2 open to-dos go too, for both of you.'),
+        findsOneWidget,
+      );
       expect(find.text('Delete list'), findsOneWidget);
       expect(find.text('Keep it'), findsOneWidget);
       await tester.tap(find.byKey(V3TodoDeleteListSheet.confirmKey));
@@ -607,9 +634,7 @@ void main() {
       expect(find.text('Add to Groceries'), findsOneWidget);
     });
 
-    _testPage('closing a typed new list asks "Discard this?"', (
-      tester,
-    ) async {
+    _testPage('closing a typed new list asks "Discard this?"', (tester) async {
       final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
       addTearDown(h.db.close);
       await _pump(tester, h);
@@ -634,9 +659,7 @@ void main() {
       expect(find.byKey(V3TodoListNameSheet.sheetKey), findsNothing);
     });
 
-    _testPage('an untouched new list closes silently (V3.14a)', (
-      tester,
-    ) async {
+    _testPage('an untouched new list closes silently (V3.14a)', (tester) async {
       final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
       addTearDown(h.db.close);
       await _pump(tester, h);
@@ -657,27 +680,38 @@ void main() {
       addTearDown(db.close);
       // v2 rows: no sortOrder, no estimate, owners as v2 wrote them.
       final t0 = DateTime.utc(2026, 6, 1, 9);
-      await db.into(db.localLists).insert(
-        LocalListsCompanion.insert(
-          id: 'v2_grocery',
-          homeId: _home,
-          name: 'Grocery',
-          createdAt: t0,
-          createdBy: _you,
-        ),
-      );
-      await db.into(db.localLists).insert(
-        LocalListsCompanion.insert(
-          id: 'v2_travel',
-          homeId: _home,
-          name: 'Travel',
-          createdAt: t0.add(const Duration(minutes: 1)),
-          createdBy: _ancy,
-        ),
-      );
-      Future<void> add(String id, String title, int min,
-          {String? owner, bool done = false, String? notes}) =>
-          db.into(db.localListItems).insert(
+      await db
+          .into(db.localLists)
+          .insert(
+            LocalListsCompanion.insert(
+              id: 'v2_grocery',
+              homeId: _home,
+              name: 'Grocery',
+              createdAt: t0,
+              createdBy: _you,
+            ),
+          );
+      await db
+          .into(db.localLists)
+          .insert(
+            LocalListsCompanion.insert(
+              id: 'v2_travel',
+              homeId: _home,
+              name: 'Travel',
+              createdAt: t0.add(const Duration(minutes: 1)),
+              createdBy: _ancy,
+            ),
+          );
+      Future<void> add(
+        String id,
+        String title,
+        int min, {
+        String? owner,
+        bool done = false,
+        String? notes,
+      }) => db
+          .into(db.localListItems)
+          .insert(
             LocalListItemsCompanion.insert(
               id: id,
               homeId: _home,
@@ -738,10 +772,7 @@ void main() {
       );
       expect(tick.label, 'Gas cylinder');
       expect(tick.flagsCollection.isChecked, CheckedState.isFalse);
-      expect(
-        find.bySemanticsLabel('Gas cylinder, 5 min, You'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Gas cylinder, 5 min, You'), findsOneWidget);
       // The tick box comes before the row's words when swiping through.
       final order = [
         for (final n in tester.semantics.simulatedAccessibilityTraversal())
@@ -791,15 +822,17 @@ void main() {
       addTearDown(db.close);
       await V3MoreFixture.dayOne().insertInto(db);
       final t0 = DateTime.utc(2026, 1, 1);
-      await db.into(db.localLists).insert(
-        LocalListsCompanion.insert(
-          id: 'big',
-          homeId: _home,
-          name: 'Big',
-          createdAt: t0,
-          createdBy: _you,
-        ),
-      );
+      await db
+          .into(db.localLists)
+          .insert(
+            LocalListsCompanion.insert(
+              id: 'big',
+              homeId: _home,
+              name: 'Big',
+              createdAt: t0,
+              createdBy: _you,
+            ),
+          );
       await db.batch((b) {
         for (var i = 0; i < 300; i++) {
           b.insert(
@@ -830,11 +863,20 @@ void main() {
     });
   });
 
-  group('V3.9f archived lists (PROPOSED d26)', () {
-    test('the count line', () {
-      expect(todoArchivedCountLine(0), 'No to-dos');
-      expect(todoArchivedCountLine(1), '1 to-do');
-      expect(todoArchivedCountLine(4), '4 to-dos');
+  group('V3.19h archived lists (frames 692:46215, 692:46241)', () {
+    test('the row line and the count title', () {
+      final today = DateTime(2026, 10, 21);
+      expect(
+        todoArchivedLine(12, DateTime(2025, 11, 15), today),
+        '12 done · archived 15 Nov 2025',
+      );
+      expect(
+        todoArchivedLine(31, DateTime(2026, 6, 2), today),
+        '31 done · archived 2 Jun',
+      );
+      expect(todoArchivedLine(0, null, today), '0 done');
+      expect(todoArchivedCountTitle(1), '1 list');
+      expect(todoArchivedCountTitle(2), '2 lists');
     });
 
     Future<void> openArchived(WidgetTester tester) async {
@@ -846,26 +888,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    _testPage('archive keeps its Undo; Archived lists it with the count; '
-        'Restore brings it back with Undo', (tester) async {
+    _testPage('archive keeps the to-dos and Undo; Archived lists shows the '
+        'done count and date; Bring back with Undo', (tester) async {
       final h = await _Harness.create();
       addTearDown(h.db.close);
       await _pump(tester, h, page: const V3TodoPage(initialListId: 'list_goa'));
 
       await tester.tap(find.byKey(V3TodoPage.listMenuKey));
       await tester.pumpAndSettle();
-      // "Archived" sits at the foot of the menu.
-      final rows = [
-        for (final a in V3TodoListAction.values)
-          tester.getTopLeft(find.byKey(V3TodoListMenuSheet.actionKey(a))).dy,
-      ];
-      expect(rows.last, greaterThan(rows[V3TodoListAction.delete.index]));
+      expect(find.text('GOA PACKING · 2 OPEN'), findsOneWidget);
+      expect(find.text(V3TodoListMenuSheet.archiveLine), findsOneWidget);
       await tester.tap(
         find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.archive)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Goa packing archived'), findsOneWidget);
-      expect(find.text('Undo'), findsOneWidget);
       expect(find.byKey(V3TodoPage.chipKey('list_goa')), findsNothing);
 
       // A restart's purge keeps the archived list and its to-dos.
@@ -874,24 +910,29 @@ void main() {
 
       await openArchived(tester);
       expect(find.byKey(V3TodoArchivedPage.pageKey), findsOneWidget);
+      expect(find.text('Archived lists'), findsOneWidget);
+      expect(find.text('1 list'), findsOneWidget);
+      expect(find.text('Archived'), findsOneWidget);
       expect(find.text('Goa packing'), findsOneWidget);
-      expect(find.text('4 to-dos'), findsOneWidget);
+      expect(find.text('2 done · archived 21 Oct'), findsOneWidget);
+      expect(find.text(V3TodoArchivedPage.footLine), findsOneWidget);
+      expect(find.text('Restore'), findsNothing);
 
-      await tester.tap(find.byKey(V3TodoArchivedPage.restoreKey('list_goa')));
+      await tester.tap(find.byKey(V3TodoArchivedPage.bringBackKey('list_goa')));
       await tester.pumpAndSettle();
-      expect(find.text('Goa packing restored'), findsOneWidget);
+      expect(find.text('Goa packing is back'), findsOneWidget);
       expect(find.byKey(V3TodoArchivedPage.emptyKey), findsOneWidget);
       expect(h.events.last.type, 'list_updated');
       expect(h.events.last.payload['is_archived'], isFalse);
 
       await _undo(tester);
       expect(find.text('Goa packing'), findsOneWidget);
-      final undone = await (h.db.select(h.db.localLists)
-            ..where((t) => t.id.equals('list_goa')))
-          .getSingle();
+      final undone = await (h.db.select(
+        h.db.localLists,
+      )..where((t) => t.id.equals('list_goa'))).getSingle();
       expect(undone.isArchived, isTrue);
 
-      await tester.tap(find.byKey(V3TodoArchivedPage.restoreKey('list_goa')));
+      await tester.tap(find.byKey(V3TodoArchivedPage.bringBackKey('list_goa')));
       await tester.pumpAndSettle();
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
@@ -899,13 +940,306 @@ void main() {
       expect(await h.item('todo_swimwear'), isNotNull);
     });
 
-    _testPage('no archived lists: a plain line', (tester) async {
+    _testPage('empty: the day-one build, None yet, See your lists goes back', (
+      tester,
+    ) async {
       final h = await _Harness.create();
       addTearDown(h.db.close);
       await _pump(tester, h);
       await openArchived(tester);
       expect(find.byKey(V3TodoArchivedPage.emptyKey), findsOneWidget);
-      expect(find.text('No archived lists.'), findsOneWidget);
+      expect(find.text('None yet'), findsOneWidget);
+      expect(find.text('Nothing archived yet'), findsOneWidget);
+      expect(find.text(V3TodoArchivedPage.emptyLine), findsOneWidget);
+      expect(find.text('HOW IT SHOWS'), findsOneWidget);
+      expect(find.text('Diwali 2025'), findsOneWidget);
+      expect(find.text('Bring back'), findsOneWidget);
+      expect(find.byType(V3Illustration), findsOneWidget);
+      // The ghost is decoration: never tappable, not read.
+      expect(
+        find.descendant(
+          of: find.byKey(V3EmptyPage.ghostKey),
+          matching: find.byType(InkWell),
+        ),
+        findsNothing,
+      );
+      final handle = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('Diwali 2025'), findsNothing);
+      handle.dispose();
+      await tester.tap(find.byKey(V3TodoArchivedPage.seeListsKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoArchivedPage.pageKey), findsNothing);
+      expect(find.byType(V3TodoPage), findsOneWidget);
+    });
+  });
+
+  group('V3.19h list names, menu and delete', () {
+    test('names: 1 to 40 characters, no duplicates in any case', () {
+      expect(todoListNameProblem(''), V3TodoListNameProblem.empty);
+      expect(todoListNameProblem('   '), V3TodoListNameProblem.empty);
+      expect(todoListNameProblem('a' * 40), isNull);
+      expect(todoListNameProblem('a' * 41), V3TodoListNameProblem.tooLong);
+      expect(
+        todoListNameProblem(' home ', otherNames: ['Home']),
+        V3TodoListNameProblem.taken,
+      );
+      expect(todoListNameProblem('Diwali', otherNames: ['Home']), isNull);
+    });
+
+    test('the delete line counts open to-dos', () {
+      String body(int open, int all, [String? p = 'Ancy']) =>
+          V3TodoDeleteListSheet.bodyFor(
+            openCount: open,
+            itemCount: all,
+            partnerName: p,
+          );
+      expect(body(2, 4), 'Its 2 open to-dos go too, for both of you.');
+      expect(body(3, 3), 'Its 3 open to-dos go too, for both of you.');
+      expect(body(1, 2), 'Its 1 open to-do goes too, for both of you.');
+      expect(body(0, 2), 'Its to-dos go too, for both of you.');
+      expect(body(0, 0), 'It has no to-dos.');
+      expect(body(2, 2, null), 'Its 2 open to-dos go too.');
+    });
+
+    _testPage('New list: the frame words; empty and duplicate names refused', (
+      tester,
+    ) async {
+      final h = await _Harness.create();
+      addTearDown(h.db.close);
+      await _pump(tester, h);
+      await tester.ensureVisible(find.byKey(V3TodoPage.newListChipKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3TodoPage.newListChipKey));
+      await tester.pumpAndSettle();
+      expect(find.text('NEW LIST'), findsOneWidget);
+      expect(find.text('What’s the list for?'), findsOneWidget);
+      expect(find.text('Groceries, Diwali, Goa trip'), findsOneWidget);
+      expect(find.text(V3TodoListNameSheet.line), findsOneWidget);
+      expect(find.text('Add list'), findsOneWidget);
+      V3Button save() =>
+          tester.widget<V3Button>(find.byKey(V3TodoListNameSheet.saveKey));
+      expect(save().onPressed, isNull);
+      await tester.enterText(find.byKey(V3TodoListNameSheet.fieldKey), '   ');
+      await tester.pump();
+      expect(save().onPressed, isNull);
+      await tester.enterText(
+        find.byKey(V3TodoListNameSheet.fieldKey),
+        'goa PACKING',
+      );
+      await tester.pump();
+      expect(find.byKey(V3TodoListNameSheet.takenKey), findsOneWidget);
+      expect(find.text(V3TodoListNameSheet.taken), findsOneWidget);
+      expect(save().onPressed, isNull);
+      await tester.enterText(
+        find.byKey(V3TodoListNameSheet.fieldKey),
+        'x' * 50,
+      );
+      await tester.pump();
+      final field = tester.widget<TextField>(
+        find.byKey(V3TodoListNameSheet.fieldKey),
+      );
+      expect(field.controller!.text.length, kTodoListNameMax);
+      await tester.enterText(
+        find.byKey(V3TodoListNameSheet.fieldKey),
+        'Diwali',
+      );
+      await _save(tester);
+      expect(find.text('Add to Diwali'), findsOneWidget);
+      expect(h.events.last.type, 'list_created');
+      expect(h.events.last.payload['name'], 'Diwali');
+    });
+
+    _testPage('Rename list: Save; a duplicate is refused', (tester) async {
+      final h = await _Harness.create();
+      addTearDown(h.db.close);
+      await _pump(tester, h, page: const V3TodoPage(initialListId: 'list_goa'));
+      await tester.tap(find.byKey(V3TodoPage.listMenuKey));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.rename)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('RENAME LIST'), findsOneWidget);
+      expect(find.text(V3TodoListNameSheet.line), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(V3TodoListNameSheet.fieldKey),
+        'General',
+      );
+      await tester.pump();
+      expect(find.text(V3TodoListNameSheet.taken), findsOneWidget);
+      expect(
+        tester
+            .widget<V3Button>(find.byKey(V3TodoListNameSheet.saveKey))
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(find.byKey(V3TodoListNameSheet.fieldKey), '');
+      await tester.pump();
+      expect(
+        tester
+            .widget<V3Button>(find.byKey(V3TodoListNameSheet.saveKey))
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(find.byKey(V3TodoListNameSheet.fieldKey), 'Goa');
+      await _save(tester);
+      expect(h.events.last.type, 'list_renamed');
+      expect(h.events.last.payload['name'], 'Goa');
+      expect(find.text('Add to Goa'), findsOneWidget);
+    });
+
+    _testPage('the menu: Delete list last, 48 high, read as destructive', (
+      tester,
+    ) async {
+      final h = await _Harness.create();
+      addTearDown(h.db.close);
+      await _pump(tester, h, page: const V3TodoPage(initialListId: 'list_goa'));
+      await tester.tap(find.byKey(V3TodoPage.listMenuKey));
+      await tester.pumpAndSettle();
+      final tops = [
+        for (final a in V3TodoListAction.values)
+          tester.getTopLeft(find.byKey(V3TodoListMenuSheet.actionKey(a))).dy,
+      ];
+      expect(V3TodoListAction.values.last, V3TodoListAction.delete);
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i], greaterThan(tops[i - 1]));
+      }
+      for (final a in V3TodoListAction.values) {
+        expect(
+          tester.getSize(find.byKey(V3TodoListMenuSheet.actionKey(a))).height,
+          greaterThanOrEqualTo(48),
+        );
+      }
+      final handle = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('Delete list, destructive'), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final (open, all) in const [(0, 2), (3, 3)]) {
+      _testPage('delete a list with $open open: says so, then its to-dos go', (
+        tester,
+      ) async {
+        final h = await _Harness.create();
+        addTearDown(h.db.close);
+        final t0 = DateTime.utc(2026, 10, 1);
+        await h.db
+            .into(h.db.localLists)
+            .insert(
+              LocalListsCompanion.insert(
+                id: 'list_x',
+                homeId: _home,
+                name: 'Diwali',
+                createdAt: t0,
+                createdBy: _you,
+                sortOrder: const Value(9),
+              ),
+            );
+        for (var i = 0; i < all; i++) {
+          await h.db
+              .into(h.db.localListItems)
+              .insert(
+                LocalListItemsCompanion.insert(
+                  id: 'x_$i',
+                  homeId: _home,
+                  listId: 'list_x',
+                  title: 'Thing $i',
+                  createdAt: t0,
+                  createdBy: _you,
+                  isCompleted: Value(i >= open),
+                ),
+              );
+        }
+        await _pump(tester, h, page: const V3TodoPage(initialListId: 'list_x'));
+        await tester.tap(find.byKey(V3TodoPage.listMenuKey));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(V3TodoListMenuSheet.actionKey(V3TodoListAction.delete)),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            open == 0
+                ? 'Its to-dos go too, for both of you.'
+                : 'Its 3 open to-dos go too, for both of you.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(V3TodoDeleteListSheet.confirmKey));
+        await tester.pumpAndSettle();
+        await tester.pump(PendingDeleteService.defaultToastDuration);
+        await tester.pumpAndSettle();
+        final left = await (h.db.select(
+          h.db.localListItems,
+        )..where((t) => t.listId.equals('list_x'))).get();
+        expect(left, isEmpty);
+        expect(h.events.last.type, 'list_deleted');
+        for (var i = 0; i < all; i++) {
+          expect(await h.db.isTombstoned('x_$i'), isTrue);
+        }
+      });
+    }
+
+    test('two viewers: the other phone applies create, rename, archive, '
+        'bring back and delete', () async {
+      final other = AppDatabase(NativeDatabase.memory());
+      addTearDown(other.close);
+      await V3MoreFixture.today().insertInto(other);
+      final store = LocalStateStoreImpl(other);
+      var at = DateTime.utc(2026, 10, 21, 10);
+      Future<void> apply(String type, Map<String, dynamic> p) {
+        at = at.add(const Duration(minutes: 1));
+        return store.applyEvent(
+          homeId: _home,
+          eventType: type,
+          payload: p,
+          timestamp: at,
+          authorId: _ancy,
+        );
+      }
+
+      Future<LocalList?> list(String id) => (other.select(
+        other.localLists,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+
+      await apply('list_created', {
+        'id': 'l1',
+        'home_id': _home,
+        'name': 'Diwali',
+      });
+      expect((await list('l1'))!.name, 'Diwali');
+      await apply('list_renamed', {
+        'id': 'l1',
+        'home_id': _home,
+        'name': 'Diwali 2026',
+      });
+      expect((await list('l1'))!.name, 'Diwali 2026');
+
+      await apply('list_updated', {
+        'id': 'list_goa',
+        'home_id': _home,
+        'is_archived': true,
+      });
+      expect((await list('list_goa'))!.isArchived, isTrue);
+      final archived = await other.watchArchivedListsDone(_home).first;
+      expect(archived.single.$1.id, 'list_goa');
+      expect(archived.single.$2, 2);
+      final dates = await other.watchListArchivedAt(_home).first;
+      expect(dates['list_goa']!.isAtSameMomentAs(at), isTrue);
+      await apply('list_updated', {
+        'id': 'list_goa',
+        'home_id': _home,
+        'is_archived': false,
+      });
+      expect((await list('list_goa'))!.isArchived, isFalse);
+
+      await apply('list_deleted', {'id': 'list_goa', 'home_id': _home});
+      await other.customSelect('SELECT 1').get();
+      expect(await list('list_goa'), isNull);
+      final items = await (other.select(
+        other.localListItems,
+      )..where((t) => t.listId.equals('list_goa'))).get();
+      expect(items, isEmpty);
     });
   });
 
@@ -929,7 +1263,10 @@ void main() {
         expect(tester.getTopLeft(bar.first).dx, 20);
         // Four segments of 82 with 4 between, as in the frame.
         if (width == 393) {
-          final segs = find.descendant(of: bar.first, matching: find.byType(Container));
+          final segs = find.descendant(
+            of: bar.first,
+            matching: find.byType(Container),
+          );
           expect(tester.getSize(segs.first).width, 82);
         }
       });

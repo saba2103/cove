@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show immutable, listEquals;
 
 import '../../sync/db/app_database.dart';
+import '../pickers/picker_maths.dart' show pickerDayMonth;
 import '../time/habits/habits_data.dart' show formatDayMonth;
 import '../time/time_format.dart' show formatDuration;
 import '../widgets/v3_avatar_stack.dart' show V3AvatarPerson;
@@ -14,8 +15,14 @@ const List<int> kTodoEstimateChoices = [5, 15, 30, 45, 60];
 /// Most minutes an estimate may hold (the sync layer refuses more).
 const int kTodoEstimateMaxMinutes = 24 * 60;
 
-int _byOrderThenAge(int aOrder, DateTime aAt, String aId, int bOrder,
-    DateTime bAt, String bId) {
+int _byOrderThenAge(
+  int aOrder,
+  DateTime aAt,
+  String aId,
+  int bOrder,
+  DateTime bAt,
+  String bId,
+) {
   final o = aOrder.compareTo(bOrder);
   if (o != 0) return o;
   final t = aAt.compareTo(bAt);
@@ -217,3 +224,33 @@ int nextSortOrder(Iterable<int?> orders) {
 /// then be dropped).
 bool todoOrderMatches(List<String> shown, List<String> wanted) =>
     listEquals(shown, wanted);
+
+/// One archived list as Archived lists shows it (`V3.19h`).
+@immutable
+class V3ArchivedTodoList {
+  final LocalList list;
+  final int done;
+
+  /// When it was archived; null when the activity log no longer has it.
+  final DateTime? archivedAt;
+
+  const V3ArchivedTodoList({
+    required this.list,
+    required this.done,
+    this.archivedAt,
+  });
+}
+
+/// "12 done · archived 15 Nov 2025" (frame `692:46215`); the year is left
+/// out in [today]'s year ("31 done · archived 2 Jun"), and the date part when
+/// it is not known.
+String todoArchivedLine(int done, DateTime? archivedAt, DateTime today) {
+  final count = '$done done';
+  if (archivedAt == null) return count;
+  final d = archivedAt.toLocal();
+  final day = pickerDayMonth(d);
+  return '$count · archived ${d.year == today.year ? day : '$day ${d.year}'}';
+}
+
+/// "2 lists", "1 list" (the page's sub-title, frame `692:46215`).
+String todoArchivedCountTitle(int n) => n == 1 ? '1 list' : '$n lists';

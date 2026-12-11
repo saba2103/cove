@@ -835,6 +835,7 @@ List<A11ySurface> buildV3Phase8SheetA11ySurfaces() {
       title: 'V3TodoDeleteListSheet (no frame)',
       build: () => const V3TodoDeleteListSheet(
         listName: 'Goa packing',
+        openCount: 2,
         itemCount: 4,
         partnerName: 'Ancy',
       ),

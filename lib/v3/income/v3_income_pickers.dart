@@ -328,6 +328,12 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
   final FocusNode focusNode;
   final ValueChanged<String>? onChanged;
 
+  /// Most characters the field takes (no counter is drawn).
+  final int? maxLength;
+
+  /// Wraps onto more lines as it grows (a to-do's Notes, V3.19h).
+  final bool multiline;
+
   const V3IncomeUnderlineTextField({
     super.key,
     this.fieldKey,
@@ -338,6 +344,8 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     this.onChanged,
+    this.maxLength,
+    this.multiline = false,
   });
 
   @override
@@ -398,7 +406,10 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
                         focusNode: focusNode,
                         textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
-                        maxLines: textScale > 1.0 ? null : 1,
+                        inputFormatters: maxLength == null
+                            ? null
+                            : [LengthLimitingTextInputFormatter(maxLength)],
+                        maxLines: multiline || textScale > 1.0 ? null : 1,
                         style: inputStyle,
                         cursorColor: V3Colors.burnt,
                         decoration: InputDecoration(

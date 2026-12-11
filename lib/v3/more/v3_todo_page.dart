@@ -158,8 +158,19 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
 
   // ---- Lists ---------------------------------------------------------------
 
+  /// Every list name of the home, shown and archived (a new or renamed
+  /// list cannot take one of them).
+  List<String> _allListNames(List<LocalList> shown) => [
+    for (final l in shown) l.name,
+    for (final a in ref.read(v3TodoArchivedListsProvider).value ?? const [])
+      a.list.name,
+  ];
+
   Future<void> _newList(List<LocalList> lists) async {
-    final name = await V3TodoListNameSheet.show(context);
+    final name = await V3TodoListNameSheet.show(
+      context,
+      otherNames: _allListNames(lists),
+    );
     if (name == null || !mounted) return;
     final id = await _lists.createList(
       name: name,
@@ -173,15 +184,24 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
     _toast('Added $name');
   }
 
-  Future<void> _openListMenu(V3TodoListView view, String? partnerName) async {
+  Future<void> _openListMenu(
+    V3TodoListView view,
+    String? partnerName,
+    List<LocalList> shown,
+  ) async {
     final list = view.list;
-    final action = await V3TodoListMenuSheet.show(context, listName: list.name);
+    final action = await V3TodoListMenuSheet.show(
+      context,
+      listName: list.name,
+      openCount: view.openCount,
+    );
     if (action == null || !mounted) return;
     switch (action) {
       case V3TodoListAction.rename:
         final name = await V3TodoListNameSheet.show(
           context,
           initial: list.name,
+          otherNames: _allListNames(shown),
         );
         if (name == null || !mounted) return;
         await _lists.renameList(listId: list.id, newName: name);
@@ -189,7 +209,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
       case V3TodoListAction.archive:
         await _lists.setListArchived(listId: list.id, archived: true);
         _toast(
-          '${list.name} archived',
+          '${list.name} archived. Find it under Archived lists',
           onUndo: () =>
               _lists.setListArchived(listId: list.id, archived: false),
         );
@@ -197,6 +217,7 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
         final ok = await V3TodoDeleteListSheet.show(
           context,
           listName: list.name,
+          openCount: view.openCount,
           itemCount: view.total,
           partnerName: partnerName,
         );
@@ -277,6 +298,8 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
         viewerId: _viewerId,
         partnerId: partnerId,
         partnerName: partnerName,
+        you: ref.read(v3HomeHeaderProvider).viewer,
+        partner: ref.read(v3HomeHeaderProvider).partner,
         addedBy: mine || partnerName == null ? 'you' : partnerName,
         today: ref.homeNow(),
         onSave: (edit) => _saveItem(item, edit, views),
@@ -633,12 +656,12 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
                 child: Semantics(
                   button: true,
                   label: '${selected.list.name} list options',
-                  onTap: () => _openListMenu(selected, partnerName),
+                  onTap: () => _openListMenu(selected, partnerName, lists),
                   excludeSemantics: true,
                   child: GestureDetector(
                     key: V3TodoPage.listMenuKey,
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => _openListMenu(selected, partnerName),
+                    onTap: () => _openListMenu(selected, partnerName, lists),
                     child: const SizedBox.square(
                       dimension: V3Size.sectionHeight,
                       child: Icon(

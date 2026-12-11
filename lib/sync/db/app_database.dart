@@ -3551,6 +3551,49 @@ class AppDatabase extends _$AppDatabase {
         ]);
   }
 
+  /// Archived lists with how many of their to-dos are done (`V3.19h`).
+  Stream<List<(LocalList, int)>> watchArchivedListsDone(String homeId) {
+    final done = localListItems.id.count(
+      filter: localListItems.isCompleted.equals(true),
+    );
+    final query = select(localLists).join([
+      leftOuterJoin(
+        localListItems,
+        localListItems.listId.equalsExp(localLists.id),
+      ),
+    ])
+      ..where(localLists.homeId.equals(homeId) &
+          localLists.isArchived.equals(true))
+      ..addColumns([done])
+      ..groupBy([localLists.id])
+      ..orderBy([OrderingTerm.asc(localLists.createdAt)]);
+    return query.watch().map((rows) => [
+          for (final r in rows) (r.readTable(localLists), r.read(done) ?? 0),
+        ]);
+  }
+
+  /// When each list was last archived (`V3.19h`), read from the activity log
+  /// (`list_updated` with `is_archived: true`, recorded on both phones with
+  /// the event's time). A list archived before the log kept it has no date.
+  Stream<Map<String, DateTime>> watchListArchivedAt(String homeId) {
+    final query = select(localActivityEvents)
+      ..where((t) =>
+          t.homeId.equals(homeId) &
+          t.eventType.equals('list_updated') &
+          t.payloadJson.like('%"is_archived":true%'))
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+    return query.watch().map((rows) {
+      final out = <String, DateTime>{};
+      for (final r in rows) {
+        try {
+          final id = (jsonDecode(r.payloadJson) as Map)['id'];
+          if (id is String) out[id] = r.createdAt;
+        } catch (_) {}
+      }
+      return out;
+    });
+  }
+
   Stream<List<LocalListItem>> watchListItems(String homeId, String listId) {
     return (select(localListItems)
           ..where((t) => t.homeId.equals(homeId) & t.listId.equals(listId))

@@ -692,7 +692,7 @@ void main() {
         // V3.14a: the confirm pop-up (frame 692:46201), Yes before No.
         _is('DELETE THIS LIST?'),
         _is('Goa packing'),
-        _is('Its 4 to-dos go too, for both of you.'),
+        _is('Its 2 open to-dos go too, for both of you.'),
         _is('Delete list'),
         _is('Keep it'),
       ]);

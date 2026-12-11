@@ -8,6 +8,7 @@ import '../../sync/db/app_database.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import 'todo_data.dart' show V3ArchivedTodoList;
 
 /// Read models for the v3 To-do page (`V3.8c`).
 
@@ -30,14 +31,17 @@ class V3TodoPendingListDeletes extends Notifier<Set<String>> {
   void schedule(String listId, Future<void> Function() commit) {
     _timers.remove(listId)?.cancel();
     state = {...state, listId};
-    _timers[listId] = Timer(PendingDeleteService.defaultToastDuration, () async {
-      _timers.remove(listId);
-      try {
-        await commit();
-      } finally {
-        if (ref.mounted) state = {...state}..remove(listId);
-      }
-    });
+    _timers[listId] = Timer(
+      PendingDeleteService.defaultToastDuration,
+      () async {
+        _timers.remove(listId);
+        try {
+          await commit();
+        } finally {
+          if (ref.mounted) state = {...state}..remove(listId);
+        }
+      },
+    );
   }
 
   void undo(String listId) {
@@ -64,13 +68,29 @@ final v3TodoListsProvider = Provider<AsyncValue<List<LocalList>>>((ref) {
       );
 });
 
-/// Archived lists with their to-do counts (`V3.9f`, PROPOSED d26).
-final v3TodoArchivedListsProvider =
-    StreamProvider<List<(LocalList, int)>>((ref) {
-      final homeId = ref.watch(activeHomeIdProvider);
-      if (homeId == null) return Stream.value(const []);
-      return ref.watch(appDatabaseProvider).watchArchivedLists(homeId);
-    });
+/// Archived lists with their done counts and archive dates (`V3.19h`).
+final v3TodoArchivedListsProvider = StreamProvider<List<V3ArchivedTodoList>>((
+  ref,
+) {
+  final homeId = ref.watch(activeHomeIdProvider);
+  if (homeId == null) return Stream.value(const []);
+  final db = ref.watch(appDatabaseProvider);
+  final dates = ref.watch(_v3TodoArchivedAtProvider).value ?? const {};
+  return db
+      .watchArchivedListsDone(homeId)
+      .map(
+        (rows) => [
+          for (final (l, done) in rows)
+            V3ArchivedTodoList(list: l, done: done, archivedAt: dates[l.id]),
+        ],
+      );
+});
+
+final _v3TodoArchivedAtProvider = StreamProvider<Map<String, DateTime>>((ref) {
+  final homeId = ref.watch(activeHomeIdProvider);
+  if (homeId == null) return Stream.value(const {});
+  return ref.watch(appDatabaseProvider).watchListArchivedAt(homeId);
+});
 
 /// This phone's member id (the id `createdBy` and `owner` carry).
 final v3TodoViewerIdProvider = Provider<String>(
