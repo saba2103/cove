@@ -50,9 +50,6 @@ class V3RoutinesPage extends ConsumerStatefulWidget {
   static const ValueKey<String> emptyAddKey = ValueKey<String>(
     'v3_routines_empty_add',
   );
-  static const ValueKey<String> dayOneHandOverKey = ValueKey<String>(
-    'v3_routines_day_one_hand_over',
-  );
   static const ValueKey<String> loadingKey = ValueKey<String>(
     'v3_routines_loading',
   );
@@ -172,7 +169,8 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
         onBack: () => Navigator.of(context).maybePop(),
         backButtonKey: V3RoutinesPage.backKey,
         subtitle: dayOne
-            ? null
+            // Change 68: the sub under the title reads "None yet".
+            ? 'None yet'
             // 692:42698: a view with none says "None yet".
             : (data != null && !data.isEmpty && data.groups.isEmpty)
             ? 'None yet'
@@ -209,14 +207,7 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
       );
     } else {
       content = data.isEmpty
-          ? _DayOne(
-              onAdd: () => _add(context),
-              onHandOver: () => _toastHost(context)?.show(
-                const CoveToastEntry(
-                  message: 'Add a routine first, then hand it over',
-                ),
-              ),
-            )
+          ? _DayOne(onAdd: () => _add(context))
           : data.groups.isEmpty
           // This view has none while the home has some (692:42698;
           // `V3.17i`).
@@ -471,33 +462,28 @@ class _Row extends StatelessWidget {
 /// The words start 58dp in (486:31291 rows).
 const double _kTimeColumn = V3Space.xl + V3Space.lg + V3Space.xxs;
 
-/// Day one (486:35973): no routines yet.
+/// No routines at all (change 68, prototype `wave10.js` `devEmpty`): built
+/// like a day one page, with a ghost of the row that will show.
 class _DayOne extends StatelessWidget {
   final VoidCallback onAdd;
-  final VoidCallback onHandOver;
-  const _DayOne({required this.onAdd, required this.onHandOver});
+  const _DayOne({required this.onAdd});
 
   @override
-  Widget build(BuildContext context) => V3DayOneBody(
+  Widget build(BuildContext context) => V3EmptyPage(
     key: V3RoutinesPage.emptyKey,
     picture: V3Art.routines,
-    headline: 'Jobs at home, shared fairly',
+    headline: 'No routines yet',
     line:
-        'One owner each, from noticing to done. Only the owner gets the reminder.',
-    steps: [
-      V3DayOneStep(
-        key: V3RoutinesPage.emptyAddKey,
-        title: 'Add a routine',
-        subtitle: 'Dinner, laundry, the plants.',
-        onTap: onAdd,
-      ),
-      // The prototype's step: nothing to hand over yet, so a toast says so.
-      V3DayOneStep(
-        key: V3RoutinesPage.dayOneHandOverKey,
-        title: 'Hand one over',
-        subtitle: 'Just tonight, or from now on.',
-        onTap: onHandOver,
-      ),
-    ],
+        "The jobs that come round, like the recycling or the dogs' dinner. One owner each, so nothing falls through.",
+    ghost: const V3GhostRow(
+      title: "Lyla and Cabo's dinner",
+      line: "Every day · 6:35 PM · Ancy's",
+    ),
+    action: V3Button(
+      key: V3RoutinesPage.emptyAddKey,
+      label: 'Add a routine',
+      expand: true,
+      onPressed: onAdd,
+    ),
   );
 }

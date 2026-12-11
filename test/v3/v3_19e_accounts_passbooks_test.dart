@@ -12,7 +12,7 @@ import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/view/v3_view.dart';
 import 'package:cove/v3/view/v3_view_pill.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -209,6 +209,35 @@ void main() {
     expect(find.byKey(V3AccountsAndCardsPage.dayOneBodyKey), findsOneWidget);
     expect(find.text('Accounts & cards'), findsOneWidget);
     expect(find.byType(V3Passbook), findsNothing);
+  });
+
+  testWidgets('V3.19i: only stopped accounts still count as something', (
+    tester,
+  ) async {
+    final full = V3AccountFixtures.stoppedAccounts();
+    final stoppedOnly = V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: [
+        for (final a in full.accounts)
+          a.copyWith(closedAt: Value<DateTime?>(DateTime.utc(2026, 10, 20))),
+      ],
+      statementChecks: const [],
+      expenses: full.expenses,
+      subscriptions: full.subscriptions,
+      payments: full.payments,
+      incomes: full.incomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+    await _pump(tester, stoppedOnly);
+    expect(find.byKey(V3AccountsAndCardsPage.dayOneBodyKey), findsNothing);
+    expect(find.byKey(V3AccountsAndCardsPage.stoppedSectionKey), findsOneWidget);
+  });
+
+  testWidgets('V3.19i: one card makes day one vanish', (tester) async {
+    await _pump(tester, V3AccountFixtures.oneCardOnly());
+    expect(find.byKey(V3AccountsAndCardsPage.dayOneBodyKey), findsNothing);
   });
 
   test('the More card counts 6 cards and 4 accounts', () {

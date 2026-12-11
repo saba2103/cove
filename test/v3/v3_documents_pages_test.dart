@@ -486,6 +486,12 @@ void main() {
       expect(find.byType(V3FolderPage), findsNothing);
     });
 
+    _tw('V3.19i: one paper makes day one vanish', (tester) async {
+      final phone = await _Phone.create(tester, fixture: V3MoreFixture.today());
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      expect(find.byKey(V3DocumentsPage.dayOneKey), findsNothing);
+    });
+
     _tw('day one when the viewer has no papers', (tester) async {
       final phone = await _Phone.create(tester, fixture: V3MoreFixture.dayOne());
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));

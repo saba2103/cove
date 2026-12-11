@@ -128,11 +128,16 @@ class V3MorePage extends ConsumerWidget {
     switch (door) {
       case V3MoreDoor.todo:
         final open = ref.watch(v3MoreOpenTodosProvider).value;
-        if (open == null) return null;
+        final any = ref.watch(v3MoreHasTodosProvider).value;
+        if (open == null || any == null) return null;
+        // Day one (692:46500): each card says what to add first.
+        if (!any) return 'Nothing on the list yet';
         return open == 0 ? 'All done' : '$open open';
       case V3MoreDoor.mood:
         final checkedIn = ref.watch(v3MoreMoodCheckedInTodayProvider).value;
-        if (checkedIn == null) return null;
+        final entries = ref.watch(v3MoreMoodEntriesProvider).value;
+        if (checkedIn == null || entries == null) return null;
+        if (entries.isEmpty) return 'Check in tonight';
         return checkedIn ? 'Checked in' : 'How was today?';
       case V3MoreDoor.documents:
         switch (ref.watch(v3DocumentsAccessProvider)) {
@@ -145,11 +150,14 @@ class V3MorePage extends ConsumerWidget {
         }
         final counts = ref.watch(v3MorePaperCountsProvider).value;
         if (counts == null) return null;
-        if (counts.papers == 0) return 'Keep your papers in one place';
+        if (counts.papers == 0) return 'Add your first paper';
         final papers =
             '${counts.papers} ${counts.papers == 1 ? 'paper' : 'papers'}';
         return counts.due == 0 ? papers : '$papers · ${counts.due} due';
       case V3MoreDoor.accounts:
+        if (ref.watch(v3AccountsOverviewProvider).isEmpty) {
+          return 'Add a card or an account';
+        }
         final c = ref.watch(v3MoreAccountCountsProvider);
         return '${c.cards} ${c.cards == 1 ? 'card' : 'cards'} · '
             '${c.banks} ${c.banks == 1 ? 'account' : 'accounts'}';

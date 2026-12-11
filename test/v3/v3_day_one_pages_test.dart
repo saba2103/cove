@@ -207,24 +207,25 @@ void main() {
     });
   });
 
-  group('Routines (486:35973)', () {
-    testWidgets('empty tab: Add a routine opens the form; Hand one over says '
-        'to add one first', (tester) async {
+  group('Routines, empty (change 68, V3.19i)', () {
+    testWidgets('headline, line, ghost, Add a routine opens the form', (
+      tester,
+    ) async {
       await _pump(
         tester,
         const V3RoutinesPage(hasBottomNav: false),
         routinesOverrides(sources: const V3TimeSources()),
       );
       expect(find.byKey(V3RoutinesPage.emptyKey), findsOneWidget);
-      expect(find.text('Jobs at home, shared fairly'), findsOneWidget);
+      expect(find.text('No routines yet'), findsOneWidget);
+      expect(find.text('None yet'), findsOneWidget);
+      expect(find.text('HOW IT SHOWS'), findsOneWidget);
+      expect(find.byKey(V3EmptyPage.ghostKey), findsOneWidget);
       expect(find.byKey(V3RoutinesPage.addKey), findsNothing);
-      await tester.tap(find.byKey(V3RoutinesPage.dayOneHandOverKey));
-      await tester.pump();
-      expect(
-        find.text('Add a routine first, then hand it over'),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle(const Duration(seconds: 4));
+      // The ghost is never tappable.
+      await tester.tap(find.text("Lyla and Cabo's dinner"), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3RoutineForm.formKey), findsNothing);
       await tester.tap(find.byKey(V3RoutinesPage.emptyAddKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3RoutineForm.formKey), findsOneWidget);
@@ -237,12 +238,12 @@ void main() {
         routinesOverrides(),
       );
       expect(find.byKey(V3RoutinesPage.emptyKey), findsNothing);
-      expect(find.text('Jobs at home, shared fairly'), findsNothing);
+      expect(find.text('No routines yet'), findsNothing);
     });
   });
 
-  group('Habits (486:36024)', () {
-    testWidgets('empty tab: both rows open Start a habit (partner present)', (
+  group('Habits, empty (change 68, V3.19i)', () {
+    testWidgets('headline, line, ghost, Add a habit opens the form', (
       tester,
     ) async {
       await _pump(
@@ -251,13 +252,14 @@ void main() {
         habitsOverrides(sources: const V3TimeSources()),
       );
       expect(find.byKey(V3HabitsPage.dayOneKey), findsOneWidget);
-      expect(find.text('Do it with Ancy'), findsOneWidget);
+      expect(find.text('No habits yet'), findsOneWidget);
+      expect(find.text('None yet'), findsOneWidget);
+      expect(find.byKey(V3EmptyPage.ghostKey), findsOneWidget);
+      expect(find.byKey(V3HabitsPage.addKey), findsNothing);
+      await tester.tap(find.text('Morning walk'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3HabitForm.formKey), findsNothing);
       await tester.tap(find.byKey(V3HabitsPage.emptyAddKey));
-      await tester.pumpAndSettle();
-      expect(find.byKey(V3HabitForm.formKey), findsOneWidget);
-      Navigator.of(tester.element(find.byKey(V3HabitForm.formKey))).pop();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(V3HabitsPage.dayOneWithKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3HabitForm.formKey), findsOneWidget);
     });

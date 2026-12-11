@@ -238,14 +238,65 @@ void main() {
 
     testWidgets('nothing yet (day one)', (tester) async {
       await _pump(tester, _overrides(accounts: V3AccountFixtures.dayOne()));
-      expect(_lineOf(tester, V3MoreDoor.todo), 'All done');
-      expect(_lineOf(tester, V3MoreDoor.mood), 'How was today?');
+      // V3.19i, 692:46500: each card says what to add first.
+      expect(_lineOf(tester, V3MoreDoor.todo), 'Nothing on the list yet');
+      expect(_lineOf(tester, V3MoreDoor.mood), 'Check in tonight');
+      expect(_lineOf(tester, V3MoreDoor.documents), 'Add your first paper');
       expect(
-        _lineOf(tester, V3MoreDoor.documents),
-        'Keep your papers in one place',
+        _lineOf(tester, V3MoreDoor.accounts),
+        'Add a card or an account',
       );
-      expect(_lineOf(tester, V3MoreDoor.accounts), '0 cards · 0 accounts');
       expect(find.byKey(V3MorePage.statementCardKey), findsNothing);
+    });
+
+    testWidgets('partly filled: cards with data show their count, the rest '
+        'say what to add first', (tester) async {
+      final today = V3MoreFixture.today();
+      final partly = V3MoreFixture(
+        lists: today.lists,
+        items: today.items,
+        moodEntries: const [],
+        goodThings: const [],
+        moodAttachments: const [],
+        folders: today.folders,
+        papers: today.papers,
+        paperVersions: today.paperVersions,
+        paperFiles: today.paperFiles,
+      );
+      await _pump(
+        tester,
+        _overrides(accounts: V3AccountFixtures.dayOne(), more: partly),
+      );
+      expect(_lineOf(tester, V3MoreDoor.todo), isNot('Nothing on the list yet'));
+      expect(_lineOf(tester, V3MoreDoor.mood), 'Check in tonight');
+      expect(_lineOf(tester, V3MoreDoor.documents), isNot('Add your first paper'));
+      expect(
+        _lineOf(tester, V3MoreDoor.accounts),
+        'Add a card or an account',
+      );
+    });
+
+    testWidgets('full: no card says what to add first; accounts count '
+        '"6 cards · 4 accounts"', (tester) async {
+      await _pump(
+        tester,
+        _overrides(
+          accounts: V3AccountFixtures.passbooks(),
+          more: V3MoreFixture.today(),
+        ),
+      );
+      for (final d in V3MoreDoor.values) {
+        expect(
+          [
+            'Nothing on the list yet',
+            'Check in tonight',
+            'Add your first paper',
+            'Add a card or an account',
+          ],
+          isNot(contains(_lineOf(tester, d))),
+        );
+      }
+      expect(_lineOf(tester, V3MoreDoor.accounts), '6 cards · 4 accounts');
     });
 
     testWidgets('loading shows the cards without a line', (tester) async {

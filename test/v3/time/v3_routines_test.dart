@@ -633,12 +633,12 @@ void main() {
       expect(find.text('New routine'), findsOneWidget);
     });
 
-    testWidgets('an empty page shows one calm line and the add button', (
+    testWidgets('an empty page is built like day one, with the add button', (
       tester,
     ) async {
       await _pump(tester, sources: timeSourcesWith(noRoutines: true));
       expect(find.byKey(V3RoutinesPage.emptyKey), findsOneWidget);
-      expect(find.text('Dinner, laundry, the plants.'), findsOneWidget);
+      expect(find.text('No routines yet'), findsOneWidget);
       expect(find.byKey(V3ViewKeys.pill), findsNothing);
       await tester.tap(find.byKey(V3RoutinesPage.emptyAddKey));
       await tester.pumpAndSettle();

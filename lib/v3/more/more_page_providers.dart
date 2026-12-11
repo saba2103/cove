@@ -26,6 +26,13 @@ final v3MoreOpenTodosProvider = Provider<AsyncValue<int>>((ref) {
       .whenData((items) => items.where((i) => !i.isCompleted).length);
 });
 
+/// Whether any list that is not archived has a to-do (More's day one line).
+final v3MoreHasTodosProvider = Provider<AsyncValue<bool>>((ref) {
+  return ref
+      .watch(activeHomeAllListItemsProvider)
+      .whenData((items) => items.isNotEmpty);
+});
+
 String _dateKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-'
     '${d.month.toString().padLeft(2, '0')}-'

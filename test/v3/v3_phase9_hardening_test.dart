@@ -74,6 +74,14 @@ final _dayOneTitles = <String, String>{
   V3Art.accounts: 'Accounts and cards',
 };
 
+/// Day ones with START HERE steps. Routines and Habits became empty pages
+/// with HOW IT SHOWS in V3.19i (change 68); `v3_19i_empty_states_test.dart`
+/// checks them at 200 percent and for reading order.
+List<_Screen> _stepDayOnes() => [
+  for (final s in _dayOnes())
+    if (!s.art.contains(V3Art.routines) && !s.art.contains(V3Art.habits)) s,
+];
+
 List<_Screen> _dayOnes() {
   final home = V3MoneyFixtures.dayOne(viewerName: 'Saba', partnerName: 'Ancy');
   return [
@@ -334,7 +342,7 @@ void main() {
       });
     }
 
-    for (final s in _dayOnes()) {
+    for (final s in _stepDayOnes()) {
       testWidgets('${s.name}: title, headline, line, START HERE, steps', (
         tester,
       ) async {
@@ -392,7 +400,7 @@ void main() {
   group('320 by 568 at 200 percent text', () {
     const small = Size(320, 568);
 
-    for (final s in _dayOnes()) {
+    for (final s in _stepDayOnes()) {
       testWidgets('${s.name}: no overflow, step 01 can be reached and tapped', (
         tester,
       ) async {

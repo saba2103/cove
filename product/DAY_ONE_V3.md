@@ -21,3 +21,9 @@ Each tab leaves day one when its first record exists, so a done step only shows 
 ## Open (PROPOSED, for Saba)
 - Home's "Invite <partner>" line stays until Phase 20 moves the invite to sign-up. With it Home reads "Four steps, in any order." (no frame has words for four).
 - Home's budget step can't be seen as "Done" because the exit rule treats a budget as a record. Keep the rule, or drop the budget from it?
+
+## Empty pages built like day one (V3.19i, change 68)
+- Routines, Habits and Archived lists use `V3EmptyPage`: illustration, headline, one line, HOW IT SHOWS with a ghost row (dashed `ghost` hairlines, 55 percent, never tappable, hidden from the screen reader), one action. The header sub reads "None yet" and has no + or view pill.
+- The other day-one pages (Home, Money, Income, Bills, Loans, Savings, Time, To-do, Mood, Documents, Accounts) keep START HERE / THEN: their frames have no ghost-row words, and copy is never invented.
+- A page leaves its empty state at its first record. Archived to-do lists, stopped habits and stopped accounts count as records.
+- More's cards say what to add first while their area is empty ("Nothing on the list yet", "Check in tonight", "Add your first paper", "Add a card or an account"), and their count line otherwise.

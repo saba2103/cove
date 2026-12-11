@@ -641,8 +641,6 @@ void main() {
         ('v3_todo_day_one', 'To-do'),
         ('v3_mood_day_one', 'Mood'),
         ('v3_documents_day_one', 'Documents'),
-        ('v3_routines_day_one', 'Routines'),
-        ('v3_habits_day_one', 'Habits'),
       ]) {
         await _pumpSurface(tester, byId(id), size: tall);
         _expectInOrder(_traversal(tester), [
@@ -651,6 +649,22 @@ void main() {
           _starts('Step 1 of '),
           _starts('Step 2 of '),
         ]);
+      }
+      // V3.19i (change 68): empty Routines and Habits read title, None yet,
+      // headline, line, then the one action; the ghost is not read.
+      for (final (id, title, headline, action) in const [
+        ('v3_routines_day_one', 'Routines', 'No routines yet', 'Add a routine'),
+        ('v3_habits_day_one', 'Habits', 'No habits yet', 'Add a habit'),
+      ]) {
+        await _pumpSurface(tester, byId(id), size: tall);
+        final labels = _traversal(tester);
+        _expectInOrder(labels, [
+          _is(title),
+          _is('None yet'),
+          _is(headline),
+          _starts(action),
+        ]);
+        expect(labels.where(_has('HOW IT SHOWS')), isEmpty, reason: id);
       }
       await _pumpSurface(tester, byId('v3_join_welcome'), size: tall);
       _expectInOrder(_traversal(tester), [

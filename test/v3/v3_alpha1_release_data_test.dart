@@ -284,14 +284,16 @@ void main() {
         _view(tester);
         await withClock(Clock.fixed(_dec20), () async {
           await tester.pumpWidget(_app(c, e.value()));
-          await _wait(tester, () => find.text('START HERE').evaluate().isNotEmpty ||
+          // V3.19i: Routines and Habits are empty pages (change 68): HOW IT SHOWS.
+          final mark = const {'Routines', 'Habits'}.contains(e.key) ? 'HOW IT SHOWS' : 'START HERE';
+          await _wait(tester, () => find.text(mark).evaluate().isNotEmpty ||
               find.byKey(V3DocumentsLockGate.unlockKey).evaluate().isNotEmpty);
           if (find.byKey(V3DocumentsLockGate.unlockKey).evaluate().isNotEmpty) {
             // Documents is behind the phone's lock: unlock it, as on a phone.
             await tester.tap(find.byKey(V3DocumentsLockGate.unlockKey));
             await _wait(tester, () => find.text('START HERE').evaluate().isNotEmpty);
           }
-          expect(find.text('START HERE'), findsWidgets,
+          expect(find.text(mark), findsWidgets,
               reason: '${e.key} day one: ${[for (final t in tester.widgetList<Text>(find.byType(Text))) t.data].join(' | ')}');
         });
         await tester.pumpWidget(const SizedBox());

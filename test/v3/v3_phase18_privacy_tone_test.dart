@@ -510,6 +510,14 @@ const _wording = <String>{
   'archived. Find it under Archived lists',
   'everything on it, and comes back any time.',
   'open to-dos go',
+  // V3.19i, empty pages (entry 68) and More's day one (entry 55, 692:46500).
+  'Add a card or an account',
+  'Add your first paper',
+  'Every day · 23-day streak',
+  "Every day · 6:35 PM · Ancy's",
+  'Nothing on the list yet',
+  'Start with one small thing you want to do every day. Cove counts the streak.',
+  "The jobs that come round, like the recycling or the dogs' dinner. One owner each, so nothing falls through.",
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',

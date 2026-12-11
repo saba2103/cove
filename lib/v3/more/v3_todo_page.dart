@@ -467,9 +467,13 @@ class _V3TodoPageState extends ConsumerState<V3TodoPage> {
     final shownIds = {for (final l in lists) l.id};
     final shownItems = items.where((i) => shownIds.contains(i.listId));
     // Day one is the household's, whatever the view.
+    // An archived list counts as something (V3.19i item 4).
+    final hasArchived =
+        ref.watch(v3TodoArchivedListsProvider).value?.isNotEmpty ?? false;
     final dayOne =
         !loading &&
         !allItems.any((i) => shownIds.contains(i.listId)) &&
+        !hasArchived &&
         !_started;
     final selected =
         views.where((v) => v.list.id == _selectedId).firstOrNull ??

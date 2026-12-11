@@ -634,6 +634,62 @@ void main() {
       expect(find.text('Add to Groceries'), findsOneWidget);
     });
 
+    _testPage('V3.19i: an archived list counts as something', (tester) async {
+      final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
+      addTearDown(h.db.close);
+      await h.db.into(h.db.localLists).insert(
+        LocalList(
+          id: 'list_diwali',
+          homeId: V3MoreFixture.homeId,
+          name: 'Diwali 2025',
+          isArchived: true,
+          createdAt: DateTime(2025, 10, 1),
+          createdBy: V3MoreFixture.youId,
+          sortOrder: 0,
+        ),
+      );
+      await _pump(tester, h);
+      expect(find.byKey(V3TodoPage.dayOneKey), findsNothing);
+    });
+
+    _testPage('V3.19i: one to-do makes day one vanish; deleting the last '
+        'brings it back', (tester) async {
+      final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
+      addTearDown(h.db.close);
+      await h.db.into(h.db.localLists).insert(
+        LocalList(
+          id: 'list_home',
+          homeId: V3MoreFixture.homeId,
+          name: 'Home',
+          isArchived: false,
+          createdAt: DateTime(2026, 10, 1),
+          createdBy: V3MoreFixture.youId,
+          sortOrder: 0,
+        ),
+      );
+      await _pump(tester, h);
+      expect(find.byKey(V3TodoPage.dayOneKey), findsOneWidget);
+      await h.db.into(h.db.localListItems).insert(
+        LocalListItem(
+          id: 'todo_gas',
+          homeId: V3MoreFixture.homeId,
+          listId: 'list_home',
+          title: 'Gas cylinder',
+          isCompleted: false,
+          createdAt: DateTime(2026, 10, 2),
+          createdBy: V3MoreFixture.youId,
+          sortOrder: 0,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoPage.dayOneKey), findsNothing);
+      await (h.db.delete(
+        h.db.localListItems,
+      )..where((t) => t.id.equals('todo_gas'))).go();
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3TodoPage.dayOneKey), findsOneWidget);
+    });
+
     _testPage('closing a typed new list asks "Discard this?"', (tester) async {
       final h = await _Harness.create(fixture: V3MoreFixture.dayOne());
       addTearDown(h.db.close);

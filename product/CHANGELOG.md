@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19i`): Empty states that look like day one, and More's day one (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - **Routines and Habits with nothing in them** (change 68) are built like the day-one pages: the illustration, "No routines yet" / "No habits yet", the line, HOW IT SHOWS with a ghost of the row that will appear ("Lyla and Cabo's dinner · Every day · 6:35 PM · Ancy's", "Morning walk · Every day · 23-day streak") and one burnt **Add a routine** / **Add a habit**. The sub under the title reads "None yet". They replace the older two-step day-one pages there.
+    - **More, day one** (692:46500): each card says what to add first: "Nothing on the list yet", "Check in tonight", "Add your first paper", "Add a card or an account". A card with something in it keeps its real line ("3 open", "6 cards · 4 accounts").
+    - **An archived to-do list counts as something**: To-do no longer shows its day-one page when every list is archived. A stopped account already counted.
+    - Documents, Mood, To-do, Accounts and Home keep their day-one pages (V3.12h), which already match their frames.
+  - *Under the Hood*:
+    - `V3RoutinesPage` and `V3HabitsPage` use `V3EmptyPage` + `V3GhostRow` (from V3.19h); `dayOneHandOverKey` and `dayOneWithKey` removed. New `v3MoreHasTodosProvider`; `V3MorePage._doorLine` reads `v3MoreMoodEntriesProvider` and `v3AccountsOverviewProvider.isEmpty`. `V3TodoPage` day one also waits for `v3TodoArchivedListsProvider` to be empty.
+    - Tests: `test/v3/v3_19i_empty_states_test.dart` (200 percent on 320 x 568: scrolls, action reachable, ghost hidden from the screen reader, headline before line); More empty / partly filled / full; To-do archived only, one to-do then deleted; Documents one paper; Accounts one card, stopped only; updated Routines and Habits day-one tests. Goldens re-recorded: `v3k_routines_day_one`, `v3k_habits_day_one`, `v3_more_day_one` (393 and 320, 1x and 2x).
 - **Phase 19 (`V3.19h`): To-do lists (new, rename, menu, archived, details) (`Dec 11, 2026`)**:
   - *Outcome*:
     - **New list / Rename list** (692:46154, 692:46171): one name field ("Groceries, Diwali, Goa trip"), "Both of you see it and can add to it.", **Add list** / **Save**. Names are 1 to 40 characters and cannot repeat another list's name ("That list already exists").
