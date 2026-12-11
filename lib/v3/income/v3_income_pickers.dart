@@ -334,6 +334,11 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
   /// Wraps onto more lines as it grows (a to-do's Notes, V3.19h).
   final bool multiline;
 
+  /// The trailing pencil and the ink rule; About you (692:47831) has no
+  /// pencil and a [V3Colors.line] rule.
+  final bool showEditIcon;
+  final Color ruleColor;
+
   const V3IncomeUnderlineTextField({
     super.key,
     this.fieldKey,
@@ -346,6 +351,8 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
     this.onChanged,
     this.maxLength,
     this.multiline = false,
+    this.showEditIcon = true,
+    this.ruleColor = V3Colors.ink,
   });
 
   @override
@@ -375,10 +382,10 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: V3Colors.ink,
+                color: ruleColor,
                 width: V3Size.hairline,
               ),
             ),
@@ -429,19 +436,21 @@ class V3IncomeUnderlineTextField extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: V3Space.sheetTopPadding),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: capsReserveTop,
-                      bottom: V3Space.sheetTopPadding,
+                  if (showEditIcon) ...[
+                    const SizedBox(width: V3Space.sheetTopPadding),
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: capsReserveTop,
+                        bottom: V3Space.sheetTopPadding,
+                      ),
+                      child: V3Icons.of(
+                        V3IconKey.edit,
+                        size: V3Size.addHeaderChevron,
+                        color: V3Colors.ink,
+                        excludeFromSemantics: true,
+                      ),
                     ),
-                    child: V3Icons.of(
-                      V3IconKey.edit,
-                      size: V3Size.addHeaderChevron,
-                      color: V3Colors.ink,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ],

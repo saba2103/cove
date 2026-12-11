@@ -4,6 +4,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.11] — in progress
+
+### Changed
+- **Phase 20 (`V3.20a`): About you and the first-open order (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - After Google sign-in and the Welcome wheel, **Start opens About you**: "Your partner sees your name and photo.", a photo circle ("Add a photo", "Or Cove shows your initial, S." with the initial of the typed name) and **Your name**, prefilled from Google. **Continue** makes the home and opens Invite your partner; Done there lands on Home's day one. No step count, no partner name, no home name, no number and no texted code anywhere in the flow.
+    - **The home is "Cove"** for every new home (change 41), never "Our Home" or a typed name.
+    - Back returns to the Welcome wheel. Closing the app on About you comes back to the Welcome wheel, still signed in, with nothing half made. Continue stays off with an empty name. Restore from Google Drive backup and Sign out stay on the Welcome wheel.
+    - **Profile photos lose their metadata** (location, camera, time) and are shrunk the way the Home photo is, in Edit profile and in About you.
+  - *Under the Hood*:
+    - New `lib/v3/joining/v3_about_you_screen.dart` (`V3AboutYouScreen`, `kV3NewHomeName`); `V3WelcomeScreen` Start pushes it instead of v2's `CreateHomeScreen` (kept for v2). Name and photo go through `UserProfileNotifier.saveProfile` before `HomeController.createHome(name: 'Cove')`.
+    - `uploadProfilePhoto` runs `shrinkHomePhoto` and uploads JPEG; new `profilePhotoUploaderProvider` (used by `V3EditProfileSheet` and About you, replaced in tests). `V3IncomeUnderlineTextField` gains `showEditIcon` and `ruleColor`. New token `V3Size.aboutYouPhoto` (88).
+    - Tests: `test/v3/v3_about_you_test.dart` (12: the order end to end, empty name, photo and no photo, initials in the avatar stack and Profile photo, back, closed and reopened, the home cannot be made, Restore and Sign out, 320 x 568 at 200 percent, no number or code field). Goldens `v3_20a_about_you` at 393 and 320, 1x and 2x. `v3_welcome_wheel_test` Start now expects About you.
+
 ## [3.1.0-alpha.10] — 2026-12-11
 
 ### Release Summary — Cove 3.1.0-alpha.10 (`3.1.0-alpha.10+24`, display `v3.1-alpha.10`)

@@ -9,12 +9,16 @@ import '../../core/widgets/cove_card.dart';
 import '../../core/widgets/cove_pill_button.dart';
 import '../../core/widgets/cove_pill_input.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../../v3/home/home_photo_image.dart' show shrinkHomePhoto;
 import '../auth/auth_controller.dart';
 import 'user_profile_controller.dart';
 
-/// Picks a photo from [source], uploads it to the `avatars` bucket and returns
-/// its public URL. `null` when nothing was picked or there is no server.
-/// Shared by [EditProfileDialog] (v2) and the v3 Edit profile sheet.
+/// Picks a photo from [source], shrinks it and drops its metadata the way the
+/// Home photo does ([shrinkHomePhoto]: upright, location and camera data
+/// gone, JPEG), uploads it to the `avatars` bucket and returns its public
+/// URL. `null` when nothing was picked, it is not a picture, or there is no
+/// server. Shared by [EditProfileDialog] (v2), the v3 Edit profile sheet and
+/// About you (V3.20a).
 Future<String?> uploadProfilePhoto(WidgetRef ref, ImageSource source) async {
   final picker = ImagePicker();
   final picked = await picker.pickImage(
@@ -25,24 +29,32 @@ Future<String?> uploadProfilePhoto(WidgetRef ref, ImageSource source) async {
   );
   if (picked == null) return null;
 
-  final bytes = await picked.readAsBytes();
+  final bytes = await shrinkHomePhoto(await picked.readAsBytes());
+  if (bytes == null) return null;
   final user = ref.read(authProvider).value;
   final userId = user?.id ?? 'user_${clock.now().millisecondsSinceEpoch}';
-  final ext = picked.name.split('.').lastOrNull?.toLowerCase() ?? 'jpg';
-  final mime = (ext == 'png')
-      ? 'image/png'
-      : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
-  final fileName = '$userId/avatar_${clock.now().millisecondsSinceEpoch}.$ext';
+  final fileName = '$userId/avatar_${clock.now().millisecondsSinceEpoch}.jpg';
 
   final supabase = ref.read(supabaseClientProvider);
   if (supabase == null) return null;
   await supabase.storage.from('avatars').uploadBinary(
     fileName,
     bytes,
-    fileOptions: FileOptions(contentType: mime, upsert: true),
+    fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
   );
   return supabase.storage.from('avatars').getPublicUrl(fileName);
 }
+
+/// The photo picker and upload Edit profile and About you share; tests
+/// replace it.
+typedef ProfilePhotoUploader = Future<String?> Function(
+  WidgetRef ref,
+  ImageSource source,
+);
+
+final profilePhotoUploaderProvider = Provider<ProfilePhotoUploader>(
+  (_) => uploadProfilePhoto,
+);
 
 class EditProfileDialog extends ConsumerStatefulWidget {
   const EditProfileDialog({super.key});

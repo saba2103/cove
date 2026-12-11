@@ -5,13 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/backup/drive_backup_controller.dart';
 import '../../features/backup/drive_backup_section.dart';
-import '../../features/home/create_home_screen.dart';
 import '../brand/cove_logo.dart';
 import '../launch/v3_launch_handoff.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
-import 'v3_invite_screen.dart';
+import 'v3_about_you_screen.dart';
 import 'v3_join_screen.dart';
 import 'v3_welcome_wheel.dart';
 
@@ -19,9 +18,9 @@ import 'v3_welcome_wheel.dart';
 /// 692:47720): signed in, no home yet. "Welcome to" the Cove logo, the
 /// promise, the money, loans and time wheel, then Start and I have an invite.
 ///
-/// PROPOSED (V3.12g): the buttons keep today's wiring. Start opens v2's home
-/// creation (then the v3 invite); change 02's "Start opens Home's day one"
-/// needs sign-up (Phase 20). I have an invite opens the join page.
+/// V3.20a (PROPOSED 2): Start opens About you, which makes the home and opens
+/// Invite your partner; Later there lands on Home's day one. I have an
+/// invite opens the join page.
 class V3WelcomeScreen extends ConsumerWidget {
   static const ValueKey<String> pageKey = ValueKey<String>('v3_welcome_screen');
   static const ValueKey<String> startKey = ValueKey<String>('v3_welcome_start');
@@ -95,12 +94,7 @@ class V3WelcomeScreen extends ConsumerWidget {
             label: 'Start your shared diary',
             expand: true,
             onPressed: () => Navigator.of(context).push<void>(
-              CupertinoPageRoute<void>(
-                builder: (_) => CreateHomeScreen(
-                  inviteBuilder: (payload, onDone) =>
-                      V3InviteScreen(payload: payload, onDone: onDone),
-                ),
-              ),
+              CupertinoPageRoute<void>(builder: (_) => const V3AboutYouScreen()),
             ),
           ),
           const SizedBox(height: _inviteGap),

@@ -13,7 +13,7 @@ import '../../../features/profile/delete_data_dialog.dart'
         cancelOpenInviteLinkBeforeWipe,
         purgeAllLocalData;
 import '../../../features/profile/edit_profile_dialog.dart'
-    show uploadProfilePhoto;
+    show profilePhotoUploaderProvider;
 import '../../../features/profile/partner_profile_controller.dart';
 import '../../../features/profile/user_profile_controller.dart';
 import '../../../sync/key_management/pairing_qr_view.dart';
@@ -150,7 +150,7 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
       _error = null;
     });
     try {
-      final url = await uploadProfilePhoto(ref, source);
+      final url = await ref.read(profilePhotoUploaderProvider)(ref, source);
       if (url != null && mounted) setState(() => _photo = url);
     } catch (_) {
       if (mounted) setState(() => _error = 'The photo did not upload. Try again.');

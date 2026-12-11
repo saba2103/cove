@@ -7,8 +7,8 @@ import 'dart:math' as math;
 
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/backup/drive_backup_controller.dart';
-import 'package:cove/features/home/create_home_screen.dart';
 import 'package:cove/v3/brand/cove_logo.dart';
+import 'package:cove/v3/joining/v3_about_you_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/joining/v3_welcome_screen.dart';
 import 'package:cove/v3/joining/v3_welcome_wheel.dart';
@@ -438,13 +438,13 @@ void main() {
     });
   });
 
-  group('wiring (PROPOSED: today\'s wiring)', () {
-    testWidgets('Start opens the create-home flow', (tester) async {
+  group('wiring (V3.20a, PROPOSED 2)', () {
+    testWidgets('Start opens About you', (tester) async {
       await _pumpScreen(tester);
       await tester.tap(find.byKey(V3WelcomeScreen.startKey));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byType(CreateHomeScreen), findsOneWidget);
+      expect(find.byType(V3AboutYouScreen), findsOneWidget);
     });
 
     testWidgets('I have an invite opens the join page', (tester) async {

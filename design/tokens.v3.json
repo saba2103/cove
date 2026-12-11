@@ -243,6 +243,7 @@
     "avatarHero":          {"$type":"dimension","$value":"72dp","$description":"More profile hero avatar size (486:11955)."},
     "spentTrackHeight":    {"$type":"dimension","$value":"77dp","$description":"Mist tick-bar container height in Widget/Spent (486:11052)."},
     "dayRing":             {"$type":"dimension","$value":"85dp","$description":"Outer diameter of V3DayRing (486:11294)."},
+    "aboutYouPhoto":       {"$type":"dimension","$value":"88dp","$description":"About you photo circle (692:47831)."},
     "pickerTileHeight":    {"$type":"dimension","$value":"120dp","$description":"Height of the four white + picker type tiles (486:11906)."},
     "illustrationSmall":   {"$type":"dimension","$value":"64dp","$description":"Small illustration slot size (handoff components.md S 64)."},
     "illustrationMedium":  {"$type":"dimension","$value":"140dp","$description":"Medium day-one illustration slot size (handoff components.md M 140)."},

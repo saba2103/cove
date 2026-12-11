@@ -1,6 +1,7 @@
 // V3.19j items 2 and 4: Phase 19 tone, wording and logs (base bc36ebc4,
-// the alpha.9 release; everything after it is Phase 19). Open-ended: the
-// diff runs from the base to the working tree until V3.19k pins it.
+// the alpha.9 release; everything after it is Phase 19). Pinned in V3.20a:
+// the diff runs from the base to 662af4fd (release 3.1.0-alpha.10, the end
+// of Phase 19), so Phase 20 strings are read by the Phase 20 test.
 // (a) No string added in Phase 19 says "overdue", "kept" (except the exact
 //     allowed string), "fixed costs", "went out", "came in" or "The Nest".
 // (b) Every new user-facing string is listed in
@@ -14,6 +15,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = 'bc36ebc4'; // release 3.1.0-alpha.9
+const _end = '662af4fd'; // release 3.1.0-alpha.10
 
 const _banned = <String>[
   'overdue',
@@ -51,6 +53,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -181,7 +184,7 @@ void main() {
 
     test('no file Phase 19 added logs anything', () {
       final r = Process.runSync('git', [
-        'diff', '--name-only', '--diff-filter=A', _base, '--', 'lib',
+        'diff', '--name-only', '--diff-filter=A', _base, _end, '--', 'lib',
       ]);
       final added = (r.stdout as String)
           .split('\n')

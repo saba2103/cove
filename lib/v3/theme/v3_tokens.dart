@@ -446,6 +446,8 @@ abstract final class V3Size {
   static const double spentTrackHeight = 77.0;
   /// Outer diameter of V3DayRing (486:11294).
   static const double dayRing = 85.0;
+  /// About you photo circle (692:47831).
+  static const double aboutYouPhoto = 88.0;
   /// Height of the four white + picker type tiles (486:11906).
   static const double pickerTileHeight = 120.0;
   /// Small illustration slot size (handoff components.md S 64).
