@@ -434,4 +434,7 @@ const _wording = <String, String>{
 const _notCopy = <String>{
   'Ag 0', // V3.19a: the text a folder tab is measured with, never shown.
   'A folder with papers needs somewhere to move them.', // V3.19c: an ArgumentError.
+  // V3.19k: the release label, a version number rather than wording for Ancy.
+  '3.1.0-alpha.10',
+  'Cove v3.1-alpha.10 (24) · Designed for Two',
 };

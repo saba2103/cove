@@ -4,7 +4,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.10] — in progress
+## [3.1.0-alpha.10] — 2026-12-11
+
+### Release Summary — Cove 3.1.0-alpha.10 (`3.1.0-alpha.10+24`, display `v3.1-alpha.10`)
+- **Outcome**:
+  - **Documents is a filing stack.** Folders overlap like a drawer of files, and each one opens and closes in place, in one move. Documents has states for **locked** (it asks for the phone's own lock), **edit folders** (rename, and delete a folder with papers after choosing where they go), **ran out** (with Add the new one) and **earlier versions**, plus a viewer that pages through a paper with several files, and a **new Documents icon**.
+  - **Accounts & cards are passbooks**, with a Together / Saba / Ancy switch. Cards carry a **real chip**. Only the last 4 digits ever show.
+  - **Mood opens on insights**, with one button, "Add today's mood". **A new day is shared with your partner by default, with a Just me switch** for the day. Days already saved keep their setting. When there are not enough check-ins yet, Mood **says so** and says how many more it needs.
+  - **To-do lists can be created, renamed, archived and brought back**, with a list menu, Archived lists and a details sheet.
+  - **Empty pages look like day one**, and each More card says what to add first.
+  - **Still to come in 3.1:** joining and sign-up, Profile and settings, the privacy switches, and Delete everything's confirmation from the other phone (Phase 20).
+- **Under the Hood**:
+  - Version `3.1.0-alpha.10+24`, `kCoveCurrentAppVersion = '3.1.0-alpha.10'`; About reads `Cove v3.1-alpha.10 (24) · Designed for Two`, Profile `v3.1-alpha.10`. `tool/check_version.dart` passes.
+  - Database schema stays **v23**: no migration. No Supabase change and no function change. Phase 18's SQL and the `notify-partner` redeploy are still Saba's to do if not done.
+  - The changes are V3.19a to V3.19j (below). V3.19k adds `test/v3/v3_alpha10_release_data_test.dart`: a copy of the realistic v23 phone opens with nothing lost, and Documents (every folder opened and closed), a paper with several files, Accounts & cards in each view, Mood (an old private day, an old shared day, a new day) and To-do with an archived list are drawn on it; each empty page is drawn on a fresh database. It also adds `test/compare/v3_19k_unframed_render.dart`. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA10.md`](./ROLLOUT_V3_1_ALPHA10.md).
 
 ### Changed
 - **Phase 19 (`V3.19j`): Phase 19 hardening (`Dec 11, 2026`)**:
