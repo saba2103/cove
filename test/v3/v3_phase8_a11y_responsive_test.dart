@@ -699,8 +699,8 @@ void main() {
       await _pumpSurface(tester, byId('v3_add_paper_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [
         _is('Add a paper'),
-        _is('Take a photo'),
-        _is('Pick a file'),
+        // V3.19d: with a page picked, the Pages row stands in for the tiles.
+        _is('Pages, 1'),
         _is('Name'),
         _is('Insurance'),
         _is('Both of you'),

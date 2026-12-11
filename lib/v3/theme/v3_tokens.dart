@@ -39,6 +39,8 @@ abstract final class V3Colors {
   static const Color planSolo = Color(0xFFDBDBDB);
   /// Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1).
   static const Color burntTint = Color(0xFFF3E7E1);
+  /// File viewer ground (change 55, prototype .dv-view): the dark page a paper's pages sit on. Paper text on it 14.35:1, ghost 7.70:1.
+  static const Color viewerGround = Color(0xFF2A2A2A);
   /// 42% ink dim backdrop behind bottom sheets and modal overlays.
   static const Color scrim = Color(0x6B111111);
   /// Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink).
@@ -147,6 +149,10 @@ abstract final class V3Colors {
 abstract final class V3Radius {
   /// Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809).
   static const double growthBar = 1.0;
+  /// A paper's page in the file viewer (change 55, 692:46437, prototype .dv-page).
+  static const double paperPage = 6.0;
+  /// A page's thumbnail in Add a paper > Pages (change 55, 692:46463, prototype .dv-thumb).
+  static const double pageThumb = 4.0;
   /// A day square in the Pause a habit picker's two-week strip (change 61, 692:45967).
   static const double pauseDay = 5.0;
   /// 12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843).
@@ -364,6 +370,10 @@ abstract final class V3Size {
   static const double flameGlyph = 46.0;
   /// Minimum accessible interactive target height/width (>= 44dp handoff floor).
   static const double minTapTarget = 48.0;
+  /// A page's thumbnail in Add a paper > Pages, 36 by 46 (change 55, 692:46463, prototype .dv-thumb).
+  static const double pageThumbWidth = 36.0;
+  /// A page's thumbnail in Add a paper > Pages, 36 by 46 (change 55, 692:46463, prototype .dv-thumb).
+  static const double pageThumbHeight = 46.0;
   /// Primary isometric icon standard size (486:8641, 486:25577).
   static const double primaryIcon = 48.0;
   /// Side-by-side sheet action button height (486:14144, 486:14146).

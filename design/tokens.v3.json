@@ -29,6 +29,7 @@
     "planTint":   {"$type":"color","$value":"#e3d4c5","$description":"Calendar plan card for both of you (prototype --event; 486:26685). Ink text 13.0:1."},
     "planSolo":   {"$type":"color","$value":"#dbdbdb","$description":"Calendar plan card for one person (prototype --past; 486:27468). Ink 12.4:1, graphite 4.7:1."},
     "burntTint":  {"$type":"color","$value":"#f3e7e1","$description":"Quiet red wash behind a down growth chip (Bring in 486:25949). Figma's #e1d4ce gives burnt text 3.89:1, so this is the nearest passing substitute (4.65:1)."},
+    "viewerGround": {"$type":"color","$value":"#2a2a2a","$description":"File viewer ground (change 55, prototype .dv-view): the dark page a paper's pages sit on. Paper text on it 14.35:1, ghost 7.70:1."},
     "scrim":      {"$type":"color","$value":"#1111116B","$description":"42% ink dim backdrop behind bottom sheets and modal overlays."},
     "toastUndo":  {"$type":"color","$value":"#f2b68f","$description":"Light warm orange for Undo label on dark ink toast pills (10.75:1 on ink)."},
     "overText":   {"$type":"color","$value":"#a8322f","$description":"spend/over-text (CSS --over-t): text in an error state, e.g. the Spent widget over budget (change 01). 6.64:1 on paper, 6.03:1 on mist, 5.42:1 on bg. Use this, never status.spendOver, for small error text."},
@@ -89,6 +90,8 @@
 
   "radius": {
     "growthBar":     {"$type":"dimension","$value":"1dp","$description":"Top corner radius of 5dp future projection bars in V3GrowthBars (486:10809)."},
+    "paperPage":     {"$type":"dimension","$value":"6dp","$description":"A paper's page in the file viewer (change 55, 692:46437, prototype .dv-page)."},
+    "pageThumb":     {"$type":"dimension","$value":"4dp","$description":"A page's thumbnail in Add a paper > Pages (change 55, 692:46463, prototype .dv-thumb)."},
     "pauseDay":      {"$type":"dimension","$value":"5dp","$description":"A day square in the Pause a habit picker's two-week strip (change 61, 692:45967)."},
     "swatch":        {"$type":"dimension","$value":"3dp","$description":"12dp category swatch and 10dp legend square corner radius (486:13749, 486:13843)."},
     "candle":        {"$type":"dimension","$value":"3.5dp","$description":"Half-width stadium radius of 7dp V3Candles bars (486:11130)."},
@@ -202,6 +205,8 @@
     "caretHeight":         {"$type":"dimension","$value":"44dp","$description":"Height of the burnt vertical caret next to typed hero amounts (486:15485, 486:15872)."},
     "flameGlyph":          {"$type":"dimension","$value":"46dp","$description":"Centred flame glyph size inside V3DayRing (486:11295)."},
     "minTapTarget":        {"$type":"dimension","$value":"48dp","$description":"Minimum accessible interactive target height/width (>= 44dp handoff floor)."},
+    "pageThumbWidth":      {"$type":"dimension","$value":"36dp","$description":"A page's thumbnail in Add a paper > Pages, 36 by 46 (change 55, 692:46463, prototype .dv-thumb)."},
+    "pageThumbHeight":     {"$type":"dimension","$value":"46dp","$description":"A page's thumbnail in Add a paper > Pages, 36 by 46 (change 55, 692:46463, prototype .dv-thumb)."},
     "primaryIcon":         {"$type":"dimension","$value":"48dp","$description":"Primary isometric icon standard size (486:8641, 486:25577)."},
     "buttonCompactHeight": {"$type":"dimension","$value":"48dp","$description":"Side-by-side sheet action button height (486:14144, 486:14146)."},
     "categoryTileHeight":  {"$type":"dimension","$value":"38dp","$description":"New spend category grid tile height (change 20, 692:18531)."},

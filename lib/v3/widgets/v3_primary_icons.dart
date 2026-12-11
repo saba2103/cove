@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/v3_tokens.dart';
 
@@ -21,13 +22,14 @@ enum V3PrimaryIconKey {
   subscription('subscription.png', 'Subscription'),
   loan('loan.png', 'Loan'),
 
-  /// `icon1/mood` (change 40, V3.13f): a smiling face with a grey side, burnt
-  /// cheeks and three burnt sparks. Drawn from Figma's Illustration/mood.
-  mood('mood.png', 'Mood'),
+  /// `icon1/mood` (change 40): a smiling face with a grey side, burnt
+  /// cheeks and three burnt sparks. Vector, from `icon1-mood.svg` (V3.19d).
+  mood('mood.svg', 'Mood'),
 
-  /// `icon1/document` (changes 40 and 65, V3.13f): two papers in the
-  /// clipboard's plane with a burnt seal.
-  document('document.png', 'Documents');
+  /// `icon1/document` (change 65): two papers in the To-do clipboard's
+  /// plane, the front one with a folded corner, three grey lines and a burnt
+  /// seal with a white keyhole. Vector, from `icon1-document.svg` (V3.19d).
+  document('document.svg', 'Documents');
 
   final String fileName;
   final String defaultLabel;
@@ -35,6 +37,9 @@ enum V3PrimaryIconKey {
   const V3PrimaryIconKey(this.fileName, this.defaultLabel);
 
   String get assetPath => 'assets/v3/icons_primary/$fileName';
+
+  /// Drawn from an SVG (crisp at any size), not a 96 px PNG.
+  bool get isSvg => fileName.endsWith('.svg');
 }
 
 /// Registry and synchronous image cache for [V3PrimaryIconKey] PNG assets.
@@ -57,6 +62,10 @@ abstract final class V3PrimaryIcons {
     final effectiveBundle = bundle ?? rootBundle;
     final targets = subset ?? V3PrimaryIconKey.values;
     for (final key in targets) {
+      if (key.isSvg) {
+        await vg.loadPicture(SvgAssetLoader(key.assetPath, assetBundle: bundle), null);
+        continue;
+      }
       if (_decodedCache.containsKey(key)) continue;
       final data = await effectiveBundle.load(key.assetPath);
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
@@ -101,7 +110,7 @@ class _V3PrimaryIconState extends State<V3PrimaryIcon> {
   }
 
   void _ensureDecoded() {
-    if (V3PrimaryIcons.cachedImage(widget.icon) != null) return;
+    if (widget.icon.isSvg || V3PrimaryIcons.cachedImage(widget.icon) != null) return;
     unawaited(
       V3PrimaryIcons.precacheAll(subset: <V3PrimaryIconKey>[widget.icon]).then(
         (_) {
@@ -115,7 +124,15 @@ class _V3PrimaryIconState extends State<V3PrimaryIcon> {
   @override
   Widget build(BuildContext context) {
     final cached = V3PrimaryIcons.cachedImage(widget.icon);
-    final Widget visual = cached != null
+    final Widget visual = widget.icon.isSvg
+        ? SvgPicture.asset(
+            widget.icon.assetPath,
+            width: widget.size,
+            height: widget.size,
+            fit: BoxFit.contain,
+            excludeFromSemantics: true,
+          )
+        : cached != null
         ? RawImage(
             image: cached,
             width: widget.size,

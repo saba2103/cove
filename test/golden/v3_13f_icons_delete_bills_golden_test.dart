@@ -149,22 +149,26 @@ void main() {
               child: V3PrimaryIcon(icon: k, size: size),
             ),
           );
-          final raw = tester.widget<RawImage>(find.byType(RawImage));
-          expect(raw.image!.width, 96);
-          expect(tester.getSize(find.byType(RawImage)), Size(size, size));
+          // V3.19d: drawn from the SVG, so it stays crisp at any size.
+          expect(find.byType(SvgPicture), findsOneWidget);
+          expect(tester.getSize(find.byType(SvgPicture)), Size(size, size));
         }
       });
     }
 
-    test('the PNGs are 96 square like the folder', () {
-      for (final f in ['mood.png', 'document.png']) {
-        final b = File('assets/v3/icons_primary/$f').readAsBytesSync();
-        // PNG IHDR: width and height at bytes 16..23.
-        int be(int o) =>
-            (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
-        expect(be(16), 96, reason: f);
-        expect(be(20), 96, reason: f);
-      }
+    test('V3.19d: the icons are the exported SVGs (icon1-document, icon1-mood)', () {
+      final doc = File('assets/v3/icons_primary/document.svg').readAsStringSync();
+      // Two papers in the clipboard's plane, the grey side under the front.
+      expect('matrix(0.87 -0.49 0.66 0.75 4.6 17.2)'.allMatches(doc).length, 3);
+      expect(doc, contains('fill="#D0D0CD"'));
+      // The folded corner, three grey lines, one burnt seal with a keyhole.
+      expect(doc, contains('M15.2 0V5.8H21'));
+      expect(doc, contains('M3.4 7.2H11.4M3.4 11.2H16.8M3.4 15.2H14'));
+      expect('#B3430F'.allMatches(doc).length, 1);
+      expect(doc, contains('viewBox="0 0 48 48"'));
+      final mood = File('assets/v3/icons_primary/mood.svg').readAsStringSync();
+      expect('#B3430F'.allMatches(mood).length, 5);
+      expect(mood, contains('viewBox="0 0 48 48"'));
     });
 
     test('the day-one art is the new drawing, the old is gone', () {

@@ -1,12 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdfrx/pdfrx.dart' show PdfDocumentRefData, PdfDocumentViewBuilder, PdfPageView, PdfViewer;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:pdfrx/pdfrx.dart' show PdfDocument, PdfDocumentRefData, PdfDocumentViewBuilder, PdfPageView;
 
 import '../../core/shape/cove_shape.dart';
 import '../../sync/db/app_database.dart';
@@ -24,6 +24,7 @@ import 'documents_copy.dart';
 import 'documents_providers.dart';
 import 'paper_file_store.dart';
 import 'paper_reminders.dart' show paperRemindDays;
+import 'paper_share.dart';
 import 'papers_repository.dart';
 import 'v3_add_paper_sheet.dart';
 import 'v3_documents_common.dart';
@@ -99,10 +100,10 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
     );
   }
 
-  void _openViewer(String versionId, String homeId) => unawaited(
+  void _openViewer(String versionId, String homeId, String title, {int page = 0}) => unawaited(
         Navigator.of(context).push<void>(
           CupertinoPageRoute<void>(
-            builder: (_) => V3PaperViewerPage(versionId: versionId, homeId: homeId),
+            builder: (_) => V3PaperViewerPage(versionId: versionId, homeId: homeId, title: title, initialPage: page),
           ),
         ),
       );
@@ -175,7 +176,7 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
           read: () => _readFile(pdf, p.homeId),
           readId: pdf.id,
           renderer: ref.watch(v3PaperPdfRendererProvider),
-          onTap: () => _openViewer(current.id, p.homeId),
+          onTap: () => _openViewer(current.id, p.homeId, p.name),
         );
       } else {
         fileBlock = _PhotoStrip(
@@ -183,12 +184,8 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
           label: paperFileLabel(files, insurance: insurance),
           read: (f) => _readFile(f, p.homeId),
           forget: _forget,
-          onOpen: (i) => unawaited(V3PhotoViewerPage.push(
-            context,
-            title: p.name,
-            initialPage: i,
-            pages: [for (final f in files) () => _readFile(f, p.homeId)],
-          )),
+          // V3.19d: photos open in the file viewer too (692:46437).
+          onOpen: (i) => _openViewer(current.id, p.homeId, p.name, page: i),
         );
       }
       fileBlock = KeyedSubtree(key: V3PaperView.fileCardKey, child: fileBlock);
@@ -298,7 +295,7 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
                   renews: p.kind == 'renews',
                   last: i == earlier.length - 1,
                   // A version's file opens like any file, once it is here.
-                  onOpen: () => _openViewer(earlier[i].id, p.homeId),
+                  onOpen: () => _openViewer(earlier[i].id, p.homeId, p.name),
                 ),
             ],
           );
@@ -856,36 +853,183 @@ class _OtherPhoneCard extends StatelessWidget {
   }
 }
 
-/// How a PDF page set is drawn: `pdfrx` renders from the bytes in memory
-/// (pdfium's FPDF_LoadMemDocument), so nothing decrypted touches the disk.
-/// Tests override it.
-final v3PaperPdfViewBuilderProvider = Provider<Widget Function(Uint8List bytes, String id)>(
-  (ref) => (bytes, id) => PdfViewer.data(bytes, sourceName: 'paper-$id'),
-);
+/// A PDF opened in memory for the viewer: how many pages it has, and each
+/// page drawn as a page.
+abstract class PaperPdfDocument {
+  int get pageCount;
+  Widget page(int index);
+  void dispose();
+}
 
-/// The pages of one version, decrypted into memory, one per screen
-/// (`V3.8h` item 3: "Tap to open").
-// NO-FRAME: the viewer has no frame; "Page 1 of 3".
+/// Opens a PDF's bytes for the viewer; null when it cannot. `pdfrx` reads
+/// the bytes in memory (pdfium's FPDF_LoadMemDocument), so nothing decrypted
+/// touches the disk. Tests override it.
+abstract class PaperPdfPages {
+  const PaperPdfPages();
+  Future<PaperPdfDocument?> open(Uint8List bytes, String id);
+}
+
+class _PdfrxPages extends PaperPdfPages {
+  const _PdfrxPages();
+
+  @override
+  Future<PaperPdfDocument?> open(Uint8List bytes, String id) async {
+    try {
+      return _PdfrxDocument(await PdfDocument.openData(bytes, sourceName: 'paper-$id'));
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class _PdfrxDocument implements PaperPdfDocument {
+  final PdfDocument doc;
+  _PdfrxDocument(this.doc);
+
+  @override
+  int get pageCount => doc.pages.length;
+
+  @override
+  Widget page(int index) =>
+      PdfPageView(document: doc, pageNumber: index + 1, maximumDpi: 300, alignment: Alignment.topCenter);
+
+  @override
+  void dispose() => unawaited(doc.dispose());
+}
+
+final v3PaperPdfPagesProvider = Provider<PaperPdfPages>((ref) => const _PdfrxPages());
+
+/// One page on screen: a photo file, one page of a PDF, or a file that
+/// could not be read.
+class _ViewerSheet {
+  final Uint8List? photo;
+  final PaperPdfDocument? pdf;
+  final int pdfPage;
+  const _ViewerSheet.photo(Uint8List this.photo) : pdf = null, pdfPage = 0;
+  const _ViewerSheet.pdf(PaperPdfDocument this.pdf, this.pdfPage) : photo = null;
+  const _ViewerSheet.failed() : photo = null, pdf = null, pdfPage = 0;
+}
+
+/// Cove v3 **the file viewer** (change 55, Figma 692:46437, prototype
+/// `dv_viewer`): a dark page; ‹, the paper's name and Share on top; the
+/// page in the middle; "Page 1 of 3" under it. Swipe between pages, pinch
+/// to zoom; a PDF's pages are pages. The pages are decrypted into memory
+/// only; Share hands the system sheet a temporary copy that is deleted when
+/// the sheet closes (`paper_share.dart`).
 class V3PaperViewerPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_paper_viewer');
+  static const ValueKey<String> backKey = ValueKey('v3_paper_viewer_back');
+  static const ValueKey<String> titleKey = ValueKey('v3_paper_viewer_title');
+  static const ValueKey<String> shareKey = ValueKey('v3_paper_viewer_share');
   static const ValueKey<String> counterKey = ValueKey('v3_paper_viewer_counter');
+  static const ValueKey<String> pagesKey = ValueKey('v3_paper_viewer_pages');
+  static const ValueKey<String> loadingKey = ValueKey('v3_paper_viewer_loading');
   static ValueKey<String> imageKey(int i) => ValueKey('v3_paper_viewer_image_$i');
   static ValueKey<String> pdfKey(int i) => ValueKey('v3_paper_viewer_pdf_$i');
+  static ValueKey<String> zoomKey(int i) => ValueKey('v3_paper_viewer_zoom_$i');
+
+  /// The most a page zooms in.
+  static const double maxScale = 5;
 
   final String versionId;
   final String homeId;
-  const V3PaperViewerPage({super.key, required this.versionId, required this.homeId});
+  final int initialPage;
+
+  /// The paper's name on the bar.
+  final String title;
+  const V3PaperViewerPage({
+    super.key,
+    required this.versionId,
+    required this.homeId,
+    required this.title,
+    this.initialPage = 0,
+  });
 
   @override
   ConsumerState<V3PaperViewerPage> createState() => _V3PaperViewerPageState();
 }
 
 class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
-  final Map<String, Future<Uint8List>> _reads = {};
-  int _index = 0;
+  late final PageController _pageController = PageController(initialPage: widget.initialPage);
+  late int _index = widget.initialPage;
+  bool _zoomed = false;
+  bool _sharing = false;
 
-  Future<Uint8List> _read(LocalPaperFile f) =>
-      _reads[f.id] ??= ref.read(v3PaperFileStoreProvider).read(f, homeId: widget.homeId);
+  /// The files the pages were made from, so a change re-reads them.
+  String? _loadedFor;
+  Future<List<_ViewerSheet>>? _sheets;
+  final List<PaperPdfDocument> _docs = [];
+
+  /// Decrypted bytes, in memory only, for this page's life (Share reuses them).
+  final Map<String, Uint8List?> _bytes = {};
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    for (final d in _docs) {
+      d.dispose();
+    }
+    _bytes.clear();
+    super.dispose();
+  }
+
+  Future<Uint8List?> _read(LocalPaperFile f) async {
+    if (_bytes.containsKey(f.id)) return _bytes[f.id];
+    Uint8List? b;
+    try {
+      b = await ref.read(v3PaperFileStoreProvider).read(f, homeId: widget.homeId);
+    } catch (_) {
+      b = null;
+    }
+    return _bytes[f.id] = b;
+  }
+
+  Future<List<_ViewerSheet>> _load(List<LocalPaperFile> files) async {
+    final pdfPages = ref.read(v3PaperPdfPagesProvider);
+    final out = <_ViewerSheet>[];
+    for (final f in files) {
+      final b = await _read(f);
+      if (b == null) {
+        out.add(const _ViewerSheet.failed());
+      } else if (f.mime == PaperFileLimits.pdf) {
+        final doc = await pdfPages.open(b, f.id);
+        if (doc == null || doc.pageCount == 0) {
+          out.add(const _ViewerSheet.failed());
+        } else {
+          _docs.add(doc);
+          for (var i = 0; i < doc.pageCount; i++) {
+            out.add(_ViewerSheet.pdf(doc, i));
+          }
+        }
+      } else {
+        out.add(_ViewerSheet.photo(b));
+      }
+    }
+    return out;
+  }
+
+  Future<void> _share(List<LocalPaperFile> files, String title) async {
+    if (_sharing) return;
+    _sharing = true;
+    try {
+      final out = <PaperShareFile>[];
+      for (var i = 0; i < files.length; i++) {
+        final b = await _read(files[i]);
+        if (b == null) continue;
+        out.add(PaperShareFile(
+          b,
+          name: paperShareFileName(title, index: i, count: files.length, mime: files[i].mime),
+          mime: files[i].mime,
+        ));
+      }
+      if (out.isEmpty) return;
+      await ref.read(v3PaperShareProvider).share(out, title: title);
+    } catch (_) {
+      // The sheet could not open; nothing was kept.
+    } finally {
+      _sharing = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -898,79 +1042,218 @@ class _V3PaperViewerPageState extends ConsumerState<V3PaperViewerPage> {
       hasBottomNav: false,
       builder: (context) {
         final files = ref.watch(v3PaperVersionFilesProvider(widget.versionId)).value ?? const <LocalPaperFile>[];
-        final n = math.max(files.length, 1);
-        final pdfView = ref.watch(v3PaperPdfViewBuilderProvider);
-        return Scaffold(
-          key: V3PaperViewerPage.pageKey,
-          backgroundColor: V3Colors.bg,
-          body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: V3Space.pageMargin, vertical: V3Space.sm),
-                  child: V3DocumentsTopBar(
-                    trailing: V3InlineMonoText(
-                      key: V3PaperViewerPage.counterKey,
-                      text: 'Page ${_index + 1} of $n',
-                      proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-                      monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
-                    ),
-                  ),
+        final title = widget.title;
+        final ids = files.map((f) => f.id).join(',');
+        if (files.isNotEmpty && ids != _loadedFor) {
+          _loadedFor = ids;
+          _sheets = _load(files);
+        }
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: Scaffold(
+            key: V3PaperViewerPage.pageKey,
+            backgroundColor: V3Colors.viewerGround,
+            body: V3HiddenWhenAway(
+              color: V3Colors.viewerGround,
+              child: SafeArea(
+                child: FutureBuilder<List<_ViewerSheet>>(
+                  future: _sheets,
+                  builder: (context, snap) {
+                    final sheets = snap.data;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _bar(title, files),
+                        Expanded(
+                          child: sheets == null
+                              ? const V3PhotoLoading(key: V3PaperViewerPage.loadingKey, onDark: true)
+                              : _pages(sheets),
+                        ),
+                        // NO-FRAME: one page shows no counter.
+                        if (sheets != null && sheets.length > 1) _counter(sheets.length),
+                        const SizedBox(height: V3Space.lg),
+                      ],
+                    );
+                  },
                 ),
-                Expanded(
-                  child: PageView.builder(
-                    itemCount: files.length,
-                    onPageChanged: (i) => setState(() => _index = i),
-                    itemBuilder: (context, i) => FutureBuilder<Uint8List>(
-                      future: _read(files[i]),
-                      builder: (context, snap) {
-                        if (snap.hasError) {
-                          return Center(
-                            child: Text(
-                              kPaperFileDidNotComeBack,
-                              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-                            ),
-                          );
-                        }
-                        final bytes = snap.data;
-                        // Still decrypting: the calm loader (V3.11f).
-                        if (bytes == null) return const V3PhotoLoading();
-                        if (files[i].mime == PaperFileLimits.pdf) {
-                          return KeyedSubtree(key: V3PaperViewerPage.pdfKey(i), child: pdfView(bytes, files[i].id));
-                        }
-                        return InteractiveViewer(
-                          key: V3PaperViewerPage.imageKey(i),
-                          maxScale: 5,
-                          child: Center(
-                            // Decoded at the screen's size (twice, for zoom), not
-                            // the file's full size (V3.10f item 3).
-                            child: V3PhotoReveal(
-                              image: v3PhotoProvider(
-                                bytes,
-                                v3PhotoDecodeBox(MediaQuery.sizeOf(context), MediaQuery.devicePixelRatioOf(context), zoom: 2),
-                              ),
-                              fit: BoxFit.contain,
-                              semanticLabel: 'Page ${i + 1}',
-                              excludeFromSemantics: false,
-                              failedChild: Center(
-                                child: Text(
-                                  kV3PhotoCannotOpen,
-                                  style: V3Text.secondary.copyWith(color: V3Colors.graphite),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         );
       },
     );
   }
+
+  /// ‹, the name (it wraps at large text, the buttons keep their place) and
+  /// Share.
+  Widget _bar(String title, List<LocalPaperFile> files) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: V3Space.sm, vertical: V3Space.sm),
+        child: Row(
+          children: [
+            V3PaperIconButton(
+              key: V3PaperViewerPage.backKey,
+              icon: V3IconKey.chevronLeft,
+              semanticLabel: 'Back',
+              color: V3Colors.paper,
+              onTap: () => unawaited(Navigator.of(context).maybePop()),
+            ),
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  key: V3PaperViewerPage.titleKey,
+                  textAlign: TextAlign.center,
+                  style: V3Text.pill.copyWith(color: V3Colors.paper),
+                ),
+              ),
+            ),
+            V3PaperIconButton(
+              key: V3PaperViewerPage.shareKey,
+              icon: V3IconKey.download,
+              semanticLabel: 'Share',
+              color: V3Colors.paper,
+              onTap: files.isEmpty ? null : () => unawaited(_share(files, title)),
+            ),
+          ],
+        ),
+      );
+
+  /// "Page 1 of 3", said again on every swipe.
+  Widget _counter(int n) {
+    final words = 'Page ${_index + 1} of $n';
+    return Padding(
+      padding: const EdgeInsets.only(top: V3Space.md),
+      child: Semantics(
+        liveRegion: true,
+        label: words,
+        excludeSemantics: true,
+        child: Center(
+          child: V3InlineMonoText(
+            key: V3PaperViewerPage.counterKey,
+            text: words,
+            proseStyle: V3Text.small.copyWith(color: V3Colors.ghost),
+            monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.ghost),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pages(List<_ViewerSheet> sheets) {
+    if (sheets.isEmpty) return const SizedBox.shrink();
+    final n = sheets.length;
+    return PageView.builder(
+      key: V3PaperViewerPage.pagesKey,
+      controller: _pageController,
+      // A zoomed page pans; it does not turn.
+      physics: _zoomed || n < 2 ? const NeverScrollableScrollPhysics() : null,
+      itemCount: n,
+      onPageChanged: (i) => setState(() {
+        _index = i;
+        _zoomed = false;
+      }),
+      itemBuilder: (context, i) => Padding(
+        padding: const EdgeInsets.fromLTRB(V3Space.pageMargin, V3Space.sm, V3Space.pageMargin, 0),
+        child: _ZoomablePage(
+          key: V3PaperViewerPage.zoomKey(i),
+          onZoomed: (z) {
+            if (z != _zoomed) setState(() => _zoomed = z);
+          },
+          child: _sheet(sheets[i], i, n),
+        ),
+      ),
+    );
+  }
+
+  Widget _sheet(_ViewerSheet s, int i, int n) {
+    final label = n > 1 ? 'Page ${i + 1} of $n' : 'Page ${i + 1}';
+    final pdf = s.pdf;
+    final photo = s.photo;
+    if (pdf != null) {
+      return Semantics(
+        image: true,
+        label: label,
+        child: KeyedSubtree(key: V3PaperViewerPage.pdfKey(i), child: pdf.page(s.pdfPage)),
+      );
+    }
+    if (photo != null) {
+      // The page sits at the top, under the bar (692:46437).
+      return Align(
+        alignment: Alignment.topCenter,
+        child: CoveShape.clip(
+          V3Radius.paperPage,
+          smoothing: V3Radius.smoothing,
+          V3PhotoReveal(
+            key: V3PaperViewerPage.imageKey(i),
+            // Decoded at the screen's size (twice, for zoom), not the file's
+            // full size (V3.10f item 3).
+            image: v3PhotoProvider(
+              photo,
+              v3PhotoDecodeBox(MediaQuery.sizeOf(context), MediaQuery.devicePixelRatioOf(context), zoom: 2),
+            ),
+            fit: BoxFit.contain,
+            alignment: Alignment.topCenter,
+            onDark: true,
+            semanticLabel: label,
+            excludeFromSemantics: false,
+            failedChild: _failed(),
+          ),
+        ),
+      );
+    }
+    return _failed();
+  }
+
+  Widget _failed() => Center(
+        child: Text(
+          kV3PhotoCannotOpen,
+          textAlign: TextAlign.center,
+          style: V3Text.secondary.copyWith(color: V3Colors.paper),
+        ),
+      );
+}
+
+/// Pinch to zoom one page; a zoomed page pans with one finger.
+class _ZoomablePage extends StatefulWidget {
+  final Widget child;
+  final ValueChanged<bool> onZoomed;
+  const _ZoomablePage({super.key, required this.child, required this.onZoomed});
+
+  @override
+  State<_ZoomablePage> createState() => _ZoomablePageState();
+}
+
+class _ZoomablePageState extends State<_ZoomablePage> {
+  final TransformationController _transform = TransformationController();
+  bool _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _transform.addListener(_report);
+  }
+
+  void _report() {
+    final z = _transform.value.getMaxScaleOnAxis() > 1.01;
+    if (z == _zoomed) return;
+    setState(() => _zoomed = z);
+    widget.onZoomed(z);
+  }
+
+  @override
+  void dispose() {
+    _transform.removeListener(_report);
+    _transform.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => InteractiveViewer(
+        transformationController: _transform,
+        maxScale: V3PaperViewerPage.maxScale,
+        // Not zoomed: one finger turns the page; pinch still zooms.
+        panEnabled: _zoomed,
+        child: SizedBox.expand(child: widget.child),
+      );
 }

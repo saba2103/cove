@@ -230,6 +230,29 @@ void main() {
       ),
       documentsGoldenOverrides(today),
     ),
+    // 692:46437 (V3.19d): the file viewer, page 1 of 3.
+    'v3_19d_viewer': (
+      const V3PaperViewerPage(
+        versionId: 'paper_car_insurance_v1',
+        homeId: V3MoreFixture.homeId,
+        title: 'Car insurance',
+      ),
+      documentsGoldenOverrides(today, filesMime: 'image/png'),
+    ),
+    // 692:46463 (V3.19d): Add a paper › Pages, three pages.
+    'v3_19d_add_a_paper_pages': (
+      timeSheetBackdrop(
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: V3AddPaperSheet(
+            initialFolderId: 'doc_folder:${V3MoreFixture.homeId}:insurance',
+            initialOnPages: true,
+            initialPages: [for (var i = 0; i < 3; i++) PaperPick(_pagePhoto, photo: true)],
+          ),
+        ),
+      ),
+      documentsGoldenOverrides(today),
+    ),
   };
   for (final e in cases.entries) {
     testWidgets(e.key, (tester) async {
@@ -241,7 +264,7 @@ void main() {
         widths: widths,
         overrides: overrides,
         clock: Clock.fixed(V3MoreFixture.now),
-        onCapture: e.key.startsWith('v3_documents_paper_') ? _captureWithImages : null,
+        onCapture: e.key.startsWith('v3_documents_paper_') || e.key.startsWith('v3_19d_') ? _captureWithImages : null,
       );
     });
   }

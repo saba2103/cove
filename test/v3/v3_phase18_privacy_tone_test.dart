@@ -433,6 +433,11 @@ const _wording = <String>{
   'Renew it, then add the new policy here. The old one moves to Earlier versions.',
   'Its earlier version goes too.',
   'earlier versions go too.',
+  // V3.19d, Add a paper › Pages (692:46463); "One page." is PROPOSED.
+  '+ Add a page',
+  'pages, in this order. Drag to change it.',
+  'One page.',
+  'Pages,',
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',

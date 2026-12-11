@@ -612,7 +612,10 @@ class V3PaperIconButton extends StatelessWidget {
   final V3IconKey icon;
   final String semanticLabel;
   final VoidCallback? onTap;
-  const V3PaperIconButton({super.key, required this.icon, required this.semanticLabel, this.onTap});
+
+  /// The icon's colour when enabled (graphite; paper on the viewer's ground).
+  final Color color;
+  const V3PaperIconButton({super.key, required this.icon, required this.semanticLabel, this.onTap, this.color = V3Colors.graphite});
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -631,7 +634,7 @@ class V3PaperIconButton extends StatelessWidget {
               child: V3Icons.of(
                 icon,
                 size: V3Size.addHeaderChevron,
-                color: onTap == null ? V3Colors.ghost : V3Colors.graphite,
+                color: onTap == null ? V3Colors.ghost : color,
                 excludeFromSemantics: true,
               ),
             ),

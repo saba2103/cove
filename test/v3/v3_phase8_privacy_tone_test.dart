@@ -622,7 +622,6 @@ void main() {
         'receive_sharing_intent',
         'share_handler',
         'flutter_sharing_intent',
-        'share_plus',
         'quick_actions',
         'firebase_dynamic_links',
       ]) {
@@ -632,6 +631,24 @@ void main() {
           reason: pkg,
         );
       }
+    });
+
+    test('V3.19d: share_plus only sends out, from the file viewer\'s Share', () {
+      // It is outbound (the system share sheet); nothing receives a share.
+      final users = [
+        for (final f in _dartFiles('lib'))
+          if (f.readAsStringSync().contains('package:share_plus/')) _path(f),
+      ];
+      expect(users, ['lib/v3/documents/paper_share.dart']);
+      final src = File('lib/v3/documents/paper_share.dart').readAsStringSync();
+      // The temporary copy goes when the sheet closes.
+      expect(src, contains('finally {'));
+      expect(src, contains('delete(recursive: true)'));
+      for (final inbound in ['getInitial', 'ReceiveSharingIntent', 'getMediaStream']) {
+        expect(src.contains(inbound), isFalse, reason: inbound);
+      }
+      final android = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      expect(android.contains('android.intent.action.SEND'), isFalse, reason: 'Cove takes no shares in');
     });
 
     test('V3.10h: the only link into the app is the invite, and it can only '
@@ -913,7 +930,7 @@ void main() {
       ),
       (
         'the viewer',
-        const V3PaperViewerPage(versionId: 'v1', homeId: 'home_1'),
+        const V3PaperViewerPage(versionId: 'v1', homeId: 'home_1', title: 'Car insurance'),
         V3PaperViewerPage.pageKey,
       ),
     ]) {

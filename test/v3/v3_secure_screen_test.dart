@@ -133,10 +133,10 @@ void main() {
       final body = src.substring(start, end < 0 ? src.length : end);
       expect(body, contains('V3SecureScope('), reason: '$cls must be secure');
     }
-    // The photo viewer of a paper opens only from the paper's sheet, which
-    // stays mounted (and secure) under it.
+    // V3.19d: a paper's photos open in the file viewer (secure, above), not
+    // the photo viewer.
     final pushes = RegExp(r'V3PhotoViewerPage\.push\(').allMatches(src).length;
-    expect(pushes, 1);
+    expect(pushes, 0);
     // V3.14f: a paper is an item sheet, not a route; the viewer is pushed
     // only from the paper's view. Edit paper is secure too.
     final edit = File('lib/v3/documents/v3_add_paper_sheet.dart').readAsStringSync();

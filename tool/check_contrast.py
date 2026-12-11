@@ -409,6 +409,14 @@ for fill_name in ('ink', 'burnt'):
         v3_rgb('color', fill_name),
         4.5,
     )
+# V3.19d: the file viewer's words on its dark ground.
+for text_name in ('paper', 'ghost'):
+    require(
+        f"v3 file viewer: color.{text_name} on color.viewerGround",
+        v3_rgb('color', text_name),
+        v3_rgb('color', 'viewerGround'),
+        4.5,
+    )
 require(
     "v3 toast undo: color.toastUndo on color.ink",
     v3_rgb('color', 'toastUndo'),

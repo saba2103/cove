@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,7 +21,9 @@ import 'paper_file_store.dart';
 import 'paper_media.dart';
 import 'paper_reminders.dart' show paperRemindDays;
 import 'papers_repository.dart';
+import '../widgets/v3_photo_viewer.dart' show V3HiddenWhenAway, v3PhotoDecodeBox, v3PhotoProvider;
 import 'v3_documents_common.dart';
+import 'v3_edit_folders_page.dart' show V3PaperGrip;
 
 /// NO-FRAME: shown when this phone has no key for the home yet (`V3.8g`).
 const String kPaperNoKeyLine = 'This phone cannot lock papers yet. Try again once it has synced.';
@@ -53,6 +56,17 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
   static ValueKey<String> folderKey(String id) => ValueKey('v3_add_paper_folder_$id');
   static ValueKey<String> pageKey(int i) => ValueKey('v3_add_paper_page_$i');
   static ValueKey<String> removePageKey(int i) => ValueKey('v3_add_paper_remove_$i');
+  static ValueKey<String> pageHandleKey(int i) => ValueKey('v3_add_paper_handle_$i');
+  static ValueKey<String> pageThumbKey(int i) => ValueKey('v3_add_paper_thumb_$i');
+
+  /// Add a paper › Pages (change 55, 692:46463).
+  static const ValueKey<String> pagesStepKey = ValueKey('v3_add_paper_pages_step');
+  static const ValueKey<String> pagesLineKey = ValueKey('v3_add_paper_pages_line');
+  static const ValueKey<String> addPageKey = ValueKey('v3_add_paper_add_page');
+  static const ValueKey<String> nextKey = ValueKey('v3_add_paper_next');
+
+  /// The form's row that opens Pages again.
+  static const ValueKey<String> pagesRowKey = ValueKey('v3_add_paper_pages_row');
   static const ValueKey<String> editSubtitleKey = ValueKey('v3_edit_paper_subtitle');
   static const ValueKey<String> insurerKey = ValueKey('v3_edit_paper_insurer');
   static const ValueKey<String> policyKey = ValueKey('v3_edit_paper_policy');
@@ -81,6 +95,9 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
   final bool initialBoth;
   final List<PaperPick> initialPages;
 
+  /// Opens on Pages (goldens).
+  final bool initialOnPages;
+
   const V3AddPaperSheet({
     super.key,
     this.initialFolderId,
@@ -92,6 +109,7 @@ class V3AddPaperSheet extends ConsumerStatefulWidget {
     this.initialName = '',
     this.initialBoth = false,
     this.initialPages = const [],
+    this.initialOnPages = false,
   });
 
   static Future<void> show(
@@ -126,6 +144,9 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
   DateTime? _endsOn;
   late bool _both = widget.initialBoth;
   bool _saving = false;
+
+  /// Add a paper › Pages is on screen (step 2 of 3).
+  late bool _onPages = widget.initialOnPages && widget.initialPages.isNotEmpty;
   final GlobalKey<V3DiscardGuardState> _guard = GlobalKey<V3DiscardGuardState>();
 
   bool get _renew => widget.renewPaperId != null;
@@ -296,6 +317,8 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
     setState(() {
       _pages.add(pick!);
       _lastWasPhoto = photo;
+      // V3.19d: a page picked in Add goes to Pages (692:46463).
+      if (!_edit) _onPages = true;
       if (!_nameTyped && _name.text.trim().isEmpty) {
         final s = suggestPaperName(pick.fileName);
         if (s.isNotEmpty) _name.text = s;
@@ -365,9 +388,6 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
 
   String get _dateLabel => _was?.kind == 'renews' ? 'Renews on' : 'Ends on';
 
-  static String _pageKind(PaperPick p) =>
-      !p.photo && sniffPaperMime(p.bytes) == PaperFileLimits.pdf ? 'PDF' : 'Photo';
-
   @override
   Widget build(BuildContext context) {
     if (_edit && _was == null) {
@@ -389,15 +409,24 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
           child: Semantics(header: true, child: Text(text, style: caps)),
         );
 
+    // V3.19d: the header's paper is icon1/document (change 65), as the
+    // prototype's Pages sheet draws it.
+    final stepWord = _renew ? 'New version' : 'New paper';
     final topBar = Row(
       children: [
-        // ARTWORK MISSING: 486:33795, the header's paper icon is not on
-        // the illustration sheet, so this stays the doc line icon.
-        V3Icons.of(V3IconKey.doc, size: V3Size.primaryIcon, color: V3Colors.graphite, excludeFromSemantics: true),
-        const Spacer(),
-        Text(
-          _renew ? 'New version' : 'New paper',
-          style: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+        // Pages (692:46463) has the stepper alone.
+        if (!_onPages) ...[
+          const V3PrimaryIcon(icon: V3PrimaryIconKey.document, excludeFromSemantics: true),
+          const SizedBox(width: V3Space.sm),
+        ],
+        // Wraps at large text rather than pushing past the edge.
+        Expanded(
+          child: V3InlineMonoText(
+            text: _onPages ? '$stepWord · 2/3' : stepWord,
+            textAlign: TextAlign.end,
+            proseStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+            monoStyle: V3Text.monoSmall.copyWith(fontWeight: FontWeight.w400, color: V3Colors.graphite),
+          ),
         ),
       ],
     );
@@ -427,30 +456,18 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       ],
     );
 
-    // NO-FRAME: the list of picked pages (several pages to one paper).
-    final pages = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < _pages.length; i++)
-          Row(
-            key: V3AddPaperSheet.pageKey(i),
-            children: [
-              Expanded(
-                child: V3InlineMonoText(
-                  text: 'Page ${i + 1} · ${_pageKind(_pages[i])}',
-                  proseStyle: V3Text.secondary.copyWith(color: V3Colors.ink),
-                  monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.ink),
-                ),
-              ),
-              V3PaperIconButton(
-                key: V3AddPaperSheet.removePageKey(i),
-                icon: V3IconKey.close,
-                semanticLabel: 'Remove page ${i + 1}',
-                onTap: () => setState(() => _pages.removeAt(i)),
-              ),
-            ],
-          ),
-      ],
+    // The page rows of 692:46463: drag ⋮⋮ to reorder, × to remove. Nothing
+    // is saved until Save paper (or Save in Edit).
+    final pages = V3PaperPageRows(
+      pages: _pages,
+      onReorder: (from, to) => setState(() {
+        final p = _pages.removeAt(from);
+        _pages.insert(to, p);
+      }),
+      onRemove: (i) => setState(() {
+        _pages.removeAt(i);
+        if (_pages.isEmpty) _onPages = false;
+      }),
     );
 
     // The underlined field of 692:46366: the words over an ink line, the
@@ -607,8 +624,20 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
           style: V3Text.secondary.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.md),
-        tiles,
-        if (_pages.isNotEmpty) ...[const SizedBox(height: V3Space.xs), pages],
+        if (_pages.isEmpty)
+          tiles
+        else
+          // NO-FRAME: the form's Pages row. The pages are on Pages; this
+          // row opens it again (the paper page's "Pages" row, 692:46904).
+          V3Row(
+            key: V3AddPaperSheet.pagesRowKey,
+            title: 'Pages',
+            titleWidget: Text('Pages', style: V3Text.secondary.copyWith(color: V3Colors.ink)),
+            semanticLabel: 'Pages, ${_pages.length}',
+            excludeSemanticsWhenLabeled: true,
+            trailing: V3PaperValue(value: '${_pages.length}'),
+            onTap: () => setState(() => _onPages = true),
+          ),
         if (!_renew) ...[
           label('NAME'),
           nameField,
@@ -630,6 +659,39 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
       ],
     );
 
+    // Add a paper › Pages (692:46463): the line, the rows, + Add a page
+    // (with the way the last page came in), Next.
+    final pagesStep = Column(
+      key: V3AddPaperSheet.pagesStepKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          paperPagesLine(_pages.length),
+          key: V3AddPaperSheet.pagesLineKey,
+          style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.sm),
+        pages,
+        const SizedBox(height: V3Space.md),
+        // NO-FRAME: + Add a page picks the way the last page came in (no
+        // chooser; the prototype only toasts "Camera").
+        V3Button.secondary(
+          key: V3AddPaperSheet.addPageKey,
+          label: '+ Add a page',
+          expand: true,
+          onPressed: () => unawaited(_pick(photo: _lastWasPhoto ?? true)),
+        ),
+        const SizedBox(height: V3Space.sm),
+        V3Button.primary(
+          key: V3AddPaperSheet.nextKey,
+          label: 'Next',
+          expand: true,
+          onPressed: () => setState(() => _onPages = false),
+        ),
+      ],
+    );
+
     return V3DiscardGuard(
       key: _guard,
       isChanged: () => _hasInput,
@@ -637,10 +699,10 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
         key: V3AddPaperSheet.sheetKey,
         topBar: topBar,
         // NO-FRAME: the renew title.
-        title: _renew ? 'Add the new policy' : 'Add a paper',
+        title: _onPages ? 'Pages' : (_renew ? 'Add the new policy' : 'Add a paper'),
         onDismiss: () => unawaited(_requestClose()),
         // The form keeps its state while the gate shows (rule 6).
-        child: V3DocumentsLockGate(compact: true, builder: (_) => form),
+        child: V3DocumentsLockGate(compact: true, builder: (_) => _onPages ? pagesStep : form),
       ),
     );
   }
@@ -805,3 +867,136 @@ class _PickTile extends StatelessWidget {
   }
 }
 
+
+/// "Three pages, in this order. Drag to change it." (692:46463).
+// NO-FRAME, PROPOSED: the count in words up to ten, in digits after; one page reads
+// "One page." (no frame).
+String paperPagesLine(int n) {
+  if (n == 1) return 'One page.';
+  const words = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+  final count = n <= 10 ? words[n] : '$n';
+  return '$count pages, in this order. Drag to change it.';
+}
+
+/// The page rows of Add a paper › Pages (692:46463, prototype `dv_pages`):
+/// ⋮⋮ to drag, the page's thumbnail, "Page 1", × to remove. A screen reader
+/// moves a row with Move up / Move down.
+class V3PaperPageRows extends StatelessWidget {
+  final List<PaperPick> pages;
+  final void Function(int from, int to) onReorder;
+  final ValueChanged<int> onRemove;
+  const V3PaperPageRows({super.key, required this.pages, required this.onReorder, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) => ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        padding: EdgeInsets.zero,
+        itemCount: pages.length,
+        onReorderItem: onReorder,
+        proxyDecorator: (child, _, _) => Material(color: V3Colors.bg, child: child),
+        itemBuilder: (context, i) => _row(i),
+      );
+
+  Widget _row(int i) {
+    final n = pages.length;
+    final name = 'Page ${i + 1}';
+    return Semantics(
+      key: ObjectKey(pages[i]),
+      container: true,
+      customSemanticsActions: {
+        if (i > 0) CustomSemanticsAction(label: 'Move $name up'): () => onReorder(i, i - 1),
+        if (i < n - 1) CustomSemanticsAction(label: 'Move $name down'): () => onReorder(i, i + 1),
+      },
+      child: DecoratedBox(
+        key: V3AddPaperSheet.pageKey(i),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: V3Colors.line))),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.pageThumbHeight + V3Space.md + V3Space.xs),
+          child: Row(
+            children: [
+              ReorderableDragStartListener(
+                index: i,
+                child: ExcludeSemantics(
+                  child: MetaData(
+                    behavior: HitTestBehavior.opaque,
+                    child: SizedBox(
+                      key: V3AddPaperSheet.pageHandleKey(i),
+                      width: V3Size.minTapTarget - V3Space.md,
+                      height: V3Size.minTapTarget,
+                      child: const Align(alignment: Alignment.centerLeft, child: V3PaperGrip()),
+                    ),
+                  ),
+                ),
+              ),
+              _PageThumb(key: V3AddPaperSheet.pageThumbKey(i), page: pages[i]),
+              const SizedBox(width: V3Space.gridGap),
+              Expanded(
+                child: Semantics(
+                  label: name,
+                  excludeSemantics: true,
+                  child: V3InlineMonoText(
+                    text: name,
+                    proseStyle: V3Text.secondary.copyWith(fontWeight: FontWeight.w500, color: V3Colors.ink),
+                    monoStyle: V3Text.monoRow.copyWith(fontWeight: FontWeight.w400, color: V3Colors.ink),
+                  ),
+                ),
+              ),
+              V3PaperIconButton(
+                key: V3AddPaperSheet.removePageKey(i),
+                icon: V3IconKey.close,
+                semanticLabel: 'Remove page ${i + 1}',
+                onTap: () => onRemove(i),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A page's thumbnail, 36 by 46: the photo, or the doc icon for a PDF, on a
+/// white card with a line edge (prototype `.dv-thumb`).
+class _PageThumb extends StatelessWidget {
+  final PaperPick page;
+  const _PageThumb({super.key, required this.page});
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget inner = page.photo
+        ? Image(
+            image: v3PhotoProvider(
+              page.bytes,
+              v3PhotoDecodeBox(
+                const Size(V3Size.pageThumbWidth, V3Size.pageThumbHeight),
+                MediaQuery.devicePixelRatioOf(context),
+              ),
+            ),
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          )
+        : Center(
+            child: V3Icons.of(V3IconKey.doc, size: V3Size.linkArrow, color: V3Colors.mid, excludeFromSemantics: true),
+          );
+    return SizedBox(
+      width: V3Size.pageThumbWidth,
+      height: V3Size.pageThumbHeight,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: CoveShape.decoration(
+          V3Radius.pageThumb,
+          side: const BorderSide(color: V3Colors.line),
+          smoothing: V3Radius.smoothing,
+        ),
+        child: CoveShape.clip(
+          V3Radius.pageThumb,
+          smoothing: V3Radius.smoothing,
+          ColoredBox(color: V3Colors.paper, child: V3HiddenWhenAway(color: V3Colors.paper, child: inner)),
+        ),
+      ),
+    );
+  }
+}

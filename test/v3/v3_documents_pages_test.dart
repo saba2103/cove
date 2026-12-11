@@ -13,11 +13,13 @@ import 'package:cove/sync/db/local_state_store_impl.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
+import 'package:cove/v3/add/v3_inline_mono_text.dart';
 import 'package:cove/v3/documents/documents_copy.dart';
 import 'package:cove/v3/documents/documents_providers.dart';
 import 'package:cove/v3/documents/paper_file_store.dart';
 import 'package:cove/v3/documents/paper_lock.dart';
 import 'package:cove/v3/documents/paper_media.dart';
+import 'package:cove/v3/documents/paper_share.dart';
 import 'package:cove/v3/documents/papers_repository.dart';
 import 'package:cove/v3/documents/v3_add_paper_sheet.dart';
 import 'package:cove/v3/documents/v3_documents_common.dart';
@@ -48,6 +50,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart' show loadV3GoldenAssets;
 import 'paper_sheet_harness.dart';
+import 'paper_viewer_fakes.dart';
 import 'v3_photo_viewer_test.dart' show v3TestPng;
 
 const String _home = V3MoreFixture.homeId;
@@ -133,6 +136,12 @@ class _Phone {
   /// No PDF renderer unless a test injects one (pdfium is not in tests).
   PaperPdfRenderer? pdfRenderer;
 
+  /// How many pages each PDF has in the viewer (V3.19d).
+  int pdfPageCount = 1;
+
+  /// What the share sheet was handed (V3.19d).
+  final share = FakePaperShare();
+
   _Phone(this.viewer, this.db, this.files, this.keys);
 
   static Future<_Phone> create(WidgetTester tester, {String viewer = _you, V3MoreFixture? fixture, HomeKeyStore? keys}) async {
@@ -198,7 +207,8 @@ class _Phone {
       deviceLockProvider.overrideWithValue(lock),
       paperLockIsWebProvider.overrideWithValue(web),
       v3PaperMediaProvider.overrideWithValue(media),
-      v3PaperPdfViewBuilderProvider.overrideWithValue((bytes, id) => Text('PDF ${bytes.length}')),
+      v3PaperPdfPagesProvider.overrideWithValue(FakePaperPdfPages(() => pdfPageCount)),
+      v3PaperShareProvider.overrideWithValue(share),
       v3PaperPdfRendererProvider.overrideWithValue(pdfRenderer),
       notificationServiceProvider.overrideWithValue(NotificationService(appDatabase: db, notificationSink: _Sink())),
     ];
@@ -378,7 +388,7 @@ void main() {
       'Documents': const V3DocumentsPage(hasBottomNav: false),
       'a folder': const V3FolderPage(folderId: _insurance, hasBottomNav: false),
       'a paper': paperSheetPreview('paper_car_insurance'),
-      'the viewer': const V3PaperViewerPage(versionId: 'paper_car_insurance_v1', homeId: _home),
+      'the viewer': const V3PaperViewerPage(versionId: 'paper_car_insurance_v1', homeId: _home, title: 'Car insurance'),
     };
     for (final e in pages.entries) {
       _tw('${e.key} shows nothing until the lock opens', (tester) async {
@@ -483,14 +493,16 @@ void main() {
       expect(find.text('Papers, safe and findable'), findsOneWidget);
       await _tap(tester, find.byKey(V3DocumentsPage.dayOneAddKey));
       expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget);
-      // V3.9d: the header's paper icon (486:33795) is not on the artwork
-      // sheet, so the sheet keeps the doc line icon and shows no illustration.
+      // V3.19d: the header's paper is icon1/document (change 65); still no
+      // illustration in the sheet.
       final sheet = find.byKey(V3AddPaperSheet.sheetKey);
       expect(find.descendant(of: sheet, matching: find.byType(V3Illustration)), findsNothing);
       expect(
         find.descendant(
           of: sheet,
-          matching: find.byWidgetPredicate((w) => w is V3Icon && w.icon == V3IconKey.doc && w.size == V3Size.primaryIcon),
+          matching: find.byWidgetPredicate(
+            (w) => w is V3PrimaryIcon && w.icon == V3PrimaryIconKey.document && w.size == V3Size.primaryIcon,
+          ),
         ),
         findsOneWidget,
       );
@@ -646,6 +658,7 @@ void main() {
       await _tap(tester, find.byKey(V3PaperView.renewKey));
       expect(find.text('Add the new policy'), findsWidgets);
       await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
       await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
 
@@ -704,7 +717,10 @@ void main() {
       final photo = _jpeg(1);
       phone.media.photos.add(PaperPick(photo, photo: true));
       await _tap(tester, find.byKey(V3AddPaperSheet.photoKey));
-      expect(find.text('Page 1 · Photo'), findsOneWidget);
+      // V3.19d: a page picked goes to Pages (692:46463).
+      expect(find.byKey(V3AddPaperSheet.pagesStepKey), findsOneWidget);
+      expect(find.text('Page 1', findRichText: true), findsOneWidget);
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
       await tester.enterText(find.byKey(V3AddPaperSheet.nameKey), 'Passport');
       await _tap(tester, find.byKey(V3AddPaperSheet.folderKey('doc_folder:$_home:ids')));
       await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
@@ -729,11 +745,14 @@ void main() {
         ..add(PaperPick(_pdf(1), photo: false, fileName: 'car_insurance-2027.pdf'))
         ..add(PaperPick(_jpeg(2), photo: false, fileName: 'scan.jpg'));
       await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      // + Add a page picks the same way the last page came in.
+      await _tap(tester, find.byKey(V3AddPaperSheet.addPageKey));
+      expect(find.text('Page 2', findRichText: true), findsOneWidget);
+      expect(find.text('Two pages, in this order. Drag to change it.'), findsOneWidget);
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
       String name() => tester.widget<TextField>(find.byKey(V3AddPaperSheet.nameKey)).controller!.text;
-      expect(name(), 'Car insurance 2027');
-      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
-      expect(name(), 'Car insurance 2027', reason: 'the name stays');
-      expect(find.text('Page 2 · Photo'), findsOneWidget);
+      expect(name(), 'Car insurance 2027', reason: 'from the first file; the second does not change it');
+      expect(find.byKey(V3AddPaperSheet.pagesRowKey), findsOneWidget);
       await _tap(tester, find.byKey(V3AddPaperSheet.bothKey));
       expect(find.text(addPaperLockLine(both: true)), findsOneWidget);
       await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
@@ -756,6 +775,7 @@ void main() {
       await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
       phone.media.files.add(PaperPick(_pdf(1), photo: false, fileName: 'bike_insurance.pdf'));
       await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.folderKey(_insurance)));
       await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
       await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
@@ -833,12 +853,13 @@ void main() {
       expect((provider.width, provider.height), (353, 265), reason: 'the card, not the 400 x 300 picture');
       expect(phone.sealedFiles(), hasLength(1), reason: 'nothing decrypted was written');
 
+      // V3.19d: the file viewer (692:46437), not the photo viewer.
       await _tap(tester, find.byKey(V3PaperView.previewPageKey(0)));
-      expect(find.byKey(V3PhotoViewerPage.pageKey), findsOneWidget);
-      expect(find.text('Bike papers'), findsWidgets, reason: "the paper's name is the title");
-      expect(find.byKey(V3PhotoViewerPage.titleKey), findsOneWidget);
-      await _tap(tester, find.byKey(V3PhotoViewerPage.closeKey));
-      expect(find.byKey(V3PhotoViewerPage.pageKey), findsNothing);
+      expect(find.byKey(V3PaperViewerPage.pageKey), findsOneWidget);
+      expect(find.byKey(V3PaperViewerPage.titleKey), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(V3PaperViewerPage.titleKey)).data, 'Bike papers');
+      await _tap(tester, find.byKey(V3PaperViewerPage.backKey));
+      expect(find.byKey(V3PaperViewerPage.pageKey), findsNothing);
       expect(find.byKey(V3PaperView.photoPreviewKey), findsOneWidget);
     });
 
@@ -853,8 +874,8 @@ void main() {
       await _settle(tester);
       expect(find.text('Page 2 of 3', findRichText: true), findsOneWidget);
       await _tap(tester, find.byKey(V3PaperView.previewPageKey(1)));
-      expect(find.byKey(V3PhotoViewerPage.counterKey), findsOneWidget);
-      expect(find.descendant(of: find.byKey(V3PhotoViewerPage.counterKey), matching: find.text('Page 2 of 3', findRichText: true)), findsOneWidget);
+      await _until(tester, () async => find.byKey(V3PaperViewerPage.counterKey).evaluate().isNotEmpty);
+      expect(tester.widget<V3InlineMonoText>(find.byKey(V3PaperViewerPage.counterKey)).text, 'Page 2 of 3');
     });
 
     _tw('ten pages build and swipe through', (tester) async {
@@ -1436,6 +1457,7 @@ void main() {
       phone.media.files.add(PaperPick(_pdf(9), photo: false, fileName: 'bike_2027.pdf'));
       await _tap(tester, find.byKey(V3PaperView.ranOutRenewKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
       await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
 
@@ -1531,6 +1553,288 @@ void main() {
       await _pump(tester, phone, paperSheetPreview(paper.id), size: small, textScale: 2);
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.byKey(V3PaperView.ranOutRenewKey));
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('V3.19d the file viewer (692:46437)', () {
+    Future<void> openViewer(WidgetTester tester, _Phone phone, LocalPaper paper, {Size size = const Size(393, 852), double textScale = 1}) async {
+      final version = (await tester.runAsync(
+        () => (phone.db.select(phone.db.localPaperVersions)..where((t) => t.paperId.equals(paper.id))).getSingle(),
+      ))!;
+      await _pump(
+        tester,
+        phone,
+        V3PaperViewerPage(versionId: version.id, homeId: _home, title: paper.name),
+        size: size,
+        textScale: textScale,
+      );
+      // Twelve pages decrypt one by one: give them longer than _until.
+      for (var i = 0; i < 4 && find.byKey(V3PaperViewerPage.pagesKey).evaluate().isEmpty; i++) {
+        await _until(tester, () async => find.byKey(V3PaperViewerPage.pagesKey).evaluate().isNotEmpty);
+      }
+      await _settle(tester, rounds: 3);
+    }
+
+    Future<void> swipe(WidgetTester tester) async {
+      await tester.fling(find.byKey(V3PaperViewerPage.pagesKey), const Offset(-300, 0), 1000);
+      await _settle(tester, rounds: 3);
+    }
+
+    String counter(WidgetTester tester) => tester.widget<V3InlineMonoText>(find.byKey(V3PaperViewerPage.counterKey)).text;
+
+    _tw('dark, the name on top, ‹ and Share; one page has no counter', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addPhotos(tester, phone);
+      await openViewer(tester, phone, paper);
+      final scaffold = tester.widget<Scaffold>(find.byKey(V3PaperViewerPage.pageKey));
+      expect(scaffold.backgroundColor, V3Colors.viewerGround);
+      expect(find.text('Bike papers'), findsOneWidget);
+      expect(find.byKey(V3PaperViewerPage.backKey), findsOneWidget);
+      expect(find.byKey(V3PaperViewerPage.shareKey), findsOneWidget);
+      expect(find.byKey(V3PaperViewerPage.imageKey(0)), findsOneWidget);
+      expect(find.byKey(V3PaperViewerPage.counterKey), findsNothing);
+    });
+
+    _tw('three pages: "Page 1 of 3", a swipe turns to the next', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addPhotos(tester, phone, pages: 3);
+      await openViewer(tester, phone, paper);
+      expect(counter(tester), 'Page 1 of 3');
+      await swipe(tester);
+      expect(counter(tester), 'Page 2 of 3');
+      await swipe(tester);
+      expect(counter(tester), 'Page 3 of 3');
+      await swipe(tester);
+      expect(counter(tester), 'Page 3 of 3', reason: 'the last page stays');
+    });
+
+    _tw('twelve pages: every page is reachable', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addPhotos(tester, phone, pages: 12);
+      await openViewer(tester, phone, paper);
+      expect(counter(tester), 'Page 1 of 12');
+      for (var i = 0; i < 11; i++) {
+        await swipe(tester);
+      }
+      expect(counter(tester), 'Page 12 of 12');
+      expect(find.byKey(V3PaperViewerPage.imageKey(11)), findsOneWidget);
+    });
+
+    _tw("a PDF's pages render as pages", (tester) async {
+      final phone = await _Phone.create(tester);
+      phone.pdfPageCount = 3;
+      final paper = await _addWithFiles(tester, phone, pages: 1);
+      await openViewer(tester, phone, paper);
+      expect(counter(tester), 'Page 1 of 3');
+      expect(find.byKey(V3PaperViewerPage.pdfKey(0)), findsOneWidget);
+      await swipe(tester);
+      expect(counter(tester), 'Page 2 of 3');
+      expect(find.byKey(V3PaperViewerPage.pdfKey(1)), findsOneWidget);
+    });
+
+    _tw('Share hands the system sheet the decrypted files, named after the paper', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addWithFiles(tester, phone);
+      await openViewer(tester, phone, paper);
+      await _tap(tester, find.byKey(V3PaperViewerPage.shareKey));
+      expect(phone.share.shared, hasLength(1));
+      final files = phone.share.shared.single;
+      expect([for (final f in files) f.name], ['Bike insurance 1.pdf', 'Bike insurance 2.pdf']);
+      expect(files.first.bytes, _pdf(0), reason: 'decrypted, in order');
+      expect(files.last.bytes, _pdf(1));
+      expect(files.every((f) => f.mime == PaperFileLimits.pdf), isTrue);
+      expect(phone.share.titles.single, 'Bike insurance');
+    });
+
+    test('the share copy is deleted when the sheet closes', () {
+      final src = File('lib/v3/documents/paper_share.dart').readAsStringSync();
+      final share = src.substring(src.indexOf('Future<void> share('));
+      expect(share.indexOf('SharePlus.instance.share('), lessThan(share.indexOf('finally {')));
+      expect(share.substring(share.indexOf('finally {')), contains('delete(recursive: true)'));
+      expect(src, contains('appTemporaryDirectory()'));
+      expect(paperShareFileName('Car insurance', index: 0, count: 1, mime: PaperFileLimits.pdf), 'Car insurance.pdf');
+      expect(paperShareFileName('A/B: C', index: 1, count: 3, mime: PaperFileLimits.jpeg), 'AB C 2.jpg');
+    });
+
+    _tw('pinch zooms a page; a zoomed page does not turn', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addPhotos(tester, phone, pages: 3);
+      await openViewer(tester, phone, paper);
+      final centre = tester.getCenter(find.byKey(V3PaperViewerPage.zoomKey(0)));
+      final a = await tester.startGesture(centre - const Offset(20, 0));
+      final b = await tester.startGesture(centre + const Offset(20, 0));
+      for (var i = 0; i < 10; i++) {
+        await a.moveBy(const Offset(-10, 0));
+        await b.moveBy(const Offset(10, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+      final viewer = tester.widget<InteractiveViewer>(
+        find.descendant(of: find.byKey(V3PaperViewerPage.zoomKey(0)), matching: find.byType(InteractiveViewer)),
+      );
+      expect(viewer.transformationController!.value.getMaxScaleOnAxis(), greaterThan(1.5));
+      expect(viewer.maxScale, V3PaperViewerPage.maxScale);
+      final pages = tester.widget<PageView>(find.byKey(V3PaperViewerPage.pagesKey));
+      expect(pages.physics, isA<NeverScrollableScrollPhysics>());
+      await swipe(tester);
+      expect(counter(tester), 'Page 1 of 3');
+    });
+
+    _tw('labelled controls; the page count is a live region', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addPhotos(tester, phone, pages: 3);
+      final handle = tester.ensureSemantics();
+      await openViewer(tester, phone, paper);
+      expect(tester.getSemantics(find.byKey(V3PaperViewerPage.backKey)), matchesSemantics(label: 'Back', isButton: true, hasTapAction: true, hasEnabledState: true, isEnabled: true));
+      expect(tester.getSemantics(find.byKey(V3PaperViewerPage.shareKey)), matchesSemantics(label: 'Share', isButton: true, hasTapAction: true, hasEnabledState: true, isEnabled: true));
+      final live = find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true && w.properties.label == 'Page 1 of 3');
+      expect(live, findsOneWidget);
+      expect(find.bySemanticsLabel('Bike papers'), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final width in [393.0, 320.0]) {
+      _tw('at ${width.toInt()} and 200% the name wraps and Share stays', (tester) async {
+        final phone = await _Phone.create(tester);
+        late LocalPaper paper;
+        await tester.runAsync(() async {
+          paper = await _repo(phone).addPaper(
+            homeId: _home,
+            folderId: _insurance,
+            name: 'Two wheeler insurance certificate and receipt',
+            ownerMemberId: phone.viewer,
+            visibility: 'justOwner',
+            uploads: [PaperUpload(v3TestPng(400, 300), photo: true)],
+          );
+        });
+        await openViewer(tester, phone, paper, size: Size(width, 852), textScale: 2);
+        expect(tester.takeException(), isNull);
+        final share = tester.getRect(find.byKey(V3PaperViewerPage.shareKey));
+        expect(share.right, lessThanOrEqualTo(width));
+        expect(share.width, greaterThanOrEqualTo(V3Size.minTapTarget));
+        final title = tester.getRect(find.byKey(V3PaperViewerPage.titleKey));
+        expect(title.right, lessThanOrEqualTo(share.left));
+        expect(title.height, greaterThan(15 * 2 * 1.5), reason: 'it wraps');
+      });
+    }
+
+    _tw('a photo paper opens in the file viewer at the page tapped', (tester) async {
+      final phone = await _Phone.create(tester);
+      final paper = await _addPhotos(tester, phone, pages: 3);
+      await _pump(tester, phone, paperSheetPreview(paper.id));
+      await _until(tester, () async => find.byKey(V3PaperView.previewPageKey(0)).evaluate().isNotEmpty);
+      await _until(tester, () async => find.byType(Image).evaluate().isNotEmpty);
+      await _tap(tester, find.byKey(V3PaperView.previewPageKey(0)));
+      await _until(tester, () async => find.byKey(V3PaperViewerPage.pageKey).evaluate().isNotEmpty);
+      expect(find.byKey(V3PaperViewerPage.pageKey), findsOneWidget);
+      expect(find.byType(V3PhotoViewerPage), findsNothing);
+    });
+  });
+
+  group('V3.19d several pages (692:46463)', () {
+    Uint8List pdfOf(int k) => Uint8List.fromList([...utf8.encode('%PDF-1.7\n'), ..._bytes(1000 * (k + 1), k)]);
+
+    Future<void> openPages(WidgetTester tester, _Phone phone, int n) async {
+      await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
+      await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
+      for (var k = 0; k < n; k++) {
+        phone.media.files.add(PaperPick(pdfOf(k), photo: false, fileName: 'lease.pdf'));
+      }
+      await _tap(tester, find.byKey(V3AddPaperSheet.fileKey));
+      for (var k = 1; k < n; k++) {
+        await _tap(tester, find.byKey(V3AddPaperSheet.addPageKey));
+      }
+    }
+
+    String rowName(WidgetTester tester, int i) => tester
+        .widget<V3InlineMonoText>(
+          find.descendant(of: find.byKey(V3AddPaperSheet.pageKey(i)), matching: find.byType(V3InlineMonoText)),
+        )
+        .text;
+
+    _tw('Pages: a row per page with a thumbnail, ⋮⋮, ×; + Add a page; Next', (tester) async {
+      final phone = await _Phone.create(tester);
+      await openPages(tester, phone, 3);
+      expect(find.text('Pages'), findsOneWidget);
+      expect(find.text('New paper · 2/3', findRichText: true), findsOneWidget);
+      expect(find.text('Three pages, in this order. Drag to change it.'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        expect(find.byKey(V3AddPaperSheet.pageThumbKey(i)), findsOneWidget);
+        expect(find.byKey(V3AddPaperSheet.pageHandleKey(i)), findsOneWidget);
+        expect(find.byKey(V3AddPaperSheet.removePageKey(i)), findsOneWidget);
+        expect(rowName(tester, i), 'Page ${i + 1}');
+      }
+      expect(find.text('+ Add a page'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.byKey(V3AddPaperSheet.saveKey), findsNothing);
+      expect(tester.getSize(find.byKey(V3AddPaperSheet.pageThumbKey(0))), const Size(36, 46));
+    });
+
+    _tw('reorder by drag and by the screen reader, remove with ×; saved in that order', (tester) async {
+      final phone = await _Phone.create(tester);
+      await openPages(tester, phone, 3);
+      // Drag the first page below the second: 2, 1, 3.
+      final size = tester.getSize(find.byKey(V3AddPaperSheet.pageKey(0)));
+      final g = await tester.startGesture(tester.getCenter(find.byKey(V3AddPaperSheet.pageHandleKey(0))));
+      await tester.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 20; i++) {
+        await g.moveBy(Offset(0, size.height * 1.2 / 20));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up();
+      await _settle(tester);
+      // Move the (new) last page up with the screen reader's action: 2, 3, 1.
+      final row = tester.widget<Semantics>(
+        find.ancestor(of: find.byKey(V3AddPaperSheet.pageKey(2)), matching: find.byType(Semantics)).first,
+      );
+      final actions = row.properties.customSemanticsActions!;
+      expect(actions.keys.map((a) => a.label), ['Move Page 3 up'], reason: 'the last page only moves up');
+      actions.values.single();
+      await _settle(tester);
+      // Remove the first row: 3, 1.
+      await _tap(tester, find.byKey(V3AddPaperSheet.removePageKey(0)));
+      expect(find.text('Two pages, in this order. Drag to change it.'), findsOneWidget);
+      expect(phone.sealedFiles(), isEmpty, reason: 'nothing is saved before Save paper');
+
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
+      await tester.enterText(find.byKey(V3AddPaperSheet.nameKey), 'Lease');
+      await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
+      await _until(tester, () async => find.byKey(V3AddPaperSheet.sheetKey).evaluate().isEmpty);
+      final p = (await tester.runAsync(phone.papers))!.firstWhere((p) => p.name == 'Lease');
+      final files = (await tester.runAsync(() async {
+        final v = await (phone.db.select(phone.db.localPaperVersions)..where((t) => t.paperId.equals(p.id))).getSingle();
+        return (phone.db.select(phone.db.localPaperFiles)
+              ..where((t) => t.versionId.equals(v.id))
+              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+            .get();
+      }))!;
+      expect([for (final f in files) f.bytes], [pdfOf(2).length, pdfOf(0).length]);
+      expect(files.map((f) => f.id).toSet(), hasLength(2), reason: 'each page is its own file id');
+    });
+
+    _tw('removing the last page goes back to the form; the Pages row opens Pages again', (tester) async {
+      final phone = await _Phone.create(tester);
+      await openPages(tester, phone, 2);
+      await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
+      expect(find.byKey(V3AddPaperSheet.pagesRowKey), findsOneWidget);
+      expect(find.byKey(V3AddPaperSheet.photoKey), findsNothing);
+      await _tap(tester, find.byKey(V3AddPaperSheet.pagesRowKey));
+      expect(find.byKey(V3AddPaperSheet.pagesStepKey), findsOneWidget);
+      await _tap(tester, find.byKey(V3AddPaperSheet.removePageKey(1)));
+      expect(find.text('One page.'), findsOneWidget);
+      await _tap(tester, find.byKey(V3AddPaperSheet.removePageKey(0)));
+      expect(find.byKey(V3AddPaperSheet.pagesStepKey), findsNothing);
+      expect(find.byKey(V3AddPaperSheet.photoKey), findsOneWidget);
+    });
+
+    test('the line counts in words to ten', () {
+      expect(paperPagesLine(3), 'Three pages, in this order. Drag to change it.');
+      expect(paperPagesLine(10), 'Ten pages, in this order. Drag to change it.');
+      expect(paperPagesLine(12), '12 pages, in this order. Drag to change it.');
+      expect(paperPagesLine(1), 'One page.');
     });
   });
 }

@@ -316,7 +316,7 @@ class _V3EditFoldersPageState extends ConsumerState<V3EditFoldersPage> {
                       height: V3Size.minTapTarget,
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: const _Grip(),
+                        child: const V3PaperGrip(),
                       ),
                     ),
                   ),
@@ -441,10 +441,10 @@ class _V3DeleteFolderPopupState extends State<V3DeleteFolderPopup> {
   }
 }
 
-/// The ⋮⋮ handle, drawn: two columns of three dots in mid (the fonts have
+/// The ⋮⋮ handle (Edit folders, Add a paper › Pages), drawn: two columns of three dots in mid (the fonts have
 /// no ⋮).
-class _Grip extends StatelessWidget {
-  const _Grip();
+class V3PaperGrip extends StatelessWidget {
+  const V3PaperGrip({super.key});
 
   static const double dot = 3;
   static const double gap = 3;
