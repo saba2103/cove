@@ -176,7 +176,8 @@ class V3MoodDayView extends ConsumerWidget {
     final photo = attachments.where((a) => a.kind == 'photo').firstOrNull;
     final voice = attachments.where((a) => a.kind == 'voice').firstOrNull;
     final home = ref.watch(activeHomeIdProvider) ?? '';
-    // Prototype `SCREENS.moodEntry`: "<date> · Ancy’s, read only".
+    // NO-FRAME (PROPOSED, V3.19f): the partner's day, read only. Words from
+    // the prototype `SCREENS.moodEntry`: "<date> · Ancy’s, read only".
     final sub = mine
         ? '$dateText · ${moodShareWords(shared: shared, partnerName: people.partnerName)}'
         : '$dateText · ${people.partnerName}’s, read only';

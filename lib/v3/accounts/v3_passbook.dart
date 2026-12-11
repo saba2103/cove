@@ -280,6 +280,7 @@ class V3CardFace extends StatelessWidget {
     this.onTap,
   });
 
+  // NO-FRAME (PROPOSED, V3.19e): the card face's screen-reader sentence.
   String get semanticLabel {
     final cycle = cycleTotal == null
         ? 'Nothing yet'

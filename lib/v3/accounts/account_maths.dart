@@ -171,9 +171,9 @@ bool isValidAccountLast4(String? raw) {
 String validateAccountLast4(String? raw) {
   final trimmed = raw?.trim() ?? '';
   if (!_exactFourDigitsPattern.hasMatch(trimmed)) {
-    throw ArgumentError.value(
-      raw,
-      'last4',
+    // V3.19j: the value is never put in the error, so a full card or
+    // account number typed by mistake cannot reach a log or a crash report.
+    throw ArgumentError(
       'Last 4 digits must be exactly four digits (0-9). Cove never stores full card or account numbers.',
     );
   }

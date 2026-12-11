@@ -244,13 +244,18 @@ Future<List<(String, Map<String, dynamic>)>> _relay(
 }
 
 Future<Map<String, List<String>>> _dump(AppDatabase db,
-    {Set<String> skip = const {}}) async {
+    {Set<String> skip = const {}, bool ignoreAppliedAt = false}) async {
   final out = <String, List<String>>{};
   for (final t in db.allTables) {
     final name = t.actualTableName;
     if (skip.contains(name)) continue;
     final rows = await db.customSelect('SELECT * FROM "$name"').get();
-    out[name] = [for (final r in rows) jsonEncode(r.data)]..sort();
+    out[name] = [
+      for (final r in rows)
+        jsonEncode(ignoreAppliedAt && name == 'local_applied_events'
+            ? ({...r.data}..remove('applied_at'))
+            : r.data),
+    ]..sort();
   }
   return out;
 }
@@ -652,14 +657,16 @@ void main() {
       final first = await _phone(_ancy, keys, crypto,
           executor: NativeDatabase(file));
       await run(first);
-      final before = await _dump(first.db);
+      // `applied_at` is the wall clock of the apply, so a replay that lands
+      // in the next second differs there only (V3.19j: was flaky).
+      final before = await _dump(first.db, ignoreAppliedAt: true);
       await first.db.close();
 
       final again = await _phone(_ancy, keys, crypto,
           executor: NativeDatabase(file));
       addTearDown(again.db.close);
       await run(again);
-      expect(await _dump(again.db), before);
+      expect(await _dump(again.db, ignoreAppliedAt: true), before);
       expect((await again.transfers.get(_paperFileId))!.state, 'waiting');
       expect(await again.transfers.get(_moodFileId), isNull);
     });

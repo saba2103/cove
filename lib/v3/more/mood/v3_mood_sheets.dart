@@ -9,6 +9,7 @@ import '../../widgets/v3_widgets.dart';
 /// "Just me" day.
 abstract final class V3MoodFileCopy {
   static const String photoShared = 'One photo a day. Only you two see it.';
+  // NO-FRAME.
   // PROPOSED (V3.19f): "One photo a day." with V3.18i's "It stays on this
   // phone." for a "Just me" day.
   static const String photoJustMe = 'One photo a day. It stays on this phone.';
@@ -88,6 +89,7 @@ abstract final class V3MoodDeleteConfirm {
   static const ValueKey<String> yesKey = ValueKey('v3_mood_delete_confirm');
   static const ValueKey<String> noKey = ValueKey('v3_mood_delete_keep');
 
+  // NO-FRAME (PROPOSED, V3.19f): Delete today's mood? and its lines.
   static Future<bool> ask(
     BuildContext context, {
     required String levelName,

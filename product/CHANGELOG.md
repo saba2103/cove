@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19j`): Phase 19 hardening (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - Documents, Accounts & cards, Mood, To-do, the empty pages and More's day one are tested end to end, including two phones: a shared paper's pages and a shared Mood day's photo and voice note arrive and open, and a Just me day sends nothing.
+    - **Fixed:** after deleting a Mood day and leaving Mood, the deleted day's sealed photo and voice note stayed on the phone (the clean-up threw when the page closed). They are now removed.
+    - **Fixed (privacy):** a wrong "last 4 digits" value is no longer copied into the error text, so a full number typed by mistake cannot reach a log.
+    - A realistic v23 phone opens unchanged (schema stays v23, every row and file identical); Home's Documents and Mood widgets show the same figures as alpha.9.
+  - *Under the Hood*:
+    - `V3MoodPage` reads `v3MoodFilesRootProvider` in `initState` (was a lazy `late final` first read in `dispose`). `validateAccountLast4` throws a plain `ArgumentError`. NO-FRAME comments added at the PROPOSED Mood and card-face strings.
+    - New tests: `v3_phase19_e2e_test.dart` (17), `v3_phase19_privacy_matrix_test.dart` (10), `v3_phase19_privacy_tone_test.dart` (7, base bc36ebc4, open until V3.19k), `v3_phase19_release_data_test.dart` (3); `v3_phase19_perf_test.dart` adds Mood with a year, To-do with 30 lists and Accounts 12 + 12. The Phase 18 tone test is pinned to bc36ebc4.
 - **Phase 19 (`V3.19i`): Empty states that look like day one, and More's day one (`Dec 11, 2026`)**:
   - *Outcome*:
     - **Routines and Habits with nothing in them** (change 68) are built like the day-one pages: the illustration, "No routines yet" / "No habits yet", the line, HOW IT SHOWS with a ghost of the row that will appear ("Lyla and Cabo's dinner · Every day · 6:35 PM · Ancy's", "Morning walk · Every day · 23-day streak") and one burnt **Add a routine** / **Add a habit**. The sub under the title reads "None yet". They replace the older two-step day-one pages there.

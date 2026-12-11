@@ -145,7 +145,15 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   /// Files of a deleted day, kept until the page closes so Undo can bring
   /// the day back whole.
   final Map<String, LocalMoodAttachment> _removed = {};
-  late final MoreFilesRoot _filesRoot = ref.read(v3MoodFilesRootProvider);
+  // Read when the page opens: `dispose` cleans with it, when `ref` can no
+  // longer be used (V3.19j).
+  late final MoreFilesRoot _filesRoot;
+
+  @override
+  void initState() {
+    super.initState();
+    _filesRoot = ref.read(v3MoodFilesRootProvider);
+  }
 
   @override
   void dispose() {

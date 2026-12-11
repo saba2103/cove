@@ -1,6 +1,7 @@
 // V3.18j items 3 and 6: Phase 18 privacy, logs and wording (base f5473cd8,
-// the alpha.8 release; everything after it is Phase 18). Open-ended: the
-// diff runs from the base to the working tree until V3.18k pins it.
+// the alpha.8 release; everything after it is Phase 18). Pinned in V3.19j:
+// the diff runs from the base to bc36ebc4 (release 3.1.0-alpha.9, the end
+// of Phase 18), so Phase 19 strings are read by the Phase 19 test.
 // (a) No string added in Phase 18 says "overdue", "kept" (except the exact
 //     allowed strings), "fixed costs", "went out", "came in" or "The Nest".
 // (b) Every new user-facing string is listed in
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 
 const _base = 'f5473cd8'; // release 3.1.0-alpha.8
+const _end = 'bc36ebc4'; // release 3.1.0-alpha.9
 
 const _banned = <String>[
   'overdue',
@@ -57,6 +59,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -120,6 +123,7 @@ List<String> _touchedFiles({bool addedOnly = false}) {
     '--name-only',
     if (addedOnly) '--diff-filter=A',
     _base,
+    _end,
     '--',
     'lib',
   ]);
@@ -402,122 +406,6 @@ const _wording = <String>{
   'Mood photos and voice notes on days only you see',
   // V3.18i, Delete everything and Leave (PROPOSED, NO-FRAME).
   'Some files could not be removed from the server while you were offline.',
-  // V3.19b, an open folder's paper that has run out ("Ran out on" as the
-  // old folder page had it; NO-FRAME).
-  '· Ran out on',
-  // V3.19c, Locked (692:46619) and No screen lock (692:46691).
-  'Your papers are locked',
-  'Unlock with your phone’s lock to see them.',
-  'Not locked',
-  'Set a screen lock first',
-  'Your phone has no lock, so anyone holding it could open your papers.',
-  'Set one in your phone’s settings, then come back.',
-  'Open settings',
-  // V3.19c, Edit folders (692:46528); the delete pop-up is NO-FRAME
-  // (PROPOSED 5).
-  '+ Add a folder',
-  '1 folder',
-  'Drag to reorder. A folder with papers asks where they go before it’s deleted.',
-  'Delete this folder?',
-  'Nothing in it.',
-  'The last folder stays',
-  // V3.19c, ran out, the file on the other phone (692:46763) and earlier
-  // versions (692:46904).
-  'RAN OUT ON',
-  'This policy has ended.',
-  'Add the new one so Cove reminds you next year.',
-  '’s phone is online.',
-  'Earlier versions',
-  'The new one goes on top. This one moves to Earlier versions.',
-  // V3.19c, History renamed Earlier versions (NO-FRAME lines).
-  'Renew it, then add the new policy here. The old one moves to Earlier versions.',
-  'Its earlier version goes too.',
-  'earlier versions go too.',
-  // V3.19d, Add a paper › Pages (692:46463); "One page." is PROPOSED.
-  '+ Add a page',
-  'pages, in this order. Drag to change it.',
-  'One page.',
-  'Pages,',
-  // V3.19e, the product name (change 79) and an account with no
-  // auto-debits (692:45081, the frame's words).
-  'Accounts & cards',
-  'Nothing leaves this account on its own. Pick it when you add a bill,',
-  'an EMI or a SIP, and it shows up here.',
-  // V3.19e, the passbooks and card faces (692:44630); the type follows
-  // Pays from's Salary/Savings rule (PROPOSED). ", pay by" and
-  // ". This cycle" are screen-reader only.
-  'PASSBOOK',
-  'A/c no.',
-  'Salary account',
-  'Savings account',
-  'THIS CYCLE',
-  'STATEMENT · PAY BY',
-  ', pay by',
-  '. This cycle',
-  // V3.19f, Mood opens on insights; add today, delete, not enough yet.
-  'How it felt',
-  'Pause the voice note',
-  'Pick a face first',
-  'Play the voice note',
-  'Recording stopped',
-  'Save mood',
-  'Stop recording',
-  'Tap stop when you’re done. Up to 60 seconds.',
-  'Tap × to take it off. The photo shows on the day, for both of',
-  'Voice note saved. Play it, or tap × to record again.',
-  'A face, a few words, three good things. It takes a minute.',
-  'Delete today’s mood',
-  'Delete today’s mood?',
-  'Double tap to share it with',
-  'Mood deleted',
-  'NOT ENOUGH YET',
-  'One more check-in and Cove shows how your week feels.',
-  'One photo a day. It stays on this phone.',
-  'One photo a day. Only you two see it.',
-  'Saved ·',
-  'THIS WEEK, MOSTLY',
-  'The line and your good things go too.',
-  'The line, the voice note and your good things go too.',
-  'can change this.',
-  'checked in:',
-  'more check-ins and Cove shows how your week feels.',
-  'won’t see it anymore.',
-  '· Insights start after',
-  '· this week',
-  '’s, read only',
-  // V3.19g, Mood shared by default with Just me (entry 48; the Just me
-  // photo and voice lines are NO-FRAME, PROPOSED).
-  'Off, so',
-  'sees it once you save.',
-  'can see it now',
-  'Saved. Only you see it',
-  'Tap × to take it off.',
-  'Tap × to take it off. The photo shows on the day, for both',
-  // V3.19h, To-do lists (entries 55 and 68; "That list already exists",
-  // "Its to-dos go" and "Delete list, destructive" are PROPOSED).
-  '12 done · archived 15 Nov 2025',
-  'Archived lists keep everything on them. Bring one back any time.',
-  'Both of you see it and can add to it.',
-  'Bring back',
-  'Delete list, destructive',
-  'Diwali 2025',
-  'HOW IT SHOWS',
-  'Its 1 open to-do goes',
-  'Its to-dos go',
-  'Nothing archived yet',
-  'See your lists',
-  'That list already exists',
-  'archived. Find it under Archived lists',
-  'everything on it, and comes back any time.',
-  'open to-dos go',
-  // V3.19i, empty pages (entry 68) and More's day one (entry 55, 692:46500).
-  'Add a card or an account',
-  'Add your first paper',
-  'Every day · 23-day streak',
-  "Every day · 6:35 PM · Ancy's",
-  'Nothing on the list yet',
-  'Start with one small thing you want to do every day. Cove counts the streak.',
-  "The jobs that come round, like the recycling or the dogs' dinner. One owner each, so nothing falls through.",
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',
@@ -526,8 +414,6 @@ const _wording = <String>{
 /// New literals that never reach the screen: SQL, codes, the bucket name
 /// and the exception's own text (the code only).
 const _notCopy = <String>{
-  'Ag 0', // V3.19a: the text a folder tab is measured with, never shown.
-  'A folder with papers needs somewhere to move them.', // V3.19c: an ArgumentError.
   "(t.owner = 'mood' AND t.parent_id IN",
   "(t.owner = 'paper' AND t.parent_id IN",
   'AND t.received_at IS NULL AND (',
