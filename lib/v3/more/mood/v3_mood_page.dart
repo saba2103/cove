@@ -178,8 +178,14 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   // --- add, open, delete ----------------------------------------------------
 
   Future<void> _add() async {
-    final saved = await V3MoodAddSheet.show(context, day: _today);
-    if (saved && mounted) _toast('Saved');
+    final shared = await V3MoodAddSheet.show(context, day: _today);
+    if (shared == null || !mounted) return;
+    // Entry 48 and prototype `ACT.mdSave`.
+    _toast(
+      shared
+          ? MoodJustMeCopy.savedShared(ref.read(v3MoodPeopleProvider).partnerName)
+          : MoodJustMeCopy.savedJustMe,
+    );
   }
 
   Future<void> _openDay(DateTime day, {required bool mine}) =>

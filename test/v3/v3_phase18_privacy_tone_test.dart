@@ -485,6 +485,14 @@ const _wording = <String>{
   '· Insights start after',
   '· this week',
   '’s, read only',
+  // V3.19g, Mood shared by default with Just me (entry 48; the Just me
+  // photo and voice lines are NO-FRAME, PROPOSED).
+  'Off, so',
+  'sees it once you save.',
+  'can see it now',
+  'Saved. Only you see it',
+  'Tap × to take it off.',
+  'Tap × to take it off. The photo shows on the day, for both',
   // V3.18k, the release label only.
   '3.1.0-alpha.9',
   'Cove v3.1-alpha.9 (23) · Designed for Two',

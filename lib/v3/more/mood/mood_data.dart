@@ -120,9 +120,39 @@ String? moodViewSub(
   V3View.partner => "$partnerName's week",
 };
 
-/// The words after the "Saved" tick.
+/// The words after "Saved ·" and the day view's date (entry 48: "just you").
 String moodShareWords({required bool shared, required String partnerName}) =>
-    shared ? 'shared with $partnerName' : 'only you';
+    shared ? 'shared with $partnerName' : 'just you';
+
+/// Who sees a day, by the **Just me** switch (`V3.19g`, entry 48; prototype
+/// `wave8.js` `MDD.priv`). A new day is shared unless Just me is on.
+abstract final class MoodJustMeCopy {
+  static const String title = 'Just me';
+
+  /// The switch on; also the line under the sheet's title and the day
+  /// view's foot line for a private day.
+  static const String on = 'Only you see this day.';
+
+  /// The switch off.
+  static String off(String partnerName) =>
+      'Off, so $partnerName sees it once you save.';
+
+  /// Under "How was today?" with the switch off (Figma 692:43455).
+  static String addLine(String partnerName) =>
+      '$partnerName sees it once you save.';
+
+  /// Under Edit's title with the switch off (prototype `SHEETS.addMood`).
+  static String editLine(String partnerName) =>
+      '$partnerName sees the change right away.';
+
+  /// The toast after Save mood (prototype `ACT.mdSave`).
+  static String savedShared(String partnerName) =>
+      'Saved. $partnerName can see it now';
+  static const String savedJustMe = 'Saved. Only you see it';
+
+  /// The photo and voice note lines with the switch on (`V3.18i`).
+  static const String staysHere = 'It stays on this phone.';
+}
 
 /// The line at the foot of the page.
 String moodFootLine({required bool todayShared}) =>

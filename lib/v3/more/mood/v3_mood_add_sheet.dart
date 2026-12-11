@@ -12,7 +12,8 @@ import 'mood_providers.dart';
 
 /// **Add today's mood** (`V3.19f`, Figma 692:43455; prototype `wave7.js`
 /// `SHEETS.addMood`): faces, slider, How it felt, Today in a line with the
-/// photo and the mic, Three good things and **Save mood**. Nothing is
+/// photo and the mic, Three good things, **Just me** (`V3.19g`, entry 48:
+/// off by default, so the day is shared) and **Save mood**. Nothing is
 /// written until Save mood; closing with something picked asks "Discard
 /// this?".
 class V3MoodAddSheet extends ConsumerStatefulWidget {
@@ -31,17 +32,14 @@ class V3MoodAddSheet extends ConsumerStatefulWidget {
 
   const V3MoodAddSheet({super.key, required this.day});
 
-  /// True once saved.
-  static Future<bool> show(
-    BuildContext context, {
-    required DateTime day,
-  }) async =>
-      await V3Sheet.show<bool>(
+  /// Null when closed without saving; otherwise whether the day was saved
+  /// shared (true) or "Just me" (false).
+  static Future<bool?> show(BuildContext context, {required DateTime day}) =>
+      V3Sheet.show<bool>(
         context: context,
         barrierLabel: 'Close',
         builder: (_) => V3MoodAddSheet(day: day),
-      ) ==
-      true;
+      );
 
   @override
   ConsumerState<V3MoodAddSheet> createState() => _V3MoodAddSheetState();
@@ -49,7 +47,7 @@ class V3MoodAddSheet extends ConsumerStatefulWidget {
 
 class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
   final GlobalKey<V3DiscardGuardState> _guard = GlobalKey();
-  final MoodFormController _form = MoodFormController();
+  late final MoodFormController _form;
   bool _saving = false;
   bool _saved = false;
   bool _askFace = false;
@@ -57,6 +55,11 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
   @override
   void initState() {
     super.initState();
+    // A new day is shared unless Just me is on; with nobody to share with
+    // it stays private and the switch is not drawn.
+    _form = MoodFormController(
+      initial: MoodDraft(shared: ref.read(v3MoodPeopleProvider).hasPartner),
+    );
     _form.addListener(_changed);
   }
 
@@ -91,15 +94,14 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
       return;
     }
     _saved = true;
-    Navigator.of(context).pop(true);
+    Navigator.of(context).pop(_form.draft.shared);
   }
 
   @override
   Widget build(BuildContext context) {
     final graphite = V3Text.secondary.copyWith(color: V3Colors.graphite);
-    // V3.19g owns who sees a new day; until then it starts as "Just me"
-    // (Phase 8) and the line says so (prototype `SHEETS.addMood`, entry 48).
-    const shared = false;
+    final people = ref.watch(v3MoodPeopleProvider);
+    final shared = _form.draft.shared;
     return V3DiscardGuard(
       key: _guard,
       isChanged: () => _form.changed,
@@ -122,12 +124,23 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Only you see this day.',
+              shared
+                  ? MoodJustMeCopy.addLine(people.partnerName)
+                  : MoodJustMeCopy.on,
               key: V3MoodAddSheet.lineKey,
               style: graphite,
             ),
             const SizedBox(height: V3Space.lg),
             V3MoodForm(controller: _form, shared: shared),
+            if (people.hasPartner) ...[
+              const SizedBox(height: V3Space.pageMargin),
+              V3MoodJustMeRow(
+                on: !shared,
+                partnerName: people.partnerName,
+                onChanged: (on) =>
+                    _form.draft = _form.draft.copyWith(shared: !on),
+              ),
+            ],
             const SizedBox(height: V3Space.lg),
             V3Button.primary(
               key: V3MoodAddSheet.saveKey,

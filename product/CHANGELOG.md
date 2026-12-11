@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.10] — in progress
 
 ### Changed
+- **Phase 19 (`V3.19g`): Mood is shared by default, with a Just me switch (`Dec 11, 2026`)**:
+  - *Outcome*:
+    - **A new day is shared with Ancy unless Just me is on** (entry 48, 692:43455). Above Save mood: **Just me** with "Off, so Ancy sees it once you save." and a switch, off by default; on, it says "Only you see this day." and so does the line under "How was today?".
+    - **After saving a private day**: "Saved · just you", the day view "Thu 10 Dec · just you" and "Only you see this day.", the toast "Saved. Only you see it". A shared day: "Saved · shared with Ancy" and "Saved. Ancy can see it now".
+    - **Edit keeps the day's setting** and has the switch: turning it on takes the day and its photo and voice note back from Ancy's phone; turning it off shares the day, then its files.
+    - The photo and voice note lines follow the switch live (the frame's words when shared, "It stays on this phone." with Just me on).
+    - Days saved before this update keep their setting; nothing private starts to upload. Ancy's phone shows nothing for a private day ("Kept private" is not built: a decision for Saba and Ancy).
+  - *Under the Hood*:
+    - `MoodJustMeCopy` (`mood_data.dart`), `V3MoodJustMeRow` (`mood_form.dart`, one control: label "Just me", toggled, the line as hint), `MoodFormController.changed` counts the sharing; `V3MoodAddSheet.show` returns whether the day was shared (null if closed). `moodShareWords` says "just you". No change to `MoreWriter`, the projection, the file sync or Home's Mood widget. Schema stays v23. Product note in `product/MORE_V3.md`.
+    - Tests: `test/v3/v3_19g_mood_just_me_test.dart` (two phones over the Phase 18 fake bucket: shared by default with photo and voice, Just me writes no event and uploads nothing, shared then Just me withdraws (received and only stored), Just me then shared, the photo pop-up live, semantics, 200 percent at 320 and 393, a copied v23 phone with an old private and an old shared day); goldens `test/golden/v3_19g_mood_just_me_golden_test.dart` (Add today, Just me off and on, 393 and 320); updated `v3_mood_test.dart`; 19f Mood goldens re-recorded.
 - **Phase 19 (`V3.19f`): Mood opens on insights; add today, voice note, photo, not enough yet (`Dec 11, 2026`)**:
   - *Outcome*:
     - **Mood opens on your week** (692:43034): a white Today card on top ("How was today?", "A face, a few words, three good things. It takes a minute.", Ancy's check-in line and the burnt **Add today's mood**), then This week, mostly; Day by day (tap a day, yours or Ancy's shared ones); Felt most; Stands out; Three good things. Mood insights is now the Mood page.

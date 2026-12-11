@@ -315,6 +315,10 @@ Future<void> _save(WidgetTester tester) async {
   await _settleFiles(tester);
 }
 
+/// V3.19g: turns **Just me** on (a new day is shared by default).
+Future<void> _justMe(WidgetTester tester) =>
+    _tap(tester, find.byKey(V3MoodJustMeRow.rowKey));
+
 Future<void> _type(WidgetTester tester, Key key, String text) async {
   await tester.ensureVisible(find.byKey(key));
   await tester.enterText(find.byKey(key), text);
@@ -543,7 +547,8 @@ void main() {
       await _pump(tester, h);
       await _tap(tester, find.byKey(V3MoodPage.addKey));
       expect(find.text('How was today?'), findsWidgets);
-      expect(find.text('Only you see this day.'), findsOneWidget);
+      // V3.19g: shared by default.
+      expect(find.text('Ancy sees it once you save.'), findsOneWidget);
       await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
       await _tap(tester, find.byKey(V3MoodForm.feelingKey('Grateful')));
       await _tap(tester, find.byKey(V3MoodForm.feelingKey('Calm')));
@@ -570,7 +575,7 @@ void main() {
       expect((e.level, e.fine), (4, 70));
       expect(decodeMoodFeelings(e.feelingsJson), ['Calm', 'Grateful']);
       expect(e.line, 'Long day, good evening.');
-      expect(e.isShared, isFalse); // V3.19g changes who sees a new day.
+      expect(e.isShared, isTrue); // V3.19g: shared unless Just me is on.
       final g = await h.goods();
       expect((g.single.position, g.single.body), (2, 'Walk after dinner'));
       final atts = await h.attachments();
@@ -581,12 +586,12 @@ void main() {
       }
       // The recorder's raw file is gone; only the sealed copy stays.
       expect(File(h.media.recordingTo!).existsSync(), isFalse);
-      expect(h.sent, isEmpty);
+      expect(h.sent.map((e) => e.$1), [MoreEventTypes.moodEntrySaved]);
       // The Today card became the Today section.
       expect(find.byKey(V3MoodAddSheet.sheetKey), findsNothing);
-      expect(find.text('Saved'), findsOneWidget); // the toast
+      expect(find.text('Saved. Ancy can see it now'), findsOneWidget); // toast
       expect(find.byKey(V3MoodPage.todayCardKey), findsNothing);
-      expect(find.text('Saved · only you'), findsOneWidget);
+      expect(find.text('Saved · shared with Ancy'), findsOneWidget);
       expect(find.text('You felt good'), findsOneWidget);
       expect(find.text('Ancy felt good'), findsOneWidget);
       expect(find.byKey(V3MoodPage.addKey), findsNothing);
@@ -660,8 +665,9 @@ void main() {
       await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
       await _tap(tester, find.byKey(V3MoodForm.feelingKey('Calm')));
+      await _justMe(tester);
       await _save(tester);
-      expect(find.text('Saved · only you'), findsOneWidget);
+      expect(find.text('Saved · just you'), findsOneWidget);
 
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
       expect((await h.today())!.isShared, isTrue);
@@ -672,7 +678,7 @@ void main() {
 
       await _tap(tester, find.text('Undo'));
       expect((await h.today())!.isShared, isFalse);
-      expect(find.text('Saved · only you'), findsOneWidget);
+      expect(find.text('Saved · just you'), findsOneWidget);
       expect(h.sent.last.$1, MoreEventTypes.moodEntryWithdrawn);
       expect(h.sent.last.$2.keys, ['id']);
     });
@@ -720,6 +726,7 @@ void main() {
       await _pump(tester, h);
       await _tap(tester, find.byKey(V3MoodPage.addKey));
       await _tap(tester, find.byKey(V3MoodControl.faceKey(3)));
+      await _justMe(tester);
       await _save(tester);
       await _tap(tester, find.byKey(V3MoodPage.shareKey));
       expect((await h.today())!.isShared, isTrue);
@@ -851,6 +858,7 @@ void main() {
       final h = await _Harness.create();
       await _pump(tester, h);
       await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _justMe(tester);
       await _tap(tester, find.byKey(V3MoodForm.photoKey));
       // Figma 692:46306 as a pop-up; a Just me day keeps V3.18i's words.
       expect(find.byType(V3Popup), findsOneWidget);
@@ -1127,8 +1135,7 @@ void main() {
       await _save(tester);
       final atts = await h.attachments();
       expect(atts.map((a) => a.kind).toSet(), {'photo', 'voice'});
-      expect(h.sent, isEmpty);
-      await _tap(tester, find.byKey(V3MoodPage.shareKey));
+      // V3.19g: shared by default, so the entry went at Save.
       expect(h.sent, isNotEmpty);
       for (final (type, payload) in h.sent) {
         expect(type, MoreEventTypes.moodEntrySaved);
@@ -1360,6 +1367,7 @@ void main() {
       await _type(tester, V3MoodForm.goodKey(3), 'Tea');
       await _tap(tester, find.byKey(V3MoodForm.photoKey));
       await _tap(tester, find.byKey(V3MoodPhotoSheet.cameraKey));
+      await _justMe(tester);
       await _save(tester);
       expect(h.sent, isEmpty);
       expect(await h.db.select(h.db.localOutboxEvents).get(), isEmpty);

@@ -18,6 +18,7 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_photo_loading.dart';
 import '../../widgets/v3_photo_viewer.dart';
+import '../../time/sheets/time_sheet_widgets.dart' show V3TimeSwitch;
 import '../../widgets/v3_widgets.dart';
 import '../more_files.dart';
 import 'mood_data.dart';
@@ -128,6 +129,7 @@ class MoodFormController extends ChangeNotifier {
     final a = initial, b = _draft;
     return a.level != b.level ||
         a.fine != b.fine ||
+        a.shared != b.shared ||
         a.line.trim() != b.line.trim() ||
         a.feelings.join('|') != b.feelings.join('|') ||
         a.goodThings.map((g) => g.trim()).join('|') !=
@@ -271,6 +273,9 @@ class V3MoodForm extends ConsumerStatefulWidget {
   static const ValueKey<String> noteKey = ValueKey<String>('v3_mood_note');
   static const ValueKey<String> micLineKey = ValueKey<String>(
     'v3_mood_mic_line',
+  );
+  static const ValueKey<String> photoLineKey = ValueKey<String>(
+    'v3_mood_photo_line_under',
   );
   static ValueKey<String> feelingKey(String f) =>
       ValueKey<String>('v3_mood_feeling_$f');
@@ -525,6 +530,11 @@ class _V3MoodFormState extends ConsumerState<V3MoodForm> {
       voice = V3MoodVoiceNote(saved: _c.savedVoice, onDelete: _c.removeVoice);
       note = 'Voice note saved. Play it, or tap × to record again.';
     }
+    // V3.19g item 6: with Just me on, the V3.18i words follow the frame's.
+    // NO-FRAME: the frames (692:43555, 692:43684) show a shared day only.
+    if (note != null && !widget.shared) {
+      note = '$note ${MoodJustMeCopy.staysHere}';
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -557,12 +567,17 @@ class _V3MoodFormState extends ConsumerState<V3MoodForm> {
           const SizedBox(height: V3Space.sm),
           Text(note!, key: V3MoodForm.noteKey, style: small),
         ],
-        if (_c.hasPhoto && widget.shared) ...[
+        if (_c.hasPhoto) ...[
           const SizedBox(height: V3Space.sm),
-          // Figma 692:46319.
+          // Figma 692:46319 on a shared day. NO-FRAME (V3.19g item 6): with
+          // Just me on, V3.18i's "It stays on this phone." takes the place
+          // of the sharing words.
           Text(
-            'Tap × to take it off. The photo shows on the day, for both of '
-            'you.',
+            widget.shared
+                ? 'Tap × to take it off. The photo shows on the day, for both '
+                      'of you.'
+                : 'Tap × to take it off. ${MoodJustMeCopy.staysHere}',
+            key: V3MoodForm.photoLineKey,
             style: small,
           ),
         ],
@@ -1277,4 +1292,75 @@ class _V3MoodPhotoThumbState extends State<V3MoodPhotoThumb> {
       );
     },
   );
+}
+
+/// **Just me** above Save mood (`V3.19g`, entry 48, Figma 692:43455;
+/// prototype `wave8.js` `.md-priv`): SemiBold 15, the line under it, the
+/// switch on the right. One control: "Just me, off. Off, so Ancy sees it
+/// once you save." At large text the words wrap beside the switch.
+class V3MoodJustMeRow extends StatelessWidget {
+  static const ValueKey<String> rowKey = ValueKey<String>('v3_mood_just_me');
+  static const ValueKey<String> lineKey = ValueKey<String>(
+    'v3_mood_just_me_line',
+  );
+
+  /// True while Just me is on (the day is private).
+  final bool on;
+  final String partnerName;
+  final ValueChanged<bool> onChanged;
+
+  const V3MoodJustMeRow({
+    super.key,
+    required this.on,
+    required this.partnerName,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final line = on ? MoodJustMeCopy.on : MoodJustMeCopy.off(partnerName);
+    return Semantics(
+      container: true,
+      toggled: on,
+      label: MoodJustMeCopy.title,
+      hint: line,
+      excludeSemantics: true,
+      onTap: () => onChanged(!on),
+      child: GestureDetector(
+        key: rowKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(!on),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      MoodJustMeCopy.title,
+                      style: V3Text.pill.copyWith(
+                        color: V3Colors.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: V3Space.xxs),
+                    Text(
+                      line,
+                      key: lineKey,
+                      style: V3Text.small.copyWith(color: V3Colors.graphite),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: V3Space.gridGap),
+              V3TimeSwitch(on: on),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

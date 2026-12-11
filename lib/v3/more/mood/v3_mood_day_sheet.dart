@@ -334,7 +334,8 @@ class V3MoodDayView extends ConsumerWidget {
               : shared
               // Figma 692:44140.
               ? 'Only you two see this. ${people.partnerName} can’t change it.'
-              : moodFootLine(todayShared: false),
+              // Entry 48.
+              : MoodJustMeCopy.on,
           style: V3Text.small.copyWith(color: V3Colors.graphite),
         ),
       ],
@@ -468,8 +469,13 @@ class _V3MoodDayFormState extends ConsumerState<_V3MoodDayForm> {
   LocalMoodEntry? _entry;
   bool _saving = false;
 
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _c?.removeListener(_changed);
     _c?.discard();
     _c?.dispose();
     super.dispose();
@@ -522,7 +528,7 @@ class _V3MoodDayFormState extends ConsumerState<_V3MoodDayForm> {
             : MoodDraft.fromEntry(_entry!, goodsAsync.value!),
         savedPhoto: files.where((a) => a.kind == 'photo').firstOrNull,
         savedVoice: files.where((a) => a.kind == 'voice').firstOrNull,
-      );
+      )..addListener(_changed);
     }
     final c = _c;
     widget.form.isChanged = () => c?.changed ?? false;
@@ -540,12 +546,22 @@ class _V3MoodDayFormState extends ConsumerState<_V3MoodDayForm> {
           Text(
             // Prototype SHEETS.addMood (edit) and entry 48.
             shared
-                ? '${people.partnerName} sees the change right away.'
-                : 'Only you see this day.',
+                ? MoodJustMeCopy.editLine(people.partnerName)
+                : MoodJustMeCopy.on,
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
           const SizedBox(height: V3Space.pickerGap),
           V3MoodForm(controller: c, shared: shared),
+          // V3.19g item 3: Edit keeps the day's setting; the switch changes
+          // it on Save (withdrawn, or shared with its files).
+          if (people.hasPartner) ...[
+            const SizedBox(height: V3Space.pageMargin),
+            V3MoodJustMeRow(
+              on: !c.draft.shared,
+              partnerName: people.partnerName,
+              onChanged: (on) => c.draft = c.draft.copyWith(shared: !on),
+            ),
+          ],
           if (widget.onDelete != null && _entry != null) ...[
             const SizedBox(height: V3Space.lg),
             V3DeleteLink(

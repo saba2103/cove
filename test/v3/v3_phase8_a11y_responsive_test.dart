@@ -746,8 +746,10 @@ void main() {
       await _pumpSurface(tester, byId('v3_mood_add_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [
         _is('How was today?'),
-        _is('Only you see this day.'),
+        // V3.19g: shared by default, Just me just above Save mood.
+        _is('Ancy sees it once you save.'),
         _is('Record a voice note'),
+        _is('Just me'),
         _is('Save mood'),
       ]);
       h.dispose();
