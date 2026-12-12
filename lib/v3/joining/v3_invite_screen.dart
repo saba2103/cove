@@ -130,7 +130,6 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
   final Map<String, StreamSubscription<List<PairingRequestRecord>>> _codeSubs =
       {};
   final Map<String, List<PairingRequestRecord>> _pendingByCode = {};
-  Timer? _second;
   bool _deciding = false;
   PairingRequestRecord? _request;
   Uint8List? _shownKey;
@@ -166,10 +165,6 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
       expire: home.expirePairingCodes,
     )..addListener(_onCodes);
     _codes.start();
-    // The ring and the countdown step once a second.
-    _second = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _request == null) setState(() {});
-    });
     final c = ref.read(homeControllerProvider);
     _link = c.sessionInviteLinkFor(widget.payload.homeId);
     _linkRowSub = c
@@ -180,7 +175,6 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _second?.cancel();
     _codes.removeListener(_onCodes);
     // Closing the page ends every open code.
     unawaited(_codes.stop());
@@ -494,7 +488,9 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
         ),
         const SizedBox(height: V3Space.lg),
         if (current != null) ...[
-          _codeLine(context, current),
+          // The ring and the countdown step once a second; only they
+          // rebuild (V3.20j).
+          _SecondTicker(builder: (context) => _codeLine(context, current)),
           const SizedBox(height: V3Space.xs),
           ExcludeSemantics(
             child: V3InlineMonoText(
@@ -916,4 +912,36 @@ class _Way extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rebuilds only [builder] once a second, so the Invite page's ring and
+/// countdown step without rebuilding the whole page.
+class _SecondTicker extends StatefulWidget {
+  const _SecondTicker({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_SecondTicker> createState() => _SecondTickerState();
+}
+
+class _SecondTickerState extends State<_SecondTicker> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }

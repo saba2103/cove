@@ -185,6 +185,7 @@ class V3ActivityPage extends ConsumerWidget {
       pageKey: pageKey,
       title: 'Activity',
       onSelectNavPlace: onSelectNavPlace,
+      lazy: true,
       children: children,
     );
   }

@@ -565,6 +565,7 @@ const silentEventsToCheck = [
   "checkin_reminder_updated",
   "home_delete_answered",
   "home_delete_cancelled",
+  "share_setting_changed",
 ];
 
 const silentResults: Record<string, any> = {};
@@ -719,6 +720,15 @@ writeFileSync("./result.json", JSON.stringify({
 
       // 4. Verify server-side silent filter applies to both (ignores silent events).
       final silentResults = output['silentResults'] as Map<String, dynamic>;
+      // V3.20j: the Phase 20 kinds that must stay silent are all checked.
+      expect(
+        silentResults.keys,
+        containsAll(<String>[
+          'share_setting_changed',
+          'home_delete_answered',
+          'home_delete_cancelled',
+        ]),
+      );
       for (final entry in silentResults.entries) {
         final body = entry.value as Map<String, dynamic>;
         expect(

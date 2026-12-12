@@ -153,6 +153,7 @@ abstract final class MoodJustMeCopy {
   /// The join page's Mood words (V3.20d, PROPOSED 9): the frame says Mood
   /// stays private until shared, which was true before V3.19g; a new day
   /// is shared unless Just me is on.
+  // NO-FRAME: the join page's Mood line (PROPOSED 9, Ancy confirms).
   static const String joinLine = 'Mood is shared unless $title is on.';
 
   /// The photo and voice note lines with the switch on (`V3.18i`).

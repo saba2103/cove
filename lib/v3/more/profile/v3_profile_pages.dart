@@ -54,6 +54,10 @@ class V3SettingsPageShell extends ConsumerStatefulWidget {
   final List<Widget> children;
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
+  /// Builds [children] only as they scroll into view (Activity's 90 days,
+  /// V3.20j). Same layout as the plain column.
+  final bool lazy;
+
   const V3SettingsPageShell({
     super.key,
     required this.pageKey,
@@ -63,6 +67,7 @@ class V3SettingsPageShell extends ConsumerStatefulWidget {
     this.trailing,
     required this.children,
     this.onSelectNavPlace,
+    this.lazy = false,
   });
 
   @override
@@ -102,6 +107,24 @@ class _V3SettingsPageShellState extends ConsumerState<V3SettingsPageShell> {
         trailing: widget.trailing,
       ),
     );
+    if (widget.lazy) {
+      return V3Scaffold.slivers(
+        key: widget.pageKey,
+        controller: _scroll,
+        topPadding: V3Scaffold.topPaddingFor(context) - V3Space.gridGap,
+        headerGap: V3Space.lg,
+        bottomBar: bottomBar,
+        header: header,
+        bodySlivers: [
+          SliverSemantics(
+            sortKey: const OrdinalSortKey(2),
+            container: true,
+            explicitChildNodes: true,
+            sliver: SliverList.list(children: widget.children),
+          ),
+        ],
+      );
+    }
     return V3Scaffold(
       key: widget.pageKey,
       controller: _scroll,

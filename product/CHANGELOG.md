@@ -128,6 +128,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Notifications: `home_delete_answered` and `home_delete_cancelled` are silent in the app and in `SILENT_SYNC_EVENTS`. `home_delete_asked` gets copy in the app (`composeDeleteAskNotification`) and in `resolveNotificationContent`, and joins `isAlwaysThroughEventType`. `supabase/functions/notify-partner/index.ts` is changed and tested (`notify_partner_314e_test.dart`), **not deployed: Saba redeploys**.
     - Decisions and what stays on the server after a wipe: `product/DELETE_EVERYTHING_V3.md`.
     - Tests: `test/v3/v3_delete_ask_test.dart`, on two phones with real sync engines, a fake relay and fake stored files. It covers alone; yes (step order, the yes on the relay before the keys, files before keys); no; cancel; the 7-day expiry; a late old ask; a yes that can't be sent; both asking; an older phone; the activity log; a kill at each step on both sides; the pages; the host; and the grep for logs. Goldens: `test/golden/v3_20i_delete_ask_golden_test.dart` (pop-up, waiting, the other phone's confirm, kept it all, done) at 393 and 320, plus 200 percent on 320 x 568.
+- **Phase 20 (`V3.20j`): Phase 20 hardening (`Dec 13, 2026`)**:
+  - *Outcome*:
+    - Sign-up, joining (by link, QR and typed code, including a code typed in its last seconds), the two words, Profile, every More settings page, the four privacy switches and Delete everything (alone; with a partner: yes, no, cancel, expiry, Delete only on this phone) are tested end to end on two phones, with a shared paper's file still arriving after each.
+    - **Faster:** Activity with 90 days opens without a stall (first frame about 265 ms down to about 14 ms on desktop).
+    - **Lighter:** on Invite your partner only the code line steps each second; the page rebuilds once per new code, not once a second.
+    - A realistic v23 phone upgrades to v24 (V3.20g's local table) with every row and file kept; Home's widgets show the same figures with every switch on.
+  - *Under the Hood*:
+    - `V3SettingsPageShell` gains `lazy` (rows built as they scroll in); Activity uses it. `V3InviteScreen` moves its 1-second timer into a private `_SecondTicker` around the code line. NO-FRAME comment at the PROPOSED 9 Mood line in `mood_data.dart`.
+    - New tests: `v3_phase20_e2e_test.dart`, `v3_phase20_privacy_matrix_test.dart`, `v3_phase20_privacy_tone_test.dart` (base 662af4fd, open until V3.20k), `v3_phase20_release_data_test.dart`, `test/performance/v3_phase20_perf_test.dart`. `notify_partner_314e_test.dart` also checks `share_setting_changed` is silent. `notify-partner` is **not deployed**.
 
 ## [3.1.0-alpha.10] — 2026-12-11
 
