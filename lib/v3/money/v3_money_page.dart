@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../sync/share_gate.dart' show ShareKind;
+import '../privacy/v3_partner_share_note.dart';
+
 import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/app_shell.dart';
@@ -452,20 +455,24 @@ class _V3MoneyPageState extends ConsumerState<V3MoneyPage> {
                 onOpenReport: (month) =>
                     _openMonthReport(headerContext, month),
               );
-              return V3PageHeader(
-                title: 'Money',
-                subtitle: scope.sub(),
-                subtitleKey: V3MoneyPage.viewSubKey,
-                trailing: hasPartner
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const V3ViewPill(),
-                          const SizedBox(width: V3Space.sm),
-                          monthPill,
-                        ],
-                      )
-                    : monthPill,
+              return V3PartnerShareNote(
+                view: scope.view,
+                kinds: const [ShareKind.spends, ShareKind.savings],
+                header: V3PageHeader(
+                  title: 'Money',
+                  subtitle: scope.sub(),
+                  subtitleKey: V3MoneyPage.viewSubKey,
+                  trailing: hasPartner
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const V3ViewPill(),
+                            const SizedBox(width: V3Space.sm),
+                            monthPill,
+                          ],
+                        )
+                      : monthPill,
+                ),
               );
             },
           ),

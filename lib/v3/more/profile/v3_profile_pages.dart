@@ -236,7 +236,15 @@ class V3ShareCopy {
       'New spends stay on this phone. Together totals leave them out.';
   static const String savingsOff =
       'New savings stay on this phone. Together totals leave them out.';
-  static const String someStayHere = 'Some of what you add stays on this phone.';
+  static const String someStayHere =
+      'Some of what you add stays on this phone.';
+
+  // NO-FRAME (PROPOSED, V3.20h): Your mood is the default for new days;
+  // under Your habits while off.
+  static const String moodOn =
+      'New days start shared. Each day has a Just me switch.';
+  static const String moodOff = 'New days start as Just me.';
+  static const String habitsOff = 'Habits for both of you keep syncing.';
 
   /// "Ancy has the same switches for Ancy's things."
   static String sameSwitches(String name) =>
@@ -266,9 +274,9 @@ class V3PrivacyPage extends ConsumerWidget {
       final on = !sw.isOn(kind);
       unawaited(ref.read(shareSwitchesProvider.notifier).set(kind, on));
       // NO-FRAME: the toast, in the Reminders page's "<title> on/off" words.
-      V3ToastHost.maybeOf(context)?.show(
-        CoveToastEntry(message: '$title ${on ? 'on' : 'off'}'),
-      );
+      V3ToastHost.maybeOf(
+        context,
+      )?.show(CoveToastEntry(message: '$title ${on ? 'on' : 'off'}'));
     }
 
     Widget row(ShareKind kind, String title, String line, {String? offLine}) =>
@@ -303,8 +311,18 @@ class V3PrivacyPage extends ConsumerWidget {
           V3ShareCopy.savingsLine,
           offLine: V3ShareCopy.savingsOff,
         ),
-        row(ShareKind.mood, V3ShareCopy.mood, V3ShareCopy.moodLine),
-        row(ShareKind.habits, V3ShareCopy.habits, V3ShareCopy.habitsLine),
+        row(
+          ShareKind.mood,
+          V3ShareCopy.mood,
+          V3ShareCopy.moodOn,
+          offLine: V3ShareCopy.moodOff,
+        ),
+        row(
+          ShareKind.habits,
+          V3ShareCopy.habits,
+          V3ShareCopy.habitsLine,
+          offLine: V3ShareCopy.habitsOff,
+        ),
         const SizedBox(height: V3Space.lg),
         const V3Section(label: V3ShareCopy.papersLabel),
         V3Row(

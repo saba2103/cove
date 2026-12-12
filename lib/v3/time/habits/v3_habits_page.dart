@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../sync/share_gate.dart' show ShareKind;
+import '../../privacy/share_providers.dart' show v3UnsharedIdsProvider;
+import '../../privacy/v3_partner_share_note.dart';
+
 import '../../../core/shape/cove_shape.dart';
 import '../../add/v3_inline_mono_text.dart';
 import '../../../sync/db/app_database.dart';
@@ -236,7 +240,11 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
 
     final HabitsTogetherData? both = together && src != null && !dayOne
         ? computeHabitsTogether(
-            sources: src,
+            // Together leaves out what never left this phone (`V3.20h`).
+            sources: habitSourcesWithoutUnshared(
+              src,
+              ref.watch(v3UnsharedIdsProvider),
+            ),
             people: people,
             partnerId: partner,
             viewerName: viewerName,
@@ -249,47 +257,51 @@ class _V3HabitsPageState extends ConsumerState<V3HabitsPage> {
     final digits = V3Text.small.copyWith(color: V3Colors.graphite);
     final header = _sorted(
       1,
-      V3PageHeader(
-        title: 'Habits',
-        // One line: shrinks at large text, never "Ha / bits".
-        fitTitle: true,
-        onBack: () => Navigator.of(context).maybePop(),
-        backButtonKey: V3HabitsPage.backKey,
-        // Change 68: the sub under the title reads "None yet".
-        subtitle: dayOne ? 'None yet' : null,
-        subtitleChild: dayOne
-            ? null
-            : V3HabitMonoText(
-                together
-                    ? 'Both of you · $countWords'
-                    : viewingPartner
-                    ? '$partnerName · $countWords · read only'
-                    : countWords,
-                key: V3HabitsPage.countKey,
-                style: digits,
-              ),
-        trailing: dayOne
-            ? null
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (partner != null)
-                    KeyedSubtree(
-                      key: V3HabitsPage.personKey,
-                      child: V3ViewPill(
-                        view: _who,
-                        onChanged: (v) => setState(() => _who = v),
+      V3PartnerShareNote(
+        view: together ? V3View.together : V3View.viewer,
+        kinds: const [ShareKind.habits],
+        header: V3PageHeader(
+          title: 'Habits',
+          // One line: shrinks at large text, never "Ha / bits".
+          fitTitle: true,
+          onBack: () => Navigator.of(context).maybePop(),
+          backButtonKey: V3HabitsPage.backKey,
+          // Change 68: the sub under the title reads "None yet".
+          subtitle: dayOne ? 'None yet' : null,
+          subtitleChild: dayOne
+              ? null
+              : V3HabitMonoText(
+                  together
+                      ? 'Both of you · $countWords'
+                      : viewingPartner
+                      ? '$partnerName · $countWords · read only'
+                      : countWords,
+                  key: V3HabitsPage.countKey,
+                  style: digits,
+                ),
+          trailing: dayOne
+              ? null
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (partner != null)
+                      KeyedSubtree(
+                        key: V3HabitsPage.personKey,
+                        child: V3ViewPill(
+                          view: _who,
+                          onChanged: (v) => setState(() => _who = v),
+                        ),
                       ),
-                    ),
-                  // Ancy's view is read only: no Add (change 36).
-                  if (!viewingPartner)
-                    V3HeaderIconButton.add(
-                      key: V3HabitsPage.addKey,
-                      semanticLabel: 'Add a habit',
-                      onTap: () => unawaited(openAddHabit(context)),
-                    ),
-                ],
-              ),
+                    // Ancy's view is read only: no Add (change 36).
+                    if (!viewingPartner)
+                      V3HeaderIconButton.add(
+                        key: V3HabitsPage.addKey,
+                        semanticLabel: 'Add a habit',
+                        onTap: () => unawaited(openAddHabit(context)),
+                      ),
+                  ],
+                ),
+        ),
       ),
     );
 

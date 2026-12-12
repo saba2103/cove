@@ -16,3 +16,8 @@ Together counts what both phones can see: `v3AllDayToDaySpendsProvider` and `v3F
 
 ## Telling the other phone (PROPOSED 4)
 A switch change writes one silent `share_setting_changed` with `{kind, on}` only (no name: written straight to the sync engine, not through `coveEmitActionProvider`). The receiving phone stores it per member (`PartnerShareStates`, newest wins) for V3.20h's notes. Silent in the app and in `notify-partner` (needs a redeploy); never named in a log line; not in Activity. An older phone takes it through its default branch and ignores it.
+
+## Habits and mood (V3.20h)
+- **Your habits** off: a new habit of yours that is not for both of you, and your ticks on your own such habits, are marked and stay local; everything about a marked habit stays local. A habit for both of you always syncs (it is the couple's). Edits, pauses, stops and undoing a shared tick still sync. Undoing a never-shared tick drops its mark. Habits Together reads `habitSourcesWithoutUnshared`, so both phones agree.
+- **Your mood** is not enforced in the engine: it is the default of the Just me switch on a new day (on: shared, off: Just me). The day's own switch wins; saved days never change.
+- **The note**: `V3PartnerShareNote` under the header of Money (spends, savings), Savings (savings) and Habits (habits), only in Together, only when the partner's stored state for that kind is off. No stored state (an older phone): no note. Mood has none (it is per day).

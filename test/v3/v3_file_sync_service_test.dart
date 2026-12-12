@@ -218,8 +218,11 @@ void main() {
     storage.signedIn = true;
     storage.timeOutNext = 1;
     await a.service.run();
-    expect((await a.row(_fileA))!.tries, 0);
-    expect((await a.row(_fileA))!.state, FileTransferState.waiting);
+    // The two files go up in parallel workers, so either may meet the
+    // time-out first (under load, B can): no try is burnt and that one waits.
+    final rows = [(await a.row(_fileA))!, (await a.row(_fileB))!];
+    expect(rows.map((r) => r.tries), [0, 0]);
+    expect(rows.map((r) => r.state), contains(FileTransferState.waiting));
 
     await a.service.run();
     expect(storage.objects, hasLength(2));

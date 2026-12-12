@@ -17,6 +17,8 @@ import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/sync/share_gate.dart';
 import 'package:cove/sync/sync_engine_impl.dart';
 import 'package:cove/v3/privacy/share_providers.dart';
+import 'package:cove/v3/time/habits/habits_data.dart';
+import 'package:cove/v3/time/time_page_data.dart';
 import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -162,6 +164,61 @@ class _Phone {
         .where((e) => e.paidBy == userId)
         .fold<double>(0, (s, e) => s + e.amount);
   }
+
+  // --- habits (`V3.20h`) ---
+
+  Future<void> habit(String id, {bool withBoth = false}) =>
+      engine.dispatchLocalEvent(
+        eventType: 'habit_created',
+        payload: {
+          'id': id,
+          'home_id': _home,
+          'name': 'Habit $id',
+          'cadence': 'daily',
+          'target_days_per_week': 7,
+          'when_kind': 'anytime',
+          'with_both': withBoth,
+          'started_on': '2026-12-01',
+          'created_by': userId,
+          'created_at': DateTime.utc(2026, 12, 1).toIso8601String(),
+        },
+      );
+
+  Future<void> tick(String habitId, String date, {bool checked = true}) =>
+      engine.dispatchLocalEvent(
+        eventType: 'habit_checkin_toggled',
+        payload: {
+          'habit_id': habitId,
+          'habit_name': 'Habit $habitId',
+          'checkin_date': date,
+          'checked': checked,
+          'home_id': _home,
+        },
+      );
+
+  Future<Set<String>> habitIds() async =>
+      {for (final h in await db.select(db.localHabits).get()) h.id};
+  Future<Set<String>> tickIds() async =>
+      {for (final c in await db.select(db.localHabitCheckins).get()) c.id};
+
+  /// Habits in Together on this phone, as the page draws it: the sources
+  /// without what never left (`habitSourcesWithoutUnshared`).
+  Future<HabitsTogetherData> habitsTogether() async {
+    final sources = V3TimeSources(
+      habits: await db.select(db.localHabits).get(),
+      checkins: await db.select(db.localHabitCheckins).get(),
+      restDays: await db.select(db.localHabitRestDays).get(),
+    );
+    final partner = userId == _saba ? _ancy : _saba;
+    return computeHabitsTogether(
+      sources: habitSourcesWithoutUnshared(sources, await unshared()),
+      people: V3TimePeople(viewerId: userId, partnerId: partner),
+      partnerId: partner,
+      viewerName: userId,
+      partnerName: partner,
+      today: DateTime(2026, 12, 10),
+    );
+  }
 }
 
 Future<(_Phone, _Phone)> _twoPhones() async {
@@ -303,6 +360,170 @@ void main() {
       expect(await saba.entryIds(), {'a_for_saba'});
       expect(await ancy.unshared(), {'a_off'});
     });
+  });
+
+
+  group('habits (V3.20h)', () {
+    // Saba's card and Ancy's card, and the day's count, as each phone draws
+    // Together; the same on both phones means they agree.
+    Future<void> expectTogetherAgrees(_Phone saba, _Phone ancy) async {
+      final a = await saba.habitsTogether();
+      final b = await ancy.habitsTogether();
+      expect(a.habitCount, b.habitCount, reason: 'the count of the day');
+      expect(
+        (a.viewer.streak, a.viewer.left),
+        (b.partner.streak, b.partner.left),
+        reason: 'Saba\'s card',
+      );
+      expect(
+        (a.partner.streak, a.partner.left),
+        (b.viewer.streak, b.viewer.left),
+        reason: 'Ancy\'s card',
+      );
+      expect(a.sharedLine, b.sharedLine);
+    }
+
+    test('off: new habits and their ticks do not cross; Together agrees on '
+        'both phones; the owner still sees them', () async {
+      final (saba, ancy) = await _twoPhones();
+      await saba.habit('walk');
+      await saba.tick('walk', '2026-12-09');
+      await saba.relayTo(ancy);
+      saba.switches = const ShareSwitches(habits: false);
+      await saba.habit('read');
+      await saba.tick('read', '2026-12-10');
+      await saba.tick('walk', '2026-12-10');
+      await saba.relayTo(ancy);
+
+      expect(await saba.habitIds(), {'walk', 'read'});
+      expect(await ancy.habitIds(), {'walk'});
+      expect(await ancy.tickIds(), {'walk-2026-12-09-$_saba'});
+      expect(await saba.unshared(), {'read', 'walk-2026-12-10-$_saba'});
+      final kinds = (await saba.outbox()).map((e) => e.eventType).toList();
+      expect(kinds, ['habit_created', 'habit_checkin_toggled']);
+
+      await expectTogetherAgrees(saba, ancy);
+      final together = await saba.habitsTogether();
+      expect(together.habitCount, 1);
+      expect(together.viewer.left, 1, reason: 'today\'s walk tick stays out');
+    });
+
+    test('a habit for both of you keeps syncing, ticks too, whatever the '
+        'switch says', () async {
+      final (saba, ancy) = await _twoPhones();
+      saba.switches = const ShareSwitches(habits: false);
+      await saba.habit('yoga', withBoth: true);
+      await saba.tick('yoga', '2026-12-10');
+      await saba.relayTo(ancy);
+      expect(await ancy.habitIds(), {'yoga'});
+      expect(await ancy.tickIds(), {'yoga-2026-12-10-$_saba'});
+      expect(await saba.unshared(), isEmpty);
+      await expectTogetherAgrees(saba, ancy);
+    });
+
+    test('nothing already shared is recalled: edits, a stop and undoing a '
+        'shared tick still flow', () async {
+      final (saba, ancy) = await _twoPhones();
+      await saba.habit('walk');
+      await saba.tick('walk', '2026-12-09');
+      await saba.relayTo(ancy);
+      saba.switches = const ShareSwitches(habits: false);
+      await saba.engine.dispatchLocalEvent(
+        eventType: 'habit_updated',
+        payload: {'id': 'walk', 'home_id': _home, 'name': 'Long walk'},
+      );
+      await saba.tick('walk', '2026-12-09', checked: false);
+      await saba.relayTo(ancy);
+      final hers = await ancy.db.select(ancy.db.localHabits).getSingle();
+      expect(hers.name, 'Long walk');
+      expect(await ancy.tickIds(), isEmpty);
+      await expectTogetherAgrees(saba, ancy);
+    });
+
+    test('on again: what was made while off stays here (its ticks and '
+        'delete too); new ones flow; an undone unshared tick lets the next '
+        'follow the switch', () async {
+      final (saba, ancy) = await _twoPhones();
+      await saba.habit('walk');
+      await saba.relayTo(ancy);
+      saba.switches = const ShareSwitches(habits: false);
+      await saba.habit('read');
+      await saba.tick('walk', '2026-12-10');
+      await saba.tick('walk', '2026-12-10', checked: false);
+      saba.switches = const ShareSwitches();
+      await saba.tick('read', '2026-12-10');
+      await saba.tick('walk', '2026-12-10');
+      await saba.habit('stretch');
+      await saba.engine.dispatchLocalEvent(
+        eventType: 'habit_deleted',
+        payload: {'id': 'read', 'home_id': _home},
+      );
+      await saba.relayTo(ancy);
+      expect(await ancy.habitIds(), {'walk', 'stretch'});
+      expect(await ancy.tickIds(), {'walk-2026-12-10-$_saba'});
+      expect(await saba.unshared(), {'read'});
+      await expectTogetherAgrees(saba, ancy);
+    });
+
+    test('Ancy\'s switch holds back Ancy\'s habits, not Saba\'s ticks on '
+        'a habit for both', () async {
+      final (saba, ancy) = await _twoPhones();
+      await saba.habit('yoga', withBoth: true);
+      await saba.relayTo(ancy);
+      ancy.switches = const ShareSwitches(habits: false);
+      await ancy.habit('run');
+      await ancy.tick('yoga', '2026-12-10');
+      await ancy.relayTo(saba);
+      expect(await saba.habitIds(), {'yoga'});
+      expect(await saba.tickIds(), {'yoga-2026-12-10-$_ancy'});
+      await expectTogetherAgrees(saba, ancy);
+    });
+  });
+
+  group('the privacy matrix (V3.20h)', () {
+    // Every combination of the four switches on Saba's phone: what reaches
+    // the relay, what Ancy sees, and Together on both phones.
+    for (var bits = 0; bits < 16; bits++) {
+      final sw = ShareSwitches(
+        spends: bits & 1 == 0,
+        savings: bits & 2 == 0,
+        mood: bits & 4 == 0,
+        habits: bits & 8 == 0,
+      );
+      test('spends ${sw.spends}, savings ${sw.savings}, mood ${sw.mood}, '
+          'habits ${sw.habits}', () async {
+        final (saba, ancy) = await _twoPhones();
+        saba.switches = sw;
+        await saba.spend('sp', 100);
+        await saba.putIn('pi', 200);
+        await saba.habit('hb');
+        await saba.habit('both', withBoth: true);
+        await saba.tick('both', '2026-12-10');
+        await saba.relayTo(ancy);
+
+        final relayed = (await saba.outbox()).map((e) => e.eventType).toList();
+        expect(relayed, [
+          if (sw.spends) 'expense_logged',
+          if (sw.savings) 'saving_entry_upserted',
+          if (sw.habits) 'habit_created',
+          'habit_created',
+          'habit_checkin_toggled',
+        ]);
+        // Mood is never held back by the engine: its switch is the default
+        // a new day starts with (the add sheet tests).
+        expect(await ancy.spendIds(), {if (sw.spends) 'sp'});
+        expect(await ancy.entryIds(), {if (sw.savings) 'pi'});
+        expect(await ancy.habitIds(), {if (sw.habits) 'hb', 'both'});
+        expect(await saba.spendIds(), {'sp'});
+        expect(await saba.habitIds(), {'hb', 'both'});
+        expect(await saba.togetherSpent(), await ancy.togetherSpent());
+        expect(await saba.ownSpent(), 100);
+        expect(
+          (await saba.habitsTogether()).habitCount,
+          (await ancy.habitsTogether()).habitCount,
+        );
+      });
+    }
   });
 
   group('share_setting_changed', () {

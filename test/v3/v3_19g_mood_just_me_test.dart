@@ -32,6 +32,8 @@ import 'package:cove/v3/more/mood/v3_mood_day_sheet.dart';
 import 'package:cove/v3/more/mood/v3_mood_page.dart';
 import 'package:cove/v3/more/mood/v3_mood_sheets.dart';
 import 'package:cove/v3/more/mood/v3_mood_widgets.dart';
+import 'package:cove/sync/share_gate.dart' show ShareSwitches, ShareKind;
+import 'package:cove/v3/privacy/share_providers.dart';
 import 'package:cove/v3/time/sheets/time_sheet_widgets.dart' show V3TimeSwitch;
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -227,6 +229,7 @@ Future<void> _pump(
   _Two t, {
   Size size = const Size(393, 852),
   double textScale = 1,
+  List<Override> extra = const [],
 }) async {
   await loadV3GoldenAssets(tester);
   tester.view
@@ -235,7 +238,7 @@ Future<void> _pump(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: t.overrides,
+      overrides: [...t.overrides, ...extra],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: CoveTheme.lightTheme,
@@ -317,6 +320,74 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
     PendingDeleteService.resetBackgroundIsolateMarkForTest();
+  });
+
+
+  group('Your mood is the default for new days (V3.20h)', () {
+    List<Override> moodSwitch(bool on) => [
+      shareSwitchesProvider.overrideWith(
+        () => ShareSwitchesNotifier(ShareSwitches(mood: on)),
+      ),
+      shareSettingWriterProvider.overrideWithValue((_, _) async {}),
+    ];
+
+    Future<LocalMoodEntry?> oldDay(P18Phone p) => (p.db.select(
+      p.db.localMoodEntries,
+    )..where((t) => t.date.equals('2026-12-09'))).getSingleOrNull();
+
+    _testPage('off: a new day starts as Just me and nothing is sent', (
+      tester,
+    ) async {
+      final t = await _two(tester);
+      final before = await tester.runAsync(() => oldDay(t.saba));
+      await _pump(tester, t, extra: moodSwitch(false));
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      expect(_line(tester), 'Only you see this day.');
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _save(tester);
+      expect((await t.entryOn(t.saba))!.isShared, isFalse);
+      expect(t.saba.sent, isEmpty);
+      await t.sync(tester);
+      expect(await t.entryOn(t.ancy), isNull);
+      expect(await tester.runAsync(() => oldDay(t.saba)), before);
+    });
+
+    _testPage('off, but the day\'s own switch wins: shared and sent', (
+      tester,
+    ) async {
+      final t = await _two(tester);
+      await _pump(tester, t, extra: moodSwitch(false));
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(3)));
+      await _tap(tester, find.byKey(V3MoodJustMeRow.rowKey));
+      expect(_line(tester), 'Off, so Ancy sees it once you save.');
+      await _save(tester);
+      expect((await t.entryOn(t.saba))!.isShared, isTrue);
+      expect(t.saba.kinds(), [MoreEventTypes.moodEntrySaved]);
+    });
+
+    _testPage('on: a new day starts shared (as V3.19g); turning the switch '
+        'off later leaves saved days as they are', (tester) async {
+      final t = await _two(tester);
+      final before = await tester.runAsync(() => oldDay(t.saba));
+      await _pump(tester, t, extra: moodSwitch(true));
+      await _tap(tester, find.byKey(V3MoodPage.addKey));
+      expect(_line(tester), 'Off, so Ancy sees it once you save.');
+      await _tap(tester, find.byKey(V3MoodControl.faceKey(4)));
+      await _save(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(V3MoodPage)),
+      );
+      await tester.runAsync(
+        () => container
+            .read(shareSwitchesProvider.notifier)
+            .set(ShareKind.mood, false),
+      );
+      await _settle(tester);
+      expect((await t.entryOn(t.saba))!.isShared, isTrue);
+      expect(await tester.runAsync(() => oldDay(t.saba)), before);
+      expect(t.saba.kinds(), [MoreEventTypes.moodEntrySaved]);
+    });
   });
 
   group('a new day', () {

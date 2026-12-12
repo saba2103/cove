@@ -1091,6 +1091,35 @@ class HabitsTogetherData {
   });
 }
 
+/// [sources] without the habits and ticks that never left this phone
+/// (`V3.20h`): what the other phone can see, so Together agrees on both.
+V3TimeSources habitSourcesWithoutUnshared(
+  V3TimeSources sources,
+  Set<String> unshared,
+) {
+  if (unshared.isEmpty) return sources;
+  return V3TimeSources(
+    plans: sources.plans,
+    routines: sources.routines,
+    routineEvents: sources.routineEvents,
+    ticks: sources.ticks,
+    skips: sources.skips,
+    ownerOverrides: sources.ownerOverrides,
+    habits: [
+      for (final h in sources.habits)
+        if (!unshared.contains(h.id)) h,
+    ],
+    checkins: [
+      for (final c in sources.checkins)
+        if (!unshared.contains(c.id) && !unshared.contains(c.habitId)) c,
+    ],
+    restDays: [
+      for (final r in sources.restDays)
+        if (!unshared.contains(r.habitId)) r,
+    ],
+  );
+}
+
 /// The Together view of Habits for the viewer and [partnerId].
 HabitsTogetherData computeHabitsTogether({
   required V3TimeSources sources,

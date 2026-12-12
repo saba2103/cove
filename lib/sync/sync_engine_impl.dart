@@ -212,7 +212,8 @@ class SyncEngineImpl implements SyncEngine {
           : eventType;
 
   /// This phone's privacy switches (`V3.20g`); defaults to
-  /// [ShareSwitches.load]. Read only for a spend or a savings put-in.
+  /// [ShareSwitches.load]. Read only for a spend, a savings put-in or a
+  /// habit (`V3.20h`).
   final Future<ShareSwitches> Function()? loadShareSwitches;
 
   final StreamController<SyncConnectionState> _connectionStateController =

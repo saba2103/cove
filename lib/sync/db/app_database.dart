@@ -4218,6 +4218,11 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 
+  /// Drops the mark of an entry that is gone from this phone (`V3.20h`: an
+  /// undone tick that never left).
+  Future<void> unmarkUnsharedEntry(String id) =>
+      (delete(localUnsharedEntries)..where((t) => t.id.equals(id))).go();
+
   /// The ids of this home's entries that never left this phone.
   Stream<Set<String>> watchUnsharedEntryIds(String homeId) =>
       (select(localUnsharedEntries)..where((t) => t.homeId.equals(homeId)))

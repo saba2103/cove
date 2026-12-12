@@ -51,10 +51,12 @@ typedef ShareSettingWriter = Future<void> Function(ShareKind kind, bool on);
 final shareSettingWriterProvider = Provider<ShareSettingWriter>((ref) {
   return (kind, on) async {
     try {
-      await ref.read(syncEngineProvider).dispatchLocalEvent(
-        eventType: ShareGate.settingChangedEvent,
-        payload: <String, dynamic>{'kind': kind.wire, 'on': on},
-      );
+      await ref
+          .read(syncEngineProvider)
+          .dispatchLocalEvent(
+            eventType: ShareGate.settingChangedEvent,
+            payload: <String, dynamic>{'kind': kind.wire, 'on': on},
+          );
     } catch (_) {
       // No home key yet (no partner): the switch still works on this phone.
     }
@@ -96,15 +98,32 @@ final v3UnsharedIdsProvider = Provider<Set<String>>(
 );
 
 /// What the partner's phone said about its switches (absent kinds: never
-/// told, as from an older phone). Read by V3.20h's notes.
-final v3PartnerShareStatesProvider =
-    FutureProvider<Map<ShareKind, bool>>((ref) async {
+/// told, as from an older phone). Read again whenever a change arrives.
+final v3PartnerShareStatesProvider = StreamProvider<Map<ShareKind, bool>>((
+  ref,
+) async* {
   final partnerId = ref.watch(
     v3HomeHeaderProvider.select((h) => h.partnerUserId),
   );
-  if (partnerId == null || partnerId.isEmpty) return const {};
-  return PartnerShareStates.load(partnerId);
+  if (partnerId == null || partnerId.isEmpty) {
+    yield const {};
+    return;
+  }
+  yield await PartnerShareStates.load(partnerId);
+  await for (final _ in PartnerShareStates.changes) {
+    yield await PartnerShareStates.load(partnerId);
+  }
 });
+
+/// The partner's switches among [kinds] that are off, in [kinds]' order
+/// (`V3.20h`, PROPOSED 4). Empty without a stored state.
+List<ShareKind> partnerKindsOff(
+  Map<ShareKind, bool> states,
+  List<ShareKind> kinds,
+) => [
+  for (final k in kinds)
+    if (states[k] == false) k,
+];
 
 /// [items] without the unshared ones: what Together counts.
 List<T> withoutUnshared<T>(

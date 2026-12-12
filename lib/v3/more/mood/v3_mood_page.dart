@@ -14,6 +14,7 @@ import '../../add/v3_add_picker_sheet.dart' show V3AddFlow;
 import '../../add/v3_inline_mono_text.dart';
 import '../../home/home_headline.dart'
     show homeClockNowProvider, HomeNowWidgetRef;
+import '../../privacy/share_providers.dart' show shareSwitchesProvider;
 import '../../shell/v3_nav.dart';
 import '../../shell/v3_shell.dart' show V3Shell;
 import '../../theme/v3_tokens.dart';
@@ -191,7 +192,9 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     // Entry 48 and prototype `ACT.mdSave`.
     _toast(
       shared
-          ? MoodJustMeCopy.savedShared(ref.read(v3MoodPeopleProvider).partnerName)
+          ? MoodJustMeCopy.savedShared(
+              ref.read(v3MoodPeopleProvider).partnerName,
+            )
           : MoodJustMeCopy.savedJustMe,
     );
   }
@@ -348,6 +351,9 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
   }
 
   Widget _buildPage(BuildContext context) {
+    // Loads Privacy's Your mood before Add opens (`V3.20h`): the add sheet
+    // starts a new day from it.
+    ref.watch(shareSwitchesProvider.select((s) => s.mood));
     final people = ref.watch(v3MoodPeopleProvider);
     final today = moodDay(ref.watch(homeClockNowProvider));
     final key = moodDateKey(today);

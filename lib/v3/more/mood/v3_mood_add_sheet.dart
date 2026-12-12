@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../privacy/share_providers.dart' show shareSwitchesProvider;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -55,10 +56,15 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
   @override
   void initState() {
     super.initState();
-    // A new day is shared unless Just me is on; with nobody to share with
-    // it stays private and the switch is not drawn.
+    // A new day starts as Privacy's Your mood says (`V3.20h`, PROPOSED 6):
+    // on, shared; off, Just me. The day's own switch still wins. With
+    // nobody to share with it stays private and the switch is not drawn.
     _form = MoodFormController(
-      initial: MoodDraft(shared: ref.read(v3MoodPeopleProvider).hasPartner),
+      initial: MoodDraft(
+        shared:
+            ref.read(v3MoodPeopleProvider).hasPartner &&
+            ref.read(shareSwitchesProvider).mood,
+      ),
     );
     _form.addListener(_changed);
   }

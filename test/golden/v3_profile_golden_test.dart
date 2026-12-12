@@ -244,6 +244,18 @@ void main() {
         ),
       ],
     ),
+    // NO-FRAME (V3.20h): Your mood and Your habits off, their words.
+    'v3_profile_privacy_mood_habits_off': (
+      const V3PrivacyPage(),
+      () => [
+        ...profileOverrides(),
+        shareSwitchesProvider.overrideWith(
+          () => ShareSwitchesNotifier(
+            const ShareSwitches(mood: false, habits: false),
+          ),
+        ),
+      ],
+    ),
     // NO-FRAME (V3.20g): the lists Privacy had, behind More settings.
     'v3_how_private': (const V3HowPrivatePage(), profileOverrides),
     'v3_profile_reminders': (const V3RemindersPage(), profileOverrides),

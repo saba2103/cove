@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -119,6 +121,12 @@ class ShareSwitches {
 /// this phone (kept here only, for V3.20h's notes). A kind never told is
 /// absent: an older phone sends nothing, so there is no note.
 class PartnerShareStates {
+  static final StreamController<void> _changes =
+      StreamController<void>.broadcast();
+
+  /// Fires after a change is recorded (the notes read again).
+  static Stream<void> get changes => _changes.stream;
+
   static String _key(String memberId, ShareKind kind) =>
       'cove_v3_member_share_${memberId}_${kind.name}';
   static String _atKey(String memberId, ShareKind kind) =>
@@ -157,6 +165,7 @@ class PartnerShareStates {
       if (last != null && last > ms) return;
       await p.setBool(_key(memberId, kind), on);
       await p.setInt(_atKey(memberId, kind), ms);
+      _changes.add(null);
     } catch (_) {}
   }
 }
@@ -177,11 +186,36 @@ class ShareGate {
     'saving_entry_deleted',
   };
 
+  /// Habit kinds keyed by the habit's own `id` (`V3.20h`).
+  static const Set<String> _habitRowEvents = {
+    'habit_created',
+    'habit_updated',
+    'habit_archived',
+    'habit_deleted',
+  };
+
+  /// Habit kinds keyed by `habit_id`: ticks, rest days, the partner's ack.
+  static const Set<String> _habitChildEvents = {
+    'habit_checkin_toggled',
+    'habit_checkin_acknowledged',
+    'habit_rest_day_used',
+    'habit_rest_day_cleared',
+  };
+
+  /// The id of the tick [actorId] makes on [habitId] on [date], as the
+  /// projection stores it (`LocalHabitCheckins.id`).
+  static String habitTickId(String habitId, String date, String actorId) =>
+      '$habitId-$date-$actorId';
+
   /// The switch that governs [eventType], or null (money, plans and the
   /// rest are never held back).
   static ShareKind? kindOf(String eventType) {
     if (_spendEvents.contains(eventType)) return ShareKind.spends;
     if (_savingEvents.contains(eventType)) return ShareKind.savings;
+    if (_habitRowEvents.contains(eventType) ||
+        _habitChildEvents.contains(eventType)) {
+      return ShareKind.habits;
+    }
     return null;
   }
 
@@ -197,6 +231,16 @@ class ShareGate {
     required String actorId,
     required ShareSwitches switches,
   }) async {
+    if (kind == ShareKind.habits) {
+      return _withholdHabit(
+        db,
+        homeId: homeId,
+        eventType: eventType,
+        payload: payload,
+        actorId: actorId,
+        on: switches.habits,
+      );
+    }
     final id = payload['id'];
     if (id is! String || id.isEmpty) return false;
     if (await db.isUnsharedEntry(id)) return true;
@@ -229,6 +273,66 @@ class ShareGate {
         return false;
     }
     await db.markUnsharedEntry(id: id, homeId: homeId, kind: kind.wire);
+    return true;
+  }
+
+  /// Your habits (`V3.20h`, PROPOSED 5): with the switch off, a habit you
+  /// make and the ticks you make on your own habits stay here. Everything
+  /// about a habit that never left stays here. A habit for both of you
+  /// always syncs; so do edits, pauses and stops of a habit already shared,
+  /// and undoing a tick that was shared.
+  static Future<bool> _withholdHabit(
+    AppDatabase db, {
+    required String homeId,
+    required String eventType,
+    required Map<String, dynamic> payload,
+    required String actorId,
+    required bool on,
+  }) async {
+    final habitId = _habitRowEvents.contains(eventType)
+        ? payload['id']
+        : payload['habit_id'];
+    if (habitId is! String || habitId.isEmpty) return false;
+    if (await db.isUnsharedEntry(habitId)) return true;
+
+    if (eventType == 'habit_checkin_toggled') {
+      final date = payload['checkin_date'];
+      if (date is! String || date.isEmpty) return false;
+      final tickId = habitTickId(habitId, date, actorId);
+      if (await db.isUnsharedEntry(tickId)) {
+        // Undoing a tick that never left: it stays here, and the mark goes
+        // with the tick so a later tick follows the switch again.
+        if (payload['checked'] != true) await db.unmarkUnsharedEntry(tickId);
+        return true;
+      }
+      if (on || payload['checked'] != true) return false;
+      final habit = await (db.select(
+        db.localHabits,
+      )..where((t) => t.id.equals(habitId))).getSingleOrNull();
+      if (habit == null || habit.withBoth == true) return false;
+      if (habit.createdBy != actorId) return false;
+      await db.markUnsharedEntry(
+        id: tickId,
+        homeId: homeId,
+        kind: ShareKind.habits.wire,
+      );
+      return true;
+    }
+
+    if (eventType != 'habit_created' || on) return false;
+    if (payload['with_both'] == true) return false;
+    final by = payload['created_by'];
+    if (by is String && by.isNotEmpty && by != actorId) return false;
+    if (await db.isTombstoned(habitId)) return false;
+    final existing = await (db.select(
+      db.localHabits,
+    )..where((t) => t.id.equals(habitId))).getSingleOrNull();
+    if (existing != null) return false;
+    await db.markUnsharedEntry(
+      id: habitId,
+      homeId: homeId,
+      kind: ShareKind.habits.wire,
+    );
     return true;
   }
 }

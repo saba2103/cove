@@ -505,7 +505,7 @@ void main() {
       for (final t in [
         V3ShareCopy.spendsLine,
         V3ShareCopy.savingsLine,
-        V3ShareCopy.moodLine,
+        V3ShareCopy.moodOn,
         V3ShareCopy.habitsLine,
         V3ShareCopy.papersLine,
       ]) {
@@ -568,6 +568,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(sent.last, (ShareKind.spends, true));
       expect(find.text(V3ShareCopy.someStayHere), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('Your mood and Your habits off (V3.20h): their words, read '
+        'with the switch; each sends one silent event', (tester) async {
+      final sent = <(ShareKind, bool)>[];
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        [
+          ...profileOverrides(),
+          shareSettingWriterProvider.overrideWithValue(
+            (k, on) async => sent.add((k, on)),
+          ),
+        ],
+        home: const V3PrivacyPage(),
+        size: const Size(393, 1200),
+      );
+      expect(V3ShareCopy.moodOn,
+          'New days start shared. Each day has a Just me switch.');
+      for (final k in [ShareKind.mood, ShareKind.habits]) {
+        await tester.tap(find.byKey(V3PrivacyPage.switchKey(k)));
+        await tester.pumpAndSettle();
+      }
+      expect(sent, [(ShareKind.mood, false), (ShareKind.habits, false)]);
+      expect(find.text('New days start as Just me.'), findsOneWidget);
+      expect(find.text('Habits for both of you keep syncing.'), findsOneWidget);
+      expect(
+        tester.getSemantics(
+          find.byKey(V3PrivacyPage.switchKey(ShareKind.habits)),
+        ),
+        matchesSemantics(
+          label: 'Your habits. ${V3ShareCopy.habitsOff}',
+          hasToggledState: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          hasTapAction: true,
+        ),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(ShareSwitches.keyFor(ShareKind.mood)), isFalse);
+      expect(prefs.getBool(ShareSwitches.keyFor(ShareKind.habits)), isFalse);
       handle.dispose();
     });
 

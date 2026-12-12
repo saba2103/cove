@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../sync/share_gate.dart' show ShareKind;
+import '../privacy/v3_partner_share_note.dart';
+
 
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../features/app_shell.dart';
@@ -747,28 +750,32 @@ class _V3SavingsPageState extends ConsumerState<V3SavingsPage> {
       bottomBar: _bottomBar(hostContext),
       header: _sorted(
         1.0,
-        V3PageHeader(
-          title: 'Savings',
-          onBack: () => v3BackOrMoney(hostContext),
-          backButtonKey: V3SavingsPage.backButtonKey,
-          // V3.15e: "Saba's share · 2 goals" names a person's view.
-          subtitle: () {
-            final count = goalCount == 0
-                ? null
-                : '$goalCount ${goalCount == 1 ? 'goal' : 'goals'}';
-            return scope.sub(count) ?? count;
-          }(),
-          subtitleKey: V3SavingsPage.subtitleKey,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hasPartner) const V3ViewPill(),
-              V3HeaderIconButton.add(
-                key: V3SavingsPage.headerAddButtonKey,
-                semanticLabel: 'Add a saving',
-                onTap: () => _openAddSaving(hostContext),
-              ),
-            ],
+        V3PartnerShareNote(
+          view: scope.view,
+          kinds: const [ShareKind.savings],
+          header: V3PageHeader(
+            title: 'Savings',
+            onBack: () => v3BackOrMoney(hostContext),
+            backButtonKey: V3SavingsPage.backButtonKey,
+            // V3.15e: "Saba's share · 2 goals" names a person's view.
+            subtitle: () {
+              final count = goalCount == 0
+                  ? null
+                  : '$goalCount ${goalCount == 1 ? 'goal' : 'goals'}';
+              return scope.sub(count) ?? count;
+            }(),
+            subtitleKey: V3SavingsPage.subtitleKey,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hasPartner) const V3ViewPill(),
+                V3HeaderIconButton.add(
+                  key: V3SavingsPage.headerAddButtonKey,
+                  semanticLabel: 'Add a saving',
+                  onTap: () => _openAddSaving(hostContext),
+                ),
+              ],
+            ),
           ),
         ),
       ),
