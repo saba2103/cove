@@ -634,10 +634,8 @@ class V3PaydayGiveItAJobCardData {
 @immutable
 class V3HomeDayOneState {
   final bool hasIncome;
-  final bool hasPartner;
   final bool hasPlan;
   final bool hasOtherRecords;
-  final String partnerDisplayName;
 
   /// A monthly budget is set: the "Set a monthly budget" step is done
   /// (V3.12h). A budget also counts in [hasOtherRecords], so the exit rule
@@ -646,40 +644,31 @@ class V3HomeDayOneState {
 
   const V3HomeDayOneState({
     required this.hasIncome,
-    required this.hasPartner,
     required this.hasPlan,
     required this.hasOtherRecords,
-    this.partnerDisplayName = 'Partner',
     this.hasBudget = false,
   });
 
-  /// `true` while the home has no non-onboarding records and at least one of
-  /// income, partner and plan is still missing (unchanged in V3.12h).
-  bool get showDayOneBody =>
-      !hasOtherRecords && !(hasIncome && hasPartner && hasPlan);
-
-  /// Title for step `02`. Name-free (change 13, V3.20b): the step shows
-  /// only before a partner has joined, so no name is known.
-  String get inviteTitle => 'Invite your partner';
+  /// `true` while the home has no non-onboarding records and income or a
+  /// plan is still missing. The partner no longer counts (change 06,
+  /// V3.20d): the invite lives in sign-up and Profile, so one member leaves
+  /// day one the same way two do.
+  bool get showDayOneBody => !hasOtherRecords && !(hasIncome && hasPlan);
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is V3HomeDayOneState &&
           other.hasIncome == hasIncome &&
-          other.hasPartner == hasPartner &&
           other.hasPlan == hasPlan &&
           other.hasOtherRecords == hasOtherRecords &&
-          other.hasBudget == hasBudget &&
-          other.partnerDisplayName == partnerDisplayName);
+          other.hasBudget == hasBudget);
 
   @override
   int get hashCode => Object.hash(
         hasIncome,
-        hasPartner,
         hasPlan,
         hasOtherRecords,
-        partnerDisplayName,
         hasBudget,
       );
 }
@@ -1205,10 +1194,6 @@ final v3HomeIsDayOneProvider = Provider<bool>((ref) {
 /// Onboarding step completion state for Day-one Home (`486:35617`).
 final v3HomeDayOneStateProvider = Provider<V3HomeDayOneState>((ref) {
   final incomes = ref.watch(v3FilteredIncomesProvider);
-  final header = ref.watch(v3HomeHeaderProvider);
-  final hasPartner =
-      ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
-  final partnerProfile = ref.watch(partnerProfileProvider);
 
   final pendingEvents = ref.watch(
     pendingDeleteIdsProvider(PendingDeleteKind.event),
@@ -1259,10 +1244,8 @@ final v3HomeDayOneStateProvider = Provider<V3HomeDayOneState>((ref) {
 
   return V3HomeDayOneState(
     hasIncome: incomes.isNotEmpty,
-    hasPartner: hasPartner,
     hasPlan: calendarEvents.isNotEmpty,
     hasOtherRecords: hasOtherRecords,
-    partnerDisplayName: partnerProfile.displayName,
     hasBudget: hasBudget,
   );
 });

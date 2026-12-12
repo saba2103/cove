@@ -960,12 +960,12 @@ void main() {
         expect(find.text('PRIYA'), findsOneWidget);
         expect(find.text('Welcome home, Priya.'), findsOneWidget);
         expect(find.text('Let’s set up money first.'), findsOneWidget);
-        // V3.12h: no partner yet, so the invite line makes four steps.
-        expect(find.text('Four steps, in any order.'), findsOneWidget);
+        // V3.20d: no invite step, even with no partner.
+        expect(find.text('Three steps, in any order.'), findsOneWidget);
         expect(find.text('START HERE'), findsOneWidget);
         expect(find.text('Add your income'), findsOneWidget);
         expect(find.text('Set a monthly budget'), findsOneWidget);
-        expect(find.text('Invite your partner'), findsOneWidget);
+        expect(find.text('Invite your partner'), findsNothing);
         expect(find.text('Add your first plan'), findsOneWidget);
         expect(
           find.text(

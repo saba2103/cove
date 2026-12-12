@@ -54,7 +54,7 @@ const Map<String, List<String>> _order = {
     'QR code to join', 'Apart? Send the link', 'Invite link ready', 'Copy the link',
     'Share the link', 'Later',
   ],
-  'v3h_link_valid': ['Back', 'SABA INVITED YOU', 'Join Home', 'Join Saba', 'Not now'],
+  'v3h_link_valid': ['Back', 'SABA INVITED YOU', 'Join Saba on Cove', 'Join Saba on Cove', 'Not now'],
   'v3h_link_used': ['Back', 'This link was already used', 'A link works once.', 'Enter 6-digit code manually', 'Not now'],
   'v3h_link_expired': ['Back', 'This link'],
   'v3h_link_cancelled': ['Back', 'This link'],

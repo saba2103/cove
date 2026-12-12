@@ -43,3 +43,8 @@ Valid (486:35448), used, expired, cancelled, unknown, no connection (Try again),
 - **Never a code that is not stored.** A code shows only after its insert succeeded. If the next one cannot be stored, the last stays until its 30 seconds end, then the page says No connection and tries every 3 seconds.
 - **Typing it** joins at once (the request is made on Join), so the 30 seconds are enough. Five wrong tries in a minute make the page wait a minute; the count is in memory only. The server's own limit (5 failed lookups an hour per user, `lookup_pairing_code`) is stricter and still applies.
 - **Clocks.** `expires_at` is written from the inviter's clock and checked against the server's. A phone clock more than a few seconds off shortens or lengthens the 30 seconds; Android and iOS keep network time, so this is accepted for now.
+
+## The partner's side, and day one without the invite (V3.20d, 12 Dec 2026)
+- **Join <name> on Cove.** Every join page on the partner's phone (accept, waiting, No connection) is titled with the inviter's name once the link, the QR or the code is read; "your partner" before that (NO-FRAME). The button says the same.
+- **The joiner's About you comes after the join, not before.** A scanned or typed code lives 30 seconds, so a form between reading it and claiming it would let it expire. The join request carries the name the phone has (the Google name, which the page is prefilled with); Continue saves the name and photo through `UserProfileNotifier.saveProfile`, which reaches the other phone as an Edit profile change.
+- **Day one has no invite step.** The invite lives in sign-up (after About you) and in Profile › Cove. The partner no longer counts in day one's exit rule: income and a plan end it for one person or two.

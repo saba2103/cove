@@ -195,37 +195,35 @@ void main() {
   group('Home', () {
     V3HomeDayOneState state({
       bool income = false,
-      bool partner = false,
       bool plan = false,
       bool budget = false,
       bool other = false,
     }) => V3HomeDayOneState(
       hasIncome: income,
-      hasPartner: partner,
       hasPlan: plan,
       hasOtherRecords: other || budget,
       hasBudget: budget,
-      partnerDisplayName: 'Ancy',
     );
 
     Widget body(V3HomeDayOneState s, {List<String>? taps}) => V3HomeDayOneBody(
       state: s,
       onAddIncome: () => taps?.add('income'),
       onSetBudget: () => taps?.add('budget'),
-      onInvitePartner: () => taps?.add('invite'),
       onAddFirstPlan: () => taps?.add('plan'),
     );
 
-    testWidgets('three steps once a partner has joined, in frame order', (
+    testWidgets('three steps in frame order (692:48018), no invite step', (
       tester,
     ) async {
       final taps = <String>[];
-      await _pump(tester, body(state(partner: true), taps: taps));
+      await _pump(tester, body(state(), taps: taps));
       expect(find.text('Three steps, in any order.'), findsOneWidget);
+      expect(find.text('STEP 1 OF 3', findRichText: true), findsOneWidget);
       expect(_inButton('Add your income'), findsOneWidget);
       expect(find.text('Set a monthly budget'), findsOneWidget);
       expect(find.text('Add your first plan'), findsOneWidget);
-      expect(find.byKey(V3HomeDayOneBody.stepInviteKey), findsNothing);
+      expect(find.textContaining('nvite'), findsNothing);
+      expect(find.textContaining('partner'), findsNothing);
       for (final k in [
         V3HomeDayOneBody.stepIncomeKey,
         V3HomeDayOneBody.stepBudgetKey,
@@ -236,27 +234,35 @@ void main() {
       expect(taps, ['income', 'budget', 'plan']);
     });
 
-    testWidgets('the invite line shows only while no partner has joined', (
-      tester,
-    ) async {
-      final taps = <String>[];
-      await _pump(tester, body(state(), taps: taps));
-      expect(find.text('Four steps, in any order.'), findsOneWidget);
-      expect(find.text('Invite your partner'), findsOneWidget);
-      await tester.tap(find.byKey(V3HomeDayOneBody.stepInviteKey));
-      expect(taps, ['invite']);
+    // 0, 1, 2 and 3 steps done: the button moves on, done steps say Done.
+    for (final (done, s, button) in [
+      (0, state(), 'Add your income'),
+      (1, state(income: true), 'Set a monthly budget'),
+      (2, state(income: true, budget: true), 'Add your first plan'),
+    ]) {
+      testWidgets('$done of 3 done', (tester) async {
+        await _pump(tester, body(s));
+        expect(find.text('Done'), findsNWidgets(done));
+        expect(_inButton(button), findsOneWidget);
+        expect(
+          find.text('STEP ${done + 1} OF 3', findRichText: true),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('3 of 3 done: three Done lines and no button', (tester) async {
+      await _pump(tester, body(state(income: true, budget: true, plan: true)));
+      expect(find.text('Done'), findsNWidgets(3));
+      expect(find.byKey(V3DayOneSteps.firstButtonKey), findsNothing);
     });
 
-    testWidgets('the budget step is done when a budget exists', (tester) async {
-      await _pump(tester, body(state(income: true, budget: true)));
-      expect(find.text('Done'), findsNWidgets(2));
-      expect(_inButton('Add your first plan'), findsOneWidget);
-    });
-
-    test('the exit rule is unchanged', () {
+    test('the exit rule: one member leaves day one with income and a plan', () {
       expect(state().showDayOneBody, isTrue);
-      expect(state(income: true, plan: true).showDayOneBody, isTrue);
-      expect(state(income: true, partner: true, plan: true).showDayOneBody, isFalse);
+      expect(state(income: true).showDayOneBody, isTrue);
+      expect(state(plan: true).showDayOneBody, isTrue);
+      // V3.20d: the partner no longer counts.
+      expect(state(income: true, plan: true).showDayOneBody, isFalse);
       // A budget counts as a record, so it ends day one, as before.
       expect(state(budget: true).showDayOneBody, isFalse);
       expect(state(other: true).showDayOneBody, isFalse);
@@ -279,6 +285,32 @@ void main() {
             .map((m) => m.group(0)!);
         for (final s in strings) {
           expect(banned.hasMatch(s), isFalse, reason: '$path: $s');
+        }
+      }
+    });
+
+    // V3.20d (change 06): the invite lives in sign-up and Profile, so no
+    // day one names it. Every file that builds a day-one step is checked.
+    test('no day one mentions inviting', () {
+      final files = Directory('lib/v3')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .where((f) {
+            final t = f.readAsStringSync();
+            return t.contains('V3DayOneStep(') ||
+                t.contains('home_day_one') ||
+                t.contains('class _DayOne');
+          })
+          .toList();
+      expect(files.length, greaterThanOrEqualTo(12));
+      final invite = RegExp(r'invit|a link or a qr', caseSensitive: false);
+      for (final f in files) {
+        final strings = RegExp(r"'([^'\\]|\\.)*'")
+            .allMatches(f.readAsStringSync())
+            .map((m) => m.group(0)!);
+        for (final s in strings) {
+          expect(invite.hasMatch(s), isFalse, reason: '${f.path}: $s');
         }
       }
     });

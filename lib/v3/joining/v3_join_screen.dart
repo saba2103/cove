@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
@@ -14,10 +15,12 @@ import '../../sync/key_management/pairing_payload.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../add/v3_inline_mono_text.dart';
+import '../more/mood/mood_data.dart' show MoodJustMeCopy;
 import '../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../widgets/v3_widgets.dart';
 import 'invite_link_inbox.dart';
 import 'join_problem.dart';
+import 'v3_about_you_screen.dart';
 import 'v3_code_widgets.dart';
 import 'v3_invite_link_screens.dart';
 import 'v3_join_layout.dart';
@@ -78,10 +81,15 @@ class V3JoinScreen extends ConsumerStatefulWidget {
   /// first; "Join" spends it, and the join goes on as with a typed code.
   final String? inviteToken;
 
+  /// What the camera read, for tests: read as a scan, with no camera.
+  @visibleForTesting
+  final String? debugScanned;
+
   const V3JoinScreen({
     super.key,
     this.initialShowManualInput = false,
     this.inviteToken,
+    this.debugScanned,
   });
 
   @override
@@ -120,8 +128,17 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   void initState() {
     super.initState();
     final token = widget.inviteToken;
-    _manual = widget.initialShowManualInput || kIsWeb || token != null;
+    final scanned = widget.debugScanned;
+    _manual = widget.initialShowManualInput ||
+        kIsWeb ||
+        token != null ||
+        scanned != null;
     if (!_manual) _scanner = MobileScannerController();
+    if (scanned != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_read(scanned));
+      });
+    }
     if (token != null) {
       _phase = V3JoinPhase.link;
       unawaited(_openLink(token));
@@ -181,6 +198,13 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
     final t = n?.trim() ?? '';
     return t.isNotEmpty && t != 'Partner';
   }
+
+  /// The inviter's name once the link, the QR or the code is read.
+  String? get _inviter => _named(_inviterName) ? _inviterName.trim() : null;
+
+  /// "Join Saba on Cove" (692:47511, change 13): the page title and the
+  /// button. NO-FRAME: "your partner" while the inviter is unknown.
+  String get _joinWho => 'Join ${_inviter ?? 'your partner'} on Cove';
 
   /// Reads the code or the QR and shows who invited (no request is sent).
   Future<void> _read(String raw) async {
@@ -350,8 +374,20 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
         );
       }
       if (!mounted) return;
-      // Into the home, as v2 did.
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      // Into the home, then the joiner's About you (692:47862, V3.20d) on
+      // top of it. It comes after the join, not before, because a scanned
+      // or typed code lives 30 s; the join request carries the name saved
+      // so far (the Google name), and Continue saves it as Edit profile does.
+      final nav = Navigator.of(context);
+      final inviter = _inviter ?? '';
+      nav.popUntil((route) => route.isFirst);
+      unawaited(
+        nav.push<void>(
+          CupertinoPageRoute<void>(
+            builder: (_) => V3AboutYouScreen(joiningName: inviter),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -581,7 +617,6 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   /// lines are changed (PROPOSED 9): the code lasts 30 seconds, not 7 days,
   /// and the inviter is not named yet.
   Widget _trouble(BuildContext context) {
-    final name = _named(_inviterName) ? _inviterName.trim() : null;
     final camera = _cameraFailed && !_manual;
     return KeyedSubtree(
       key: V3JoinScreen.troubleKey,
@@ -590,7 +625,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
         eyebrow: 'Join',
         // NO-FRAME: "your partner" while the inviter is unknown (the frame
         // says Saba; PROPOSED, V3.20c).
-        title: 'Join ${name ?? 'your partner'} on Cove',
+        title: _joinWho,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -662,8 +697,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   // --- accept (486:35448) -----------------------------------------------------
 
   Widget _accept(BuildContext context) {
-    final named = _named(_inviterName);
-    final name = named ? _inviterName.trim() : null;
+    final name = _inviter;
     return V3JoinLayout(
       onBack: _busy ? null : _notNow,
       picture: V3Art.join,
@@ -673,14 +707,19 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
           : V3AvatarStack(
               people: [V3AvatarPerson(name: name, avatarUrl: _inviterAvatar)],
             ),
-      // The frame uses the old name for home; the word is "Home" (decision 8).
-      title: 'Join Home',
+      title: _joinWho,
+      // PROPOSED 9 (V3.20d): the frame's Mood words were true before V3.19g;
+      // Mood is shared by default now, so the line says so in the app's
+      // Phase 19 words. Papers keep "You pick who sees each paper".
       line:
-          'You’ll both see money and time. Your mood and papers stay yours until you share them.',
+          'You’ll both see money and time. ${MoodJustMeCopy.joinLine} You pick who sees each paper.',
       actions: V3JoinButtons(
+        // "Join Saba on Cove" does not fit half the width: one above the
+        // other (V3.20d; the 1 Dec export shows "Join Saba" beside Not now).
+        stacked: true,
         primary: V3Button.primary(
           key: V3JoinScreen.joinKey,
-          label: name == null ? 'Join Home' : 'Join $name',
+          label: _joinWho,
           onPressed: _busy ? null : () => unawaited(_join()),
         ),
         secondary: V3Button.secondary(
@@ -760,10 +799,10 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   // NO-FRAME: waiting for the inviter to check the two words (the v2 words).
   Widget _waiting(BuildContext context) {
     final session = _session;
-    final who = _named(_inviterName) ? _inviterName.trim() : 'your partner';
+    final who = _inviter ?? 'your partner';
     return V3JoinLayout(
       picture: V3Art.join,
-      title: 'Join Home',
+      title: _joinWho,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

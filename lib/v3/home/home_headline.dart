@@ -752,7 +752,6 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
           .where((i) => !pendingListItems.contains(i.id))
           .toList(growable: false);
   final incomes = ref.watch(v3FilteredIncomesProvider);
-  final hasPartner = ref.watch(activeHomeHasPartnerProvider);
   final timeSources = ref.watch(v3TimeSourcesProvider).value;
   final timeOccurrences = timeSources == null
       ? null
@@ -773,8 +772,10 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
       routineEvents.isNotEmpty ||
       listItems.isNotEmpty ||
       (monthlyBudget != null && monthlyBudget > 0);
+  // The same exit rule as [V3HomeDayOneState.showDayOneBody] (V3.20d: the
+  // partner no longer counts).
   final isDayOneOnboarding = !hasOtherRecords &&
-      !(incomes.isNotEmpty && hasPartner && calendarEvents.isNotEmpty);
+      !(incomes.isNotEmpty && calendarEvents.isNotEmpty);
 
   final zonedNow =
       timeZoneOffset != null && now.isUtc ? now.add(timeZoneOffset) : now;

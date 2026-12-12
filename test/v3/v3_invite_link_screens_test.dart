@@ -13,6 +13,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/v3/joining/invite_link_inbox.dart';
 import 'package:cove/v3/joining/v3_invite_link_screens.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
+import 'package:cove/v3/joining/v3_about_you_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/widgets/v3_keypad.dart';
 import 'package:flutter/material.dart';
@@ -244,14 +245,16 @@ void main() {
       );
       expect(script.calls, ['previewLink']);
       expect(find.text('SABA INVITED YOU'), findsOneWidget);
-      expect(find.text('Join Saba'), findsOneWidget);
+      expect(find.text('Join Saba on Cove'), findsNWidgets(2));
       await tester.tap(find.byKey(V3JoinScreen.joinKey));
       await tester.pump();
       expect(script.calls, ['previewLink', 'redeemLink', 'joinCode:$kLinkCode']);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       script.approval.complete();
       await tester.pumpAndSettle();
-      expect(find.byKey(_firstKey), findsOneWidget);
+      // Into the home, with the joiner's About you on top (V3.20d).
+      expect(find.byKey(V3AboutYouScreen.pageKey), findsOneWidget);
+      expect(find.byKey(V3JoinScreen.pageKey), findsNothing);
     });
 
     testWidgets('Not now: back, and the link is not spent', (tester) async {
@@ -331,7 +334,7 @@ void main() {
       script.linkPreviewError = null;
       await tester.tap(find.byKey(V3JoinScreen.linkRetryKey));
       await tester.pumpAndSettle();
-      expect(find.text('Join Saba'), findsOneWidget);
+      expect(find.text('Join Saba on Cove'), findsNWidgets(2));
     });
 
     testWidgets('declined after the link: back to the code with the reason', (

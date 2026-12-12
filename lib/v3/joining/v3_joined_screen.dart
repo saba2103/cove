@@ -4,7 +4,7 @@ import '../theme/v3_tokens.dart';
 import '../widgets/v3_widgets.dart';
 import 'v3_join_layout.dart';
 
-/// "Ancy is in" (486:35512), on the inviter's phone once they let the joiner
+/// "Ancy is in" (692:47575, was 486:35512), on the inviter's phone once they let the joiner
 /// in. "Open Money" goes to the Money tab; "Later" back to where the invite
 /// started.
 class V3JoinedScreen extends StatelessWidget {
@@ -30,9 +30,9 @@ class V3JoinedScreen extends StatelessWidget {
       key: pageKey,
       child: V3JoinLayout(
         picture: V3Art.joined,
-        // The frame names the home by its old name; the word is "home"
-        // (decision 8). Green: good news, with words (rule 2).
-        eyebrow: 'At home, both of you',
+        // Change 13 (V3.20d): the frame's words win over Phase 8's "At
+        // home". Green: good news, with words (rule 2).
+        eyebrow: 'On Cove, both of you',
         eyebrowColor: V3Colors.goodTextOnBg,
         title: '$who is in',
         line:

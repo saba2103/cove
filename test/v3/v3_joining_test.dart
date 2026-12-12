@@ -6,10 +6,12 @@ import 'dart:io';
 
 import 'package:cove/sync/key_management/invite_link.dart';
 import 'package:cove/v3/joining/join_problem.dart';
+import 'package:cove/v3/joining/v3_about_you_screen.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/joining/v3_joined_screen.dart';
 import 'package:cove/v3/joining/v3_welcome_screen.dart';
+import 'package:cove/v3/more/mood/mood_data.dart' show MoodJustMeCopy;
 import 'package:cove/v3/widgets/v3_keypad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -125,7 +127,9 @@ void main() {
       expect(script.calls, contains('approve:req_1'));
       expect(find.byKey(V3JoinedScreen.pageKey), findsOneWidget);
       expect(find.text('Ancy is in'), findsOneWidget);
-      expect(find.text('AT HOME, BOTH OF YOU'), findsOneWidget);
+      // 692:47575 (V3.20d): the frame's words win over Phase 8's.
+      expect(find.text('ON COVE, BOTH OF YOU'), findsOneWidget);
+      expect(find.textContaining('AT HOME'), findsNothing);
 
       await tester.tap(find.byKey(V3JoinedScreen.laterKey));
       await tester.pumpAndSettle();
@@ -169,10 +173,14 @@ void main() {
       expect(script.calls, ['preview:$kJoinCode', 'joinCode:$kJoinCode']);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      // Joined: into the home, as v2 did.
+      // The waiting page is the join page for a typed code (V3.20d).
+      expect(find.text('Join Saba on Cove'), findsOneWidget);
+
+      // Joined: into the home, with the joiner's About you on top (V3.20d).
       script.approval.complete();
       await tester.pumpAndSettle();
-      expect(find.byKey(_firstKey), findsOneWidget);
+      expect(find.byKey(V3AboutYouScreen.pageKey), findsOneWidget);
+      expect(find.text('JOINING SABA'), findsOneWidget);
       expect(find.byKey(V3JoinScreen.pageKey), findsNothing);
     });
 
@@ -197,7 +205,7 @@ void main() {
         findsOneWidget,
       );
       expect(script.calls.where((c) => c.startsWith('joinCode')), isEmpty);
-      expect(find.text('Join Saba'), findsNothing);
+      expect(find.text('Join Saba on Cove'), findsNothing);
     });
 
     testWidgets('expired while waiting: back to the code with the reason', (
@@ -287,6 +295,73 @@ void main() {
     );
   });
 
+  group('Join Saba on Cove (692:47511, V3.20d): a link, a QR, a typed code',
+      () {
+    const line =
+        'You’ll both see money and time. Mood is shared unless Just me is on. '
+        'You pick who sees each paper.';
+
+    void accept(WidgetTester tester) {
+      expect(find.text('SABA INVITED YOU'), findsOneWidget);
+      // The title and the button.
+      expect(find.text('Join Saba on Cove'), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byKey(V3JoinScreen.joinKey),
+          matching: find.text('Join Saba on Cove'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(line), findsOneWidget);
+      // Phase 19 words: Mood is shared by default (PROPOSED 9).
+      expect(find.textContaining('stay yours until'), findsNothing);
+      expect(find.textContaining('Join Home'), findsNothing);
+      // The joiner's own name is not asked here.
+      expect(find.byType(TextField), findsNothing);
+    }
+
+    testWidgets('from a link', (tester) async {
+      await _pump(
+        tester,
+        const V3JoinScreen(inviteToken: kLinkToken),
+        JoinScript(),
+      );
+      accept(tester);
+    });
+
+    testWidgets('from a QR', (tester) async {
+      final script = JoinScript();
+      await _pump(
+        tester,
+        const V3JoinScreen(debugScanned: kJoinCode),
+        script,
+      );
+      expect(script.calls, ['preview:$kJoinCode']);
+      accept(tester);
+      await tester.tap(find.byKey(V3JoinScreen.joinKey));
+      await tester.pump();
+      expect(script.calls.last, 'joinCode:$kJoinCode');
+    });
+
+    testWidgets('from a typed code: the waiting page carries the title', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const V3JoinScreen(initialShowManualInput: true),
+        JoinScript(),
+      );
+      await _typeCode(tester, kJoinCode);
+      expect(find.text('Join Saba on Cove'), findsOneWidget);
+      expect(find.textContaining('Join Home'), findsNothing);
+    });
+
+    test('the Mood words are read from the app (V3.19g)', () {
+      expect(line, contains(MoodJustMeCopy.joinLine));
+      expect(MoodJustMeCopy.joinLine, contains(MoodJustMeCopy.title));
+    });
+  });
+
   group('200% text, 320 wide, reading order', () {
     for (final size in const [Size(320, 852), Size(393, 852)]) {
       testWidgets('accept at ${size.width.toInt()} wide and 2x text', (
@@ -332,10 +407,12 @@ void main() {
       // ignore: deprecated_member_use
       walk(tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
       int at(String s) => order.indexWhere((l) => l.contains(s));
-      expect(at('SABA INVITED YOU'), lessThan(at('Join Home')));
-      expect(at('Join Home'), lessThan(at('You’ll both see')));
-      expect(at('You’ll both see'), lessThan(at('Join Saba')));
-      expect(at('Join Saba'), lessThan(at('Not now')));
+      final title = order.indexOf('Join Saba on Cove');
+      final button = order.lastIndexOf('Join Saba on Cove');
+      expect(at('SABA INVITED YOU'), lessThan(title));
+      expect(title, lessThan(at('You’ll both see')));
+      expect(at('You’ll both see'), lessThan(button));
+      expect(button, lessThan(at('Not now')));
       expect(at('Not now'), lessThan(at('Cove never reads')));
       handle.dispose();
     });

@@ -124,7 +124,9 @@ void main() {
     );
   });
 
-  testWidgets("Join, on Ancy's phone (486:35448)", (tester) async {
+  // V3.20d: "Join Saba on Cove" (692:47511); the matrix's 2x text is the
+  // 200 percent check.
+  testWidgets("Join, on Ancy's phone (692:47511)", (tester) async {
     await _matrix(
       tester,
       'v3k_join_accept',
@@ -134,7 +136,7 @@ void main() {
     );
   });
 
-  testWidgets('Join, Ancy is in (486:35512)', (tester) async {
+  testWidgets('Join, Ancy is in (692:47575)', (tester) async {
     await _matrix(
       tester,
       'v3k_join_ancy_is_in',

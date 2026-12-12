@@ -93,7 +93,6 @@ class V3Home extends ConsumerWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onEditHome;
   final VoidCallback? onDayOneAddIncome;
-  final VoidCallback? onDayOneInvitePartner;
   final VoidCallback? onDayOneAddPlan;
   final VoidCallback? onDayOneSetBudget;
   final ScrollController? scrollController;
@@ -105,7 +104,6 @@ class V3Home extends ConsumerWidget {
     this.onOpenSettings,
     this.onEditHome,
     this.onDayOneAddIncome,
-    this.onDayOneInvitePartner,
     this.onDayOneAddPlan,
     this.onDayOneSetBudget,
     this.scrollController,
@@ -119,7 +117,6 @@ class V3Home extends ConsumerWidget {
       onOpenSettings: onOpenSettings,
       onEditHome: onEditHome,
       onDayOneAddIncome: onDayOneAddIncome,
-      onDayOneInvitePartner: onDayOneInvitePartner,
       onDayOneAddPlan: onDayOneAddPlan,
       onDayOneSetBudget: onDayOneSetBudget,
       scrollController: scrollController,
@@ -136,7 +133,6 @@ class _V3HomeScopeHost extends ConsumerWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onEditHome;
   final VoidCallback? onDayOneAddIncome;
-  final VoidCallback? onDayOneInvitePartner;
   final VoidCallback? onDayOneAddPlan;
   final VoidCallback? onDayOneSetBudget;
   final ScrollController? scrollController;
@@ -147,7 +143,6 @@ class _V3HomeScopeHost extends ConsumerWidget {
     this.onOpenSettings,
     this.onEditHome,
     this.onDayOneAddIncome,
-    this.onDayOneInvitePartner,
     this.onDayOneAddPlan,
     this.onDayOneSetBudget,
     this.scrollController,
@@ -163,7 +158,6 @@ class _V3HomeScopeHost extends ConsumerWidget {
       onOpenSettings: onOpenSettings,
       onEditHome: onEditHome,
       onDayOneAddIncome: onDayOneAddIncome,
-      onDayOneInvitePartner: onDayOneInvitePartner,
       onDayOneAddPlan: onDayOneAddPlan,
       onDayOneSetBudget: onDayOneSetBudget,
       scrollController: scrollController,
@@ -186,7 +180,6 @@ class _V3HomeContent extends ConsumerWidget {
   final VoidCallback? onOpenSettings;
   final VoidCallback? onEditHome;
   final VoidCallback? onDayOneAddIncome;
-  final VoidCallback? onDayOneInvitePartner;
   final VoidCallback? onDayOneAddPlan;
   final VoidCallback? onDayOneSetBudget;
   final ScrollController? scrollController;
@@ -197,7 +190,6 @@ class _V3HomeContent extends ConsumerWidget {
     this.onOpenSettings,
     this.onEditHome,
     this.onDayOneAddIncome,
-    this.onDayOneInvitePartner,
     this.onDayOneAddPlan,
     this.onDayOneSetBudget,
     this.scrollController,
@@ -389,7 +381,6 @@ class _V3HomeContent extends ConsumerWidget {
                   child: V3HomeDayOneBody(
                     state: dayOneState,
                     onAddIncome: onDayOneAddIncome,
-                    onInvitePartner: onDayOneInvitePartner,
                     onAddFirstPlan: onDayOneAddPlan,
                     onSetBudget: onDayOneSetBudget,
                   ),

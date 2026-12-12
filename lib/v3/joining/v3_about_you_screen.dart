@@ -28,6 +28,10 @@ const String kV3NewHomeName = 'Cove';
 /// and Invite your partner opens. No step count, no partner name, no home
 /// name, no number. Nothing is saved until Continue, so closing the app here
 /// comes back to the Welcome wheel with the Google account kept.
+///
+/// The joiner's About you (692:47862, change 13; V3.20d) is this same page
+/// with [joiningName] set: the eyebrow "Joining Saba", and Continue
+/// saves the name and photo, then opens Home (the home was joined already).
 class V3AboutYouScreen extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_about_you');
   static const ValueKey<String> backKey = ValueKey('v3_about_you_back');
@@ -40,8 +44,15 @@ class V3AboutYouScreen extends ConsumerStatefulWidget {
     'v3_about_you_continue',
   );
   static const ValueKey<String> problemKey = ValueKey('v3_about_you_problem');
+  static const ValueKey<String> eyebrowKey = ValueKey('v3_about_you_eyebrow');
 
-  const V3AboutYouScreen({super.key});
+  /// Set on the joiner's phone: the inviter's name, or empty while it is
+  /// unknown. Null on the inviter's sign-up.
+  final String? joiningName;
+
+  const V3AboutYouScreen({super.key, this.joiningName});
+
+  bool get isJoining => joiningName != null;
 
   @override
   ConsumerState<V3AboutYouScreen> createState() => _V3AboutYouScreenState();
@@ -117,6 +128,11 @@ class _V3AboutYouScreenState extends ConsumerState<V3AboutYouScreen> {
             avatarUrl: _photo,
             useInitials: !_hasPhoto,
           );
+      if (widget.isJoining) {
+        // The joiner is in the home already: Home opens.
+        if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       final payload = await ref
           .read(homeControllerProvider)
           .createHome(name: kV3NewHomeName);
@@ -194,8 +210,20 @@ class _V3AboutYouScreenState extends ConsumerState<V3AboutYouScreen> {
           ),
         ),
         // The title sits where the frame has it; the "STEP 3 OF 3" line
-        // above it is gone (steps are not counted now).
-        const SizedBox(height: V3Space.xl),
+        // above it is gone (steps are not counted now). The joiner's page
+        // has "JOINING SABA" in that place (692:47862).
+        if (widget.isJoining) ...[
+          const SizedBox(height: V3Space.sm),
+          Text(
+            // NO-FRAME: "your partner" while the inviter is unknown.
+            'Joining ${widget.joiningName!.trim().isEmpty ? 'your partner' : widget.joiningName!.trim()}'
+                .toUpperCase(),
+            key: V3AboutYouScreen.eyebrowKey,
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.inviteSmallGap),
+        ] else
+          const SizedBox(height: V3Space.xl),
         Semantics(
           header: true,
           child: Text(

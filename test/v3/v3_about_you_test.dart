@@ -12,6 +12,7 @@ import 'package:cove/sync/key_management/pairing_payload.dart';
 import 'package:cove/v3/joining/join_problem.dart';
 import 'package:cove/v3/joining/v3_about_you_screen.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
+import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/joining/v3_welcome_screen.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart' show V3ProfilePhoto;
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -370,6 +371,75 @@ void main() {
         isNotNull,
       );
       expect(const V3AvatarPerson(name: ' saba').initial, 'S');
+    });
+  });
+
+  group("the joiner's About you (692:47862, V3.20d)", () {
+    testWidgets('the same page with the frame\'s words: JOINING SABA, the '
+        'line, the Google name, Continue; nobody names anybody', (
+      tester,
+    ) async {
+      await _pump(tester, page: const V3AboutYouScreen(joiningName: 'Saba'));
+      expect(find.text('JOINING SABA'), findsOneWidget);
+      expect(find.text('About you'), findsOneWidget);
+      expect(find.text('Your partner sees your name and photo.'), findsOneWidget);
+      expect(find.text('Saba Google'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+      expect(find.textContaining('called you'), findsNothing);
+      expect(find.textContaining('Change it if you like'), findsNothing);
+      _onlyTheNameField(tester);
+      // The eyebrow sits above the title.
+      expect(
+        tester.getBottomLeft(find.byKey(V3AboutYouScreen.eyebrowKey)).dy,
+        lessThan(tester.getTopLeft(find.text('About you')).dy),
+      );
+    });
+
+    testWidgets('sign-up has no eyebrow', (tester) async {
+      await _pump(tester, page: const V3AboutYouScreen());
+      expect(find.byKey(V3AboutYouScreen.eyebrowKey), findsNothing);
+    });
+
+    testWidgets('an unknown inviter: JOINING YOUR PARTNER', (tester) async {
+      await _pump(tester, page: const V3AboutYouScreen(joiningName: ' '));
+      expect(find.text('JOINING YOUR PARTNER'), findsOneWidget);
+    });
+
+    testWidgets('Continue saves the name and photo, makes no home, opens Home',
+        (tester) async {
+      final rig = await _pump(
+        tester,
+        page: const V3AboutYouScreen(joiningName: 'Saba'),
+      );
+      await tester.enterText(find.byKey(V3AboutYouScreen.nameKey), 'Ancy');
+      await tester.pump();
+      expect(find.text('Or Cove shows your initial, A.'), findsOneWidget);
+      await _tapKey(tester, V3AboutYouScreen.continueKey);
+      expect(rig.log, ['save:Ancy|-|true']);
+      expect(find.byKey(_firstKey), findsOneWidget);
+      expect(find.byType(V3InviteScreen), findsNothing);
+    });
+
+    testWidgets('from a link: Join Saba on Cove, the words, then About you, '
+        'then Home', (tester) async {
+      final rig = _Rig();
+      await _pump(
+        tester,
+        rig: rig,
+        page: const V3JoinScreen(inviteToken: kLinkToken),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Join Saba on Cove'), findsNWidgets(2));
+      await _tapKey(tester, V3JoinScreen.joinKey);
+      rig.homes.script.approval.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3AboutYouScreen.pageKey), findsOneWidget);
+      expect(find.text('JOINING SABA'), findsOneWidget);
+      expect(find.byKey(V3JoinScreen.pageKey), findsNothing);
+      await _tapKey(tester, V3AboutYouScreen.continueKey);
+      await tester.pumpAndSettle();
+      expect(rig.log, ['save:Saba Google|-|true']);
+      expect(find.byKey(_firstKey), findsOneWidget);
     });
   });
 

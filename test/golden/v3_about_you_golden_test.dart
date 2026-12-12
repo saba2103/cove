@@ -1,5 +1,5 @@
 // V3.20a goldens: About you (692:47831) at 393 and 320 wide, 1x and 2x text
-// (rule 10 compare at 393).
+// (rule 10 compare at 393). V3.20d: the joiner's About you (692:47862).
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/v3/joining/v3_about_you_screen.dart';
@@ -48,4 +48,38 @@ void main() {
       },
     );
   });
+
+  testWidgets("The joiner's About you (692:47862)", (tester) async {
+    await v3ScreenGoldenMatrix(
+      tester,
+      'v3_20d_joiner_about_you',
+      const V3AboutYouScreen(joiningName: 'Saba'),
+      widths: const [Size(393, 852), Size(320, 568)],
+      overrides: [
+        ...joiningOverrides(JoinScript()),
+        authProvider.overrideWith(_Joiner.new),
+        userProfileProvider.overrideWith(_JoinerProfile.new),
+      ],
+      onCapture: (tester, path, size, scale) async {
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+      },
+    );
+  });
+}
+
+class _Joiner extends AuthNotifier {
+  @override
+  AsyncValue<CoveUser?> build() => const AsyncValue.data(
+    CoveUser(id: 'ancy', email: 'a@example.com', displayName: 'Ancy'),
+  );
+}
+
+class _JoinerProfile extends UserProfileNotifier {
+  @override
+  UserProfileState build() => const UserProfileState(
+    displayName: 'Ancy',
+    email: 'a@example.com',
+  );
 }

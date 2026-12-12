@@ -131,7 +131,7 @@ List<_Screen> _joining() {
       () => const V3JoinScreen(inviteToken: kLinkToken),
       () => joiningOverrides(JoinScript()),
       now,
-      heading: 'Join Home',
+      heading: 'Join Saba on Cove',
     ),
     _Screen(
       'Waiting for the invite (no frame)',
@@ -381,7 +381,12 @@ void main() {
                 .label;
         final heading = _indexWhere(order, (l) => l.contains(headingLabel));
         expect(heading, greaterThanOrEqualTo(0), reason: order.join(' | '));
-        if (firstButton >= 0) {
+        if (buttons.contains(headingLabel)) {
+          // V3.20d: "Join Saba on Cove" is the title and the button; the
+          // title is read first and the button last.
+          expect(heading, lessThan(order.lastIndexOf(headingLabel)),
+              reason: order.join(' | '));
+        } else if (firstButton >= 0) {
           expect(heading, lessThan(firstButton), reason: order.join(' | '));
         }
         handle.dispose();

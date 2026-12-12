@@ -12,15 +12,14 @@ import '../../theme/v3_type.dart';
 import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
 import '../home_headline.dart';
-import '../v3_home_actions.dart';
 import '../v3_home_data.dart';
 
 /// Day-one body on [V3Home] (Figma 692:48018, prototype `wave4.js` `D1.home`
 /// and `wave7.js` §3): "Three steps, in any order.", then [V3DayOneSteps]
-/// with Add your income, Set a monthly budget and Add your first plan, plus
-/// `Invite <partner>` while no partner has joined (PROPOSED 1, Phase 20 moves
-/// the invite to sign-up). A done step shows as done until Home leaves day
-/// one; the exit rule is [V3HomeDayOneState.showDayOneBody].
+/// with Add your income, Set a monthly budget and Add your first plan. The
+/// invite step is gone (change 06, V3.20d): it lives in sign-up and in
+/// Profile › Cove. A done step shows as done until Home leaves day one; the
+/// exit rule is [V3HomeDayOneState.showDayOneBody].
 ///
 /// The home illustration and the headline (`Welcome home, <name>.` over
 /// "Let’s set up money first.") sit above this body in [V3Home].
@@ -34,8 +33,6 @@ class V3HomeDayOneBody extends ConsumerWidget {
       ValueKey<String>('v3_home_day_one_step_income');
   static const ValueKey<String> stepBudgetKey =
       ValueKey<String>('v3_home_day_one_step_budget');
-  static const ValueKey<String> stepInviteKey =
-      ValueKey<String>('v3_home_day_one_step_invite');
   static const ValueKey<String> stepPlanKey =
       ValueKey<String>('v3_home_day_one_step_plan');
   static const ValueKey<String> footnoteKey =
@@ -44,7 +41,6 @@ class V3HomeDayOneBody extends ConsumerWidget {
   final V3HomeDayOneState state;
   final VoidCallback? onAddIncome;
   final VoidCallback? onSetBudget;
-  final VoidCallback? onInvitePartner;
   final VoidCallback? onAddFirstPlan;
 
   const V3HomeDayOneBody({
@@ -52,7 +48,6 @@ class V3HomeDayOneBody extends ConsumerWidget {
     required this.state,
     this.onAddIncome,
     this.onSetBudget,
-    this.onInvitePartner,
     this.onAddFirstPlan,
   });
 
@@ -107,23 +102,6 @@ class V3HomeDayOneBody extends ConsumerWidget {
           );
         },
       ),
-      // PROPOSED 1 (Phase 12): the invite stays as a line while no partner
-      // has joined; Phase 20 moves it to sign-up.
-      // NO-FRAME: Home day one with four steps (the frame has three).
-      if (!state.hasPartner)
-        V3DayOneStep(
-          key: stepInviteKey,
-          title: state.inviteTitle,
-          // d27 (V3.10h): the link is built, so the frame's words are true.
-          subtitle: 'A link or a QR. It’s your partner’s home too.',
-          onTap: () {
-            if (onInvitePartner != null) {
-              onInvitePartner!();
-              return;
-            }
-            unawaited(openV3PairingInvite(context, ref));
-          },
-        ),
     ];
 
     return Column(
@@ -135,7 +113,7 @@ class V3HomeDayOneBody extends ConsumerWidget {
         Semantics(
           sortKey: const OrdinalSortKey(1.5),
           child: Text(
-            stepsLine(steps.length),
+            subtitle,
             key: subtitleKey,
             style: V3Text.secondary.copyWith(color: V3Colors.graphite),
           ),
@@ -156,10 +134,6 @@ class V3HomeDayOneBody extends ConsumerWidget {
     );
   }
 
-  /// "Three steps, in any order." follows the real number of steps. Only
-  /// three has a frame; four (with the invite) is PROPOSED.
-  static String stepsLine(int count) => switch (count) {
-    4 => 'Four steps, in any order.',
-    _ => 'Three steps, in any order.',
-  };
+  /// Under the headline (Figma 692:48018).
+  static const String subtitle = 'Three steps, in any order.';
 }
