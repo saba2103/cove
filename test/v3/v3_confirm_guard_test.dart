@@ -51,6 +51,13 @@ final RegExp _dataFile = RegExp(
 
 /// `file::function::action` that run without a confirm, and why that is fine.
 const Map<String, String> _allow = {
+  // V3.20i: both run only after the typed DELETE confirm (the frame's
+  // pop-up, the other phone's confirm, or Delete only on this phone?).
+  'lib/v3/more/profile/delete_ask_flow.dart::wipeAndSignOut::signOut':
+      'The last step of a wipe already confirmed by typing DELETE.',
+  'lib/v3/more/profile/delete_ask_flow.dart::sendConfirmed::dbDelete':
+      'Takes this phone\'s own unsent answer back out of the outbox, so a '
+      'yes that never reached the relay never goes later.',
   'lib/v3/add/v3_add_again_spend_sheet.dart::_handleSave::deleteExpense':
       'Undo in the "spend added" toast: takes back what was just added.',
   'lib/v3/add/v3_add_spend_step2_sheet.dart::_attemptSave::deleteExpense':

@@ -1,26 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/shape/cove_shape.dart';
 import '../../core/theme/cove_tokens.dart';
 import '../../core/widgets/cove_card.dart';
 import '../../core/widgets/cove_pill_button.dart';
 import '../../core/widgets/cove_pill_input.dart';
-import '../../sync/providers/active_home_provider.dart';
-import '../../sync/providers/cove_sync_providers.dart';
-import '../auth/auth_controller.dart';
 import '../home/home_controller.dart';
 import '../../v3/documents/paper_file_store.dart' show wipeMoreFiles;
 import '../../sync/db/app_database.dart';
-import '../../v3/documents/documents_providers.dart'
-    show v3PaperFilesRootProvider;
 import '../../v3/more/more_files.dart' show MoreFilesRoot;
-import '../../v3/more/files/file_sync_providers.dart';
 import '../../v3/more/files/file_sync_service.dart';
 import '../../v3/more/files/file_transfers.dart';
+import '../../v3/more/profile/delete_ask_flow.dart' show deleteStepsProvider;
 import '../../core/storage/app_file_stores.dart';
 import '../../v3/home/v3_home_photo_controller.dart'
-    show V3HomePhotoNotifier, v3HomePhotoProvider;
+    show V3HomePhotoNotifier;
 
 class DeleteDataDialog extends ConsumerStatefulWidget {
   const DeleteDataDialog({super.key});
@@ -183,38 +177,13 @@ Future<InviteLinkBeforeWipe> cancelOpenInviteLinkBeforeWipe(
   }
 }
 
-/// Wipes this phone: every table, the paper and mood files, the keys, the
-/// active home, then signs out. Shared by [DeleteDataDialog] (v2) and the v3
-/// Delete everything sheet. Returns what the removal of stored copies did
-/// (`V3.18h`); the wipe happens whatever it says.
-Future<StoredFilesRemoval> purgeAllLocalData(WidgetRef ref) async {
-  // 0. The stored copies of files this phone uploaded (V3.18h).
-  final files = await deleteAllStoredFiles(
-    ref.read(appDatabaseProvider),
-    ref.read(fileSyncServiceProvider),
-  );
-
-  // 1. Every table and every file the app wrote (V3.9e).
-  await wipeThisPhoneData(
-    ref.read(appDatabaseProvider),
-    ref.read(v3PaperFilesRootProvider),
-    roots: ref.read(appFileRootsProvider),
-  );
-  ref.invalidate(v3HomePhotoProvider);
-
-  // 2. Wipe secure storage keys
-  try {
-    const storage = FlutterSecureStorage();
-    await storage.deleteAll();
-  } catch (_) {}
-
-  // 3. Clear active home
-  ref.read(activeHomeIdProvider.notifier).setActiveHome('');
-
-  // 4. Sign out
-  await ref.read(authProvider.notifier).signOut();
-  return files;
-}
+/// Wipes this phone: the stored copies of files it uploaded (`V3.18h`),
+/// every table, the paper and mood files, the keys, the active home, then
+/// signs out. Shared by [DeleteDataDialog] (v2) and the v3 Delete
+/// everything sheet ([deleteStepsProvider], `V3.20i`). Returns what the
+/// removal of stored copies did; the wipe happens whatever it says.
+Future<StoredFilesRemoval> purgeAllLocalData(WidgetRef ref) =>
+    ref.read(deleteStepsProvider).wipeAndSignOut();
 
 /// `V3.18h` item 6: before Delete everything, removes this phone's stored
 /// copies for every home on it. Copies it cannot reach are counted, not

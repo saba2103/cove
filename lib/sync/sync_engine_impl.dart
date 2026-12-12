@@ -16,6 +16,7 @@ import 'event_store.dart';
 import 'event_store_impl.dart';
 import 'key_management/home_key_store.dart';
 import 'local_state_store.dart';
+import 'delete_ask.dart';
 import 'share_gate.dart';
 import 'sync_engine.dart';
 import '../v3/time/time_data.dart';
@@ -204,10 +205,12 @@ class SyncEngineImpl implements SyncEngine {
 
   /// The event type as it may appear in a log line: Mood and Documents kinds
   /// are never named in logs (`V3.8a`, Phase 8 decision 4).
-  /// A privacy switch change (`V3.20g`) is never named either.
+  /// A privacy switch change (`V3.20g`) and an ask to delete everything
+  /// (`V3.20i`) are never named either.
   static String loggableEventType(String eventType) =>
       MoreEventTypes.all.contains(eventType) ||
-              eventType == ShareGate.settingChangedEvent
+              eventType == ShareGate.settingChangedEvent ||
+              DeleteAskEvents.all.contains(eventType)
           ? 'private'
           : eventType;
 

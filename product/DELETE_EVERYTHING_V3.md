@@ -1,0 +1,50 @@
+# Delete everything — the other phone confirms (V3.20i)
+
+Decision 6 (Saba): "Delete everything: the other phone confirms before it wipes." PROPOSED 1, 7 and 8 of Phase 20 are built as written and flagged for Saba.
+
+## Who sees what
+- **Alone** (no partner user id in `home_members`, or the partner left): as before. Cancel the open invite link (V3.11j), remove this phone's stored files (V3.18h), wipe tables and files, delete the keys, sign out.
+- **With a partner**: the frame's pop-up (692:13524) says "For both of you, on both phones. <name> has to say yes first. This can't be undone." Delete everything sends an ask and opens the waiting page. **Nothing is wiped until the other phone says yes.**
+- **The other phone** shows a confirm over whatever is open (and when opened from the notification). It asks you to type DELETE. **Delete everything** sends the yes, then wipes. **Keep it all** sends the no.
+- **Delete only on this phone** (a quiet link on the waiting page): the old behaviour, after one more confirm. Nothing is sent.
+- An ask lives **7 days**. After an hour the waiting page says the other phone may need the latest Cove (an older phone ignores the new kinds).
+
+## Events
+| Kind | Payload | Push |
+|---|---|---|
+| `home_delete_asked` | `{ask_id, asker_id}` | yes: "<name> asked to delete everything." Quiet hours and area switches don't hold it back. |
+| `home_delete_answered` | `{ask_id, yes}` | silent |
+| `home_delete_cancelled` | `{ask_id}` | silent |
+
+None of the three is named in a log line, the activity log, analytics or a crash report (`SyncEngineImpl.loggableEventType` gives `private`). `notify-partner` is changed and tested but **not deployed**.
+
+## Order, and a kill at each step
+The ask state is kept on the phone only (`DeleteAskStore`, shared preferences). Every step can run twice safely.
+- **Asker:** keep the ask, then queue it. If the app is killed in between, the next open queues it again (by ask id, never twice). If the ask is still waiting when the app opens, the app pulls first (5 s at most), so an answer that came while it was closed is read before Home shows.
+- **Other phone, yes:**
+  1. Mark "answering".
+  2. Remove the stored files.
+  3. Queue the yes, flush, and wait until the outbox row says the relay accepted it. If it never does, take the row back out, clear the mark and show "Couldn't reach Cove. Try again.": nothing is wiped.
+  4. Mark "relayed".
+  5. Wipe the tables and files, then delete the keys, then forget the ask, then sign out.
+
+  The answer is on the relay before the keys go, and the stored files are gone before that.
+- **Asker, on yes:**
+  1. Make sure its own ask is on the relay. When both asked, the other phone takes this ask as its yes.
+  2. Mark "relayed".
+  3. Remove the stored files, cancel the link, wipe, delete the keys, forget the ask, sign out.
+  4. Show the done page.
+- **Resuming:** a phone killed after "relayed" resumes the wipe without sending again, so it works offline. A phone killed between forgetting the ask and signing out has no key and no ask: it opens on the missing-key page, and nothing stale can wipe a later home.
+- **Both ask at once:** a phone that receives an ask while its own is waiting marks its own as yes. The earlier ask stands, the later one gets no confirm, and no answer is sent.
+
+## What stays on the server after a wipe (unchanged by this phase; Saba decides)
+- `homes`: the home's row stays.
+- `home_members`: both people stay members. Only Leave removes a row. Signing back in finds the home with no key, so the app shows the missing-key page.
+- `home_events`: every event stays. The payloads are encrypted, but the home id, author id, event kind and time are visible. That includes the three kinds above.
+- `event_deliveries`: the delivery rows stay.
+- `user_devices`: each phone's push token stays, so pushes for that home can still arrive.
+- `invite_links`: cancelled when reachable; otherwise it works until it expires.
+- `pairing_codes` / `pairing_requests`: these expire.
+- `cove-files` (Storage): each phone removes the copies it uploaded. Copies it could not reach stay, and the app says so.
+- `avatars` (Storage): the profile photo stays.
+- Supabase auth: the Google sign-in user stays, and its metadata keeps the display name.

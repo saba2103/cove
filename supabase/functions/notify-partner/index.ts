@@ -129,6 +129,11 @@ export const SILENT_SYNC_EVENTS = new Set([
   // V3.20g: a privacy switch change never pushes (redeploy needed; Saba does it)
   "share_setting_changed",
 
+  // V3.20i: the answer to an ask to delete everything, and its cancel, never
+  // push; the ask itself does (redeploy needed; Saba does it)
+  "home_delete_answered",
+  "home_delete_cancelled",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",
@@ -272,6 +277,9 @@ export function resolveNotificationContent(
       return { module: "home", title: "Cove • Home", body: `${actorName} joined ${homeName || "your Home"}!` };
     case "home_created":
       return { module: "home", title: "Cove • Home", body: `${actorName} created ${homeName || "a new Home"}` };
+    // V3.20i (PROPOSED 7): the ask to delete everything. Nothing else.
+    case "home_delete_asked":
+      return { module: "home", title: homeName || "Cove", body: `${actorName} asked to delete everything.` };
 
     // Savings
     case "saving_goal_reached":

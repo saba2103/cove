@@ -878,6 +878,17 @@ NotificationCopy? composeNotification(
       );
 
     // -------------------------------------------------------------------------
+    // DELETE EVERYTHING ASK (`V3.20i`, PROPOSED 7, words flagged)
+    // -------------------------------------------------------------------------
+    case 'home_delete_asked':
+      return composeDeleteAskNotification(
+        partnerName: partner,
+        homeName: ctx.homeName,
+        homeId: event.homeId,
+        eventId: event.id,
+      );
+
+    // -------------------------------------------------------------------------
     // NEVER SENT (§3)
     // -------------------------------------------------------------------------
     default:
@@ -941,6 +952,29 @@ NotificationCopy? composeTimeAskNotification({
     eventId: eventId,
     homeId: homeId,
     eventType: eventType,
+  );
+}
+
+/// The ask to delete everything (`V3.20i`, PROPOSED 7): "Ancy asked to
+/// delete everything." Nothing from the payload is shown.
+NotificationCopy composeDeleteAskNotification({
+  required String partnerName,
+  String homeName = 'Home',
+  String homeId = '',
+  String eventId = '',
+}) {
+  final who = partnerName.trim().isNotEmpty
+      ? partnerName.trim()
+      : 'Your partner';
+  final cleanHome = homeName.trim().isNotEmpty ? homeName.trim() : 'Home';
+  return NotificationCopy(
+    title: cleanHome,
+    body: '$who asked to delete everything.',
+    groupKey: NotificationModule.home,
+    partnerName: partnerName,
+    eventId: eventId,
+    homeId: homeId,
+    eventType: 'home_delete_asked',
   );
 }
 

@@ -11,6 +11,7 @@ import '../../v3/shell/v3_shell_flag.dart';
 import '../app_shell.dart';
 import '../home/missing_home_key_screen.dart';
 import '../home/onboarding_choice_screen.dart';
+import '../../v3/more/profile/v3_delete_ask_pages.dart' show V3DeleteAskHost;
 import 'auth_controller.dart';
 import 'sign_in_screen.dart';
 
@@ -89,6 +90,13 @@ class AuthGate extends ConsumerWidget {
                 if (!hasKey) {
                   return const MissingHomeKeyScreen(
                     key: ValueKey('missing_home_key'),
+                  );
+                }
+                // V3.20i: an ask to delete everything is read before Home.
+                if (ref.watch(v3ShellProvider)) {
+                  return const V3DeleteAskHost(
+                    key: ValueKey('app_shell_v3'),
+                    child: AppShell(key: ValueKey('app_shell')),
                   );
                 }
                 return const AppShell(key: ValueKey('app_shell'));

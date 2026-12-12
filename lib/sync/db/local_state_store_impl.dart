@@ -22,6 +22,7 @@ import '../../v3/more/more_files.dart';
 import '../../v3/more/more_projection.dart';
 import '../../v3/home/home_photo_store.dart';
 import '../local_state_store.dart';
+import '../delete_ask.dart';
 import '../share_gate.dart';
 import 'app_database.dart';
 
@@ -32,6 +33,9 @@ class LocalStateStoreImpl implements LocalStateStore {
   /// Where a received Home photo goes (`V3.10d`). Null: the events are
   /// recorded and ignored, as on a v21 phone.
   final HomePhotoStore? homePhotoStore;
+
+  /// Where an ask to delete everything is kept (`V3.20i`).
+  final DeleteAskStore? deleteAskStore;
 
   /// Where paper files and mood attachments live (`V3.18c`): a `file_removed`
   /// deletes the bytes here after the commit. Null (tests, web): only the
@@ -47,6 +51,7 @@ class LocalStateStoreImpl implements LocalStateStore {
     this.storage = const FlutterSecureStorage(),
     this.homePhotoStore,
     this.moreFilesRoot,
+    this.deleteAskStore,
   });
 
   @override
@@ -164,6 +169,8 @@ class LocalStateStoreImpl implements LocalStateStore {
         ...HomePhotoEventTypes.all,
         // Nor does a privacy switch change (`V3.20g`).
         ShareGate.settingChangedEvent,
+        // Nor an ask to delete everything (`V3.20i`).
+        ...DeleteAskEvents.all,
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -3031,6 +3038,18 @@ class LocalStateStoreImpl implements LocalStateStore {
             postCommit = () =>
                 PartnerShareStates.record(authorId, kind, on, timestamp);
           }
+          break;
+
+        // --- DELETE EVERYTHING ASKS (`V3.20i`) ---
+        case DeleteAskEvents.asked:
+        case DeleteAskEvents.answered:
+        case DeleteAskEvents.cancelled:
+          postCommit = () => (deleteAskStore ?? DeleteAskStore.shared).apply(
+            eventType: eventType,
+            payload: payload,
+            authorId: authorId,
+            at: timestamp,
+          );
           break;
 
         default:

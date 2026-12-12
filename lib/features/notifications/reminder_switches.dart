@@ -93,7 +93,9 @@ class ReminderSwitches {
 /// through whatever the area switches and quiet hours say (Figma `692:47252`,
 /// "Asks from Ancy always come through.").
 bool isAlwaysThroughEventType(String eventType) =>
-    eventType.startsWith('time_ask_');
+    eventType.startsWith('time_ask_') ||
+    // V3.20i: an ask to delete everything is never held back.
+    eventType == 'home_delete_asked';
 
 class ReminderSwitchesNotifier extends Notifier<ReminderSwitches> {
   @override

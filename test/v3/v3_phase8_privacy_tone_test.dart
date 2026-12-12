@@ -53,6 +53,9 @@ const _allowedLiterals = <String>{
   // V3.15b: the Habits Together cards (692:41137), Saba decides.
   'lib/v3/time/habits/v3_habits_page.dart|every habit kept',
   'lib/v3/more/mood/mood_insights.dart|\$levelWords Every habit kept.',
+  // V3.20i: the prompt's own "<name> kept it all." (Phase 20 PROPOSED 1),
+  // Saba decides.
+  'lib/v3/more/profile/v3_delete_ask_pages.dart|\$name kept it all',
 };
 
 /// Allowed after Phase 8, outside its folders (so not seen by the folder

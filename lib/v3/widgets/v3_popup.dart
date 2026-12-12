@@ -403,7 +403,8 @@ class _V3ConfirmPopupState extends State<V3ConfirmPopup> {
       key: widget.yesKey ?? V3ConfirmPopup.defaultYesKey,
       label: widget.yesLabel,
       expand: true,
-      autofocus: true,
+      // V3.20i: with a word to type, focus lands on the field instead.
+      autofocus: widget.requireTyped == null,
       disabledOpacity: V3ConfirmPopup.disabledOpacity,
       onPressed: yesEnabled ? _yes : null,
     );
@@ -504,34 +505,41 @@ class _V3ConfirmPopupState extends State<V3ConfirmPopup> {
           ],
           if (widget.requireTyped != null) ...[
             const SizedBox(height: V3Space.md),
-            Text(
-              'TYPE ${widget.requireTyped} TO CONFIRM',
-              style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+            // V3.20i: the field carries the words as its label.
+            ExcludeSemantics(
+              child: Text(
+                'TYPE ${widget.requireTyped} TO CONFIRM',
+                style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+              ),
             ),
-            TextField(
-              key: widget.typedFieldKey ?? V3ConfirmPopup.defaultTypedKey,
-              controller: _typed,
-              autocorrect: false,
-              enableSuggestions: false,
-              textCapitalization: TextCapitalization.characters,
-              inputFormatters: [UpperCaseTextFormatter()],
-              style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
-              cursorColor: V3Colors.ink,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: widget.requireTyped,
-                hintStyle: V3Text.rowTitle.copyWith(color: V3Colors.midText),
-                semanticCounterText: '',
-                isDense: true,
-                // A 48 tap target (Android guideline); the frame's field is 41.
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: V3Space.md,
-                ),
-                enabledBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: V3Colors.midMark),
-                ),
-                focusedBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: V3Colors.ink),
+            Semantics(
+              label: 'Type ${widget.requireTyped} to confirm',
+              child: TextField(
+                key: widget.typedFieldKey ?? V3ConfirmPopup.defaultTypedKey,
+                controller: _typed,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [UpperCaseTextFormatter()],
+                style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+                cursorColor: V3Colors.ink,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: widget.requireTyped,
+                  hintStyle: V3Text.rowTitle.copyWith(color: V3Colors.midText),
+                  semanticCounterText: '',
+                  isDense: true,
+                  // A 48 tap target (Android guideline); the frame's field is 41.
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: V3Space.md,
+                  ),
+                  enabledBorder: const UnderlineInputBorder(
+                    borderSide: BorderSide(color: V3Colors.midMark),
+                  ),
+                  focusedBorder: const UnderlineInputBorder(
+                    borderSide: BorderSide(color: V3Colors.ink),
+                  ),
                 ),
               ),
             ),

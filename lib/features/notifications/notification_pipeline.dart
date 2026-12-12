@@ -546,6 +546,9 @@ class NotificationPipeline {
     'file_received',
     // V3.20g: a privacy switch change never notifies (redeploy needed).
     'share_setting_changed',
+    // V3.20i: the answer to an ask to delete everything, and its cancel.
+    'home_delete_answered',
+    'home_delete_cancelled',
   };
 
   final AppDatabase? database;

@@ -1074,6 +1074,9 @@ void main() {
         // Phase 8: the Mood insights frame's own "Every habit kept"
         // (486:33348; V3.8f). Habits, not money.
         'lib/v3/more/mood/mood_insights.dart|kept',
+        // V3.20i: the prompt's own "<name> kept it all." for the asker
+        // after a no (Phase 20 PROPOSED 1). Saba decides. Not money.
+        'lib/v3/more/profile/v3_delete_ask_pages.dart|kept',
       };
       final hits = <String>[];
       final files = [

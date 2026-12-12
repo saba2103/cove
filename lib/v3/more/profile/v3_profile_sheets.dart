@@ -22,6 +22,9 @@ import '../../../features/profile/partner_profile_controller.dart';
 import '../../../features/profile/user_profile_controller.dart';
 import '../../home/v3_home_actions.dart' show openV3PairingInvite;
 import '../files/file_sync_service.dart' show StoredFilesRemoval;
+import 'delete_ask_flow.dart';
+import 'v3_delete_ask_pages.dart'
+    show V3DeleteAskConfirm, V3DeleteAskCopy, V3DeleteAskWaitingPage;
 import '../../../sync/providers/active_home_provider.dart';
 import '../../add/v3_inline_mono_text.dart';
 import '../../home/v3_home_data.dart';
@@ -626,13 +629,21 @@ class V3FilesLeftPopup extends StatelessWidget {
 // --- Delete everything --------------------------------------------------------------
 
 /// "Delete everything?" (Figma 692:13524, a pop-up): type DELETE, the burnt
-/// button stays at 40% until you do. Keeps the v2 wipe. No Undo.
-// PROPOSED (Phase 14 PROPOSED 3, tracker f04): the frame's line ("For both
-// of you, on both phones.") is not what the wipe does; it keeps V3.11j's
-// words about this phone and the other phone keeping the home.
+/// button stays at 40% until you do. No Undo.
+///
+/// `V3.20i` (decision 6, PROPOSED 1): with a partner, the frame's line plus
+/// "Ancy has to say yes first.", and Delete everything sends the ask and
+/// opens the waiting page; nothing is wiped until the other phone says yes.
+/// Alone (no partner, or the partner left) it wipes this phone as before,
+/// with V3.11j's words (Delete only on this phone has the same steps).
+// PROPOSED (Phase 14 PROPOSED 3, tracker f04): alone, the frame's line ("For
+// both of you, on both phones.") is not what the wipe does; it keeps V3.11j's
+// words about this phone.
 class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_delete_everything');
-  static const ValueKey<String> fieldKey = ValueKey('v3_delete_everything_word');
+  static const ValueKey<String> fieldKey = ValueKey(
+    'v3_delete_everything_word',
+  );
   static const ValueKey<String> deleteKey = ValueKey('v3_delete_everything_go');
   static const ValueKey<String> keepKey = ValueKey('v3_delete_everything_keep');
   static const ValueKey<String> doneKey = ValueKey('v3_delete_everything_done');
@@ -661,12 +672,22 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   /// Cancels that link before the wipe (V3.11j); tests replace it.
   final Future<InviteLinkBeforeWipe> Function(WidgetRef ref) cancelLink;
 
+  /// With a partner: sends the ask (`V3.20i`); tests replace it.
+  final Future<void> Function(WidgetRef ref) onAsk;
+
   const V3DeleteEverythingSheet({
     super.key,
     this.onDelete = purgeAllLocalData,
     this.hasOpenLink = _hasOpenLink,
     this.cancelLink = _cancelLink,
+    this.onAsk = _ask,
   });
+
+  static Future<void> _ask(WidgetRef ref) => DeleteAskFlow.ask(
+    askerId: ref.read(deleteAskViewerIdProvider),
+    transport: ref.read(deleteAskTransportProvider),
+    store: ref.read(deleteAskStoreProvider),
+  );
 
   static Future<bool> _hasOpenLink(WidgetRef ref) async {
     try {
@@ -692,11 +713,23 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   /// The frame's name line.
   static const String title = 'Every spend, bill, plan and paper';
 
-  static Future<void> show(BuildContext context) => V3Popup.show<void>(
-    context: context,
-    barrierLabel: 'Keep it all',
-    builder: (_) => const V3DeleteEverythingSheet(),
-  );
+  /// Opens the pop-up; with an ask already out, the waiting page, and with
+  /// the other phone's ask here, its confirm (`V3.20i`).
+  static Future<void> show(BuildContext context) async {
+    final state = await ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(deleteAskStoreProvider).load();
+    if (!context.mounted) return;
+    final theirs = state.theirs;
+    if (state.mine != null) return V3DeleteAskWaitingPage.show(context);
+    if (theirs != null) return V3DeleteAskConfirm.show(context, theirs);
+    return V3Popup.show<void>(
+      context: context,
+      barrierLabel: 'Keep it all',
+      builder: (_) => const V3DeleteEverythingSheet(),
+    );
+  }
 
   @override
   ConsumerState<V3DeleteEverythingSheet> createState() =>
@@ -707,6 +740,7 @@ class _V3DeleteEverythingSheetState
     extends ConsumerState<V3DeleteEverythingSheet> {
   bool _deleting = false;
   bool _openLink = false;
+  bool _withPartner = false;
   bool _linkMayWork = false;
   bool _filesLeft = false;
 
@@ -723,9 +757,18 @@ class _V3DeleteEverythingSheetState
 
   // V3.11j: the open invite link is cancelled first, then the wipe runs. A
   // failed cancel never blocks the wipe, and the pop-up then says so.
+  // V3.20i: ask, and wait. Nothing is wiped here.
+  Future<void> _askAndWait(NavigatorState nav) async {
+    await widget.onAsk(ref);
+    if (!mounted || !nav.mounted) return;
+    nav.pop();
+    unawaited(V3DeleteAskWaitingPage.show(nav.context));
+  }
+
   Future<void> _delete() async {
     setState(() => _deleting = true);
     final nav = Navigator.of(context);
+    if (_withPartner) return _askAndWait(nav);
     final link = await widget.cancelLink(ref);
     final files = await widget.onDelete(ref);
     if (!mounted) return;
@@ -777,21 +820,29 @@ class _V3DeleteEverythingSheetState
       );
     }
     final partner = ref.watch(partnerProfileProvider).displayName.trim();
-    final lines = [
-      // V3.10d, plural since V3.11d: the Home photos named on both lines
-      // (NO-FRAME wording, Ancy to confirm). Delete everything never asks the
-      // other phone to delete.
-      'This wipes what Cove keeps on this phone: your records, the Home '
-          'photos, papers and their files, mood entries with their photos and '
-          'voice notes, and keys. Then it signs you out.',
-      if (partner.isNotEmpty)
-        "$partner's phone keeps the home, its history and the Home photos."
-      else
-        "Your partner's phone, if connected, keeps the home, its history and "
-            'the Home photos.',
-      if (_openLink) V3DeleteEverythingSheet.openLinkLine,
-      'This cannot be undone.',
-    ];
+    _withPartner = ref.watch(deleteAskPartnerIdProvider).isNotEmpty;
+    final lines = _withPartner
+        ? [
+            V3DeleteAskCopy.popupLine(
+              partner.isEmpty ? 'Your partner' : partner,
+            ),
+            if (_openLink) V3DeleteEverythingSheet.openLinkLine,
+          ]
+        : [
+            // V3.10d, plural since V3.11d: the Home photos named on both lines
+            // (NO-FRAME wording, Ancy to confirm). Alone, nothing goes to
+            // the other phone (V3.20i).
+            'This wipes what Cove keeps on this phone: your records, the Home '
+                'photos, papers and their files, mood entries with their photos and '
+                'voice notes, and keys. Then it signs you out.',
+            if (partner.isNotEmpty)
+              "$partner's phone keeps the home, its history and the Home photos."
+            else
+              "Your partner's phone, if connected, keeps the home, its history and "
+                  'the Home photos.',
+            if (_openLink) V3DeleteEverythingSheet.openLinkLine,
+            'This cannot be undone.',
+          ];
     return V3ConfirmPopup(
       key: V3DeleteEverythingSheet.sheetKey,
       question: 'Delete everything?',

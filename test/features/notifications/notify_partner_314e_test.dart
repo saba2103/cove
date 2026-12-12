@@ -563,6 +563,8 @@ const silentEventsToCheck = [
   "routine_block_added",
   "roadmap_item_added",
   "checkin_reminder_updated",
+  "home_delete_answered",
+  "home_delete_cancelled",
 ];
 
 const silentResults: Record<string, any> = {};
@@ -586,7 +588,14 @@ for (const evType of silentEventsToCheck) {
   silentResults[evType] = await resp.json();
 }
 
+// V3.20i: the ask to delete everything notifies, with its words only.
+const deleteAsk = {
+  silent: currentMod.isSilentEventType("home_delete_asked"),
+  content: currentMod.resolveNotificationContent("home_delete_asked", "Ancy", "Cove"),
+};
+
 writeFileSync("./result.json", JSON.stringify({
+  deleteAsk,
   unitComparisons,
   activeJson,
   silentResults,
@@ -697,6 +706,16 @@ writeFileSync("./result.json", JSON.stringify({
         (msgOldPhone['android'] as Map<String, dynamic>)['collapse_key'],
         'home-indiranagar_expenses',
       );
+
+      // V3.20i: the ask notifies; its answer and cancel are silent (below).
+      expect(output['deleteAsk'], {
+        'silent': false,
+        'content': {
+          'module': 'home',
+          'title': 'Cove',
+          'body': 'Ancy asked to delete everything.',
+        },
+      });
 
       // 4. Verify server-side silent filter applies to both (ignores silent events).
       final silentResults = output['silentResults'] as Map<String, dynamic>;
