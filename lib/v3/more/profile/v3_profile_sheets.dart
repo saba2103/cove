@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/auth/auth_controller.dart';
 import '../../../features/home/home_controller.dart';
@@ -19,7 +23,11 @@ import '../../../features/profile/user_profile_controller.dart';
 import '../../home/v3_home_actions.dart' show openV3PairingInvite;
 import '../files/file_sync_service.dart' show StoredFilesRemoval;
 import '../../../sync/providers/active_home_provider.dart';
-import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
+import '../../add/v3_inline_mono_text.dart';
+import '../../home/v3_home_data.dart';
+import '../../income/v3_income_pickers.dart'
+    show V3IncomeDatePickerSheet, V3IncomeUnderlineTextField;
+import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
@@ -90,19 +98,94 @@ class V3ProfileConfirmSheet extends StatelessWidget {
   );
 }
 
-// --- Your profile ---------------------------------------------------------------
+// --- Edit profile ---------------------------------------------------------------
 
-/// NO-FRAME: Edit profile sheet (Profile and settings › Your profile): photo,
-/// name, and the account it signs in with.
+/// The birthday Edit profile keeps (change 37): day and month only, on this
+/// phone. NO-FRAME store: Cove had no birthday before V3.20e. Nothing sends
+/// the partner's reminder yet (reported for Saba, V3.20e).
+class V3ProfileBirthday {
+  const V3ProfileBirthday._();
+
+  static String _key(String userId) => 'cove_user_birthday_$userId';
+
+  /// A leap year, so 29 Feb is kept.
+  static const int year = 2000;
+
+  static Future<DateTime?> read(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key(userId));
+    if (raw == null) return null;
+    final parts = raw.split('-');
+    if (parts.length != 2) return null;
+    final m = int.tryParse(parts[0]);
+    final d = int.tryParse(parts[1]);
+    if (m == null || d == null) return null;
+    return DateTime(year, m, d);
+  }
+
+  static Future<void> write(String userId, DateTime? day) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (day == null) {
+      await prefs.remove(_key(userId));
+      return;
+    }
+    final mm = day.month.toString().padLeft(2, '0');
+    final dd = day.day.toString().padLeft(2, '0');
+    await prefs.setString(_key(userId), '$mm-$dd');
+  }
+
+  /// "14 Mar".
+  static String label(DateTime day) => DateFormat('d MMM').format(day);
+}
+
+enum _PhotoPick { take, pick, remove }
+
+/// "Edit profile" (change 37, Figma 692:13442; prototype `wave7.js` §5
+/// `SHEETS.editProfile`): opened from the photo or the name on Profile. The
+/// photo with Change photo, Name, Birthday, Save changes. The frame's Phone
+/// field is left out: Cove keeps no phone number (sign-in is Google,
+/// PROPOSED 9).
 class V3EditProfileSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_edit_profile_sheet');
   static const ValueKey<String> nameKey = ValueKey('v3_edit_profile_name');
-  static const ValueKey<String> takeKey = ValueKey('v3_edit_profile_take');
-  static const ValueKey<String> pickKey = ValueKey('v3_edit_profile_pick');
-  static const ValueKey<String> removeKey = ValueKey('v3_edit_profile_remove');
+  static const ValueKey<String> changePhotoKey = ValueKey(
+    'v3_edit_profile_change_photo',
+  );
+  static const ValueKey<String> birthdayKey = ValueKey(
+    'v3_edit_profile_birthday',
+  );
+  static const ValueKey<String> reminderLineKey = ValueKey(
+    'v3_edit_profile_reminder_line',
+  );
   static const ValueKey<String> saveKey = ValueKey('v3_edit_profile_save');
+  static const ValueKey<String> backKey = ValueKey('v3_edit_profile_back');
 
-  const V3EditProfileSheet({super.key});
+  /// The photo picker's rows (existing words from the v3 Edit profile).
+  static const String takeLabel = 'Take a photo';
+  static const String pickLabel = 'Pick a photo';
+  static const String removeLabel = 'Remove photo';
+
+  /// "Ancy sees your name and photo."; with no partner, About you's line.
+  static String seesLine(String partner) => partner.isEmpty
+      ? 'Your partner sees your name and photo.'
+      : '$partner sees your name and photo.';
+
+  /// "Cove reminds Ancy a week before your birthday."; none with no partner.
+  static String? reminderLine(String partner) => partner.isEmpty
+      ? null
+      : 'Cove reminds $partner a week before your birthday.';
+
+  /// Reads today's birthday; tests replace it.
+  final Future<DateTime?> Function(String userId) readBirthday;
+
+  /// Saves the birthday; tests replace it.
+  final Future<void> Function(String userId, DateTime? day) writeBirthday;
+
+  const V3EditProfileSheet({
+    super.key,
+    this.readBirthday = V3ProfileBirthday.read,
+    this.writeBirthday = V3ProfileBirthday.write,
+  });
 
   static Future<void> show(BuildContext context) async {
     final saved = await V3Sheet.show<bool>(
@@ -110,7 +193,7 @@ class V3EditProfileSheet extends ConsumerStatefulWidget {
       barrierLabel: 'Close',
       builder: (_) => const V3EditProfileSheet(),
     );
-    if (saved == true && context.mounted) _toast(context, 'Saved');
+    if (saved == true && context.mounted) _toast(context, 'Saved changes');
   }
 
   @override
@@ -119,17 +202,37 @@ class V3EditProfileSheet extends ConsumerStatefulWidget {
 
 class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
   late final UserProfileState _initial = ref.read(userProfileProvider);
+  late final String _userId =
+      ref.read(v3HomeHeaderProvider).currentUserId ?? '';
   late final TextEditingController _name = TextEditingController(
     text: _initial.displayName,
   );
   final FocusNode _focus = FocusNode();
   late String? _photo = _initial.avatarUrl;
+  DateTime? _birthdayAtOpen;
+  DateTime? _birthday;
   bool _busy = false;
   String? _error;
 
+  final GlobalKey<V3DiscardGuardState> _guard =
+      GlobalKey<V3DiscardGuardState>();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadBirthday());
+  }
+
+  Future<void> _loadBirthday() async {
+    final day = await widget.readBirthday(_userId);
+    if (!mounted || day == null) return;
+    setState(() => _birthdayAtOpen = _birthday = day);
+  }
+
   bool get _changed =>
       _name.text.trim() != _initial.displayName.trim() ||
-      _photo != _initial.avatarUrl;
+      _photo != _initial.avatarUrl ||
+      _birthday != _birthdayAtOpen;
 
   @override
   void dispose() {
@@ -138,13 +241,51 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
     super.dispose();
   }
 
-  final GlobalKey<V3DiscardGuardState> _guard =
-      GlobalKey<V3DiscardGuardState>();
-
   Future<void> _close() async =>
       _guard.currentState?.requestClose<bool>(false);
 
-  Future<void> _pick(ImageSource source) async {
+  bool get _hasPhoto => _photo != null && _photo!.isNotEmpty;
+
+  Future<void> _changePhoto() async {
+    final picked = await V3Picker.show<_PhotoPick>(
+      context,
+      builder: (ctx) => V3Picker(
+        label: 'Change photo',
+        rule: false,
+        chooser: V3PickerRows<_PhotoPick>(
+          options: [
+            if (!kIsWeb)
+              const V3PickerOption(
+                _PhotoPick.take,
+                V3EditProfileSheet.takeLabel,
+              ),
+            const V3PickerOption(
+              _PhotoPick.pick,
+              V3EditProfileSheet.pickLabel,
+            ),
+            if (_hasPhoto)
+              const V3PickerOption(
+                _PhotoPick.remove,
+                V3EditProfileSheet.removeLabel,
+              ),
+          ],
+          isPicked: (_) => false,
+          onPick: (v) => Navigator.of(ctx).pop(V3Picked(v)),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    switch (picked.value) {
+      case _PhotoPick.take:
+        await _upload(ImageSource.camera);
+      case _PhotoPick.pick:
+        await _upload(ImageSource.gallery);
+      case _PhotoPick.remove:
+        setState(() => _photo = null);
+    }
+  }
+
+  Future<void> _upload(ImageSource source) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -159,26 +300,50 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
     }
   }
 
+  Future<void> _pickBirthday() async {
+    final now = clock.now();
+    final b = _birthday;
+    final picked = await V3IncomeDatePickerSheet.show(
+      context: context,
+      title: 'Birthday',
+      initialDate: b == null ? now : DateTime(now.year, b.month, b.day),
+      today: now,
+    );
+    if (picked == null || !mounted) return;
+    setState(
+      () => _birthday = DateTime(
+        V3ProfileBirthday.year,
+        picked.month,
+        picked.day,
+      ),
+    );
+  }
+
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Add your name first');
+      // The prototype's `pfSave` words.
+      setState(() => _error = 'Add your name');
       return;
     }
     setState(() => _busy = true);
+    if (_birthday != _birthdayAtOpen) {
+      await widget.writeBirthday(_userId, _birthday);
+    }
     await ref
         .read(userProfileProvider.notifier)
         .saveProfile(
           displayName: name,
           avatarUrl: _photo,
-          useInitials: _photo == null || _photo!.isEmpty,
+          useInitials: !_hasPhoto,
         );
     if (mounted) Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final email = _initial.email;
+    final partner =
+        ref.watch(v3HomeHeaderProvider).partner?.name.trim() ?? '';
     final person = V3AvatarPerson(
       name: _name.text.trim().isEmpty ? _initial.displayName : _name.text,
       avatarUrl: _photo,
@@ -187,55 +352,55 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
       key: _guard,
       isChanged: () => _changed,
       onClose: () => Navigator.of(context).pop(false),
-      child: _buildSheet(person, email),
+      child: _buildSheet(person, partner),
     );
   }
 
-  Widget _buildSheet(V3AvatarPerson person, String email) {
+  Widget _buildSheet(V3AvatarPerson person, String partner) {
+    final reminder = V3EditProfileSheet.reminderLine(partner);
+    final birthday = _birthday;
     return V3Sheet(
       key: V3EditProfileSheet.sheetKey,
-      title: 'Your profile',
+      semanticLabel: 'Edit profile',
       onDismiss: _close,
+      topBar: Align(
+        alignment: Alignment.centerLeft,
+        child: V3SavingBackButton(
+          key: V3EditProfileSheet.backKey,
+          onTap: () => unawaited(_close()),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              V3ProfilePhoto(person: person),
-              const SizedBox(width: V3Space.md),
-              Expanded(
-                child: Wrap(
-                  spacing: V3Space.xs,
-                  runSpacing: V3Space.xs,
-                  children: [
-                    if (!kIsWeb)
-                      V3Button.quiet(
-                        key: V3EditProfileSheet.takeKey,
-                        label: 'Take a photo',
-                        onPressed: _busy
-                            ? null
-                            : () => unawaited(_pick(ImageSource.camera)),
-                      ),
-                    V3Button.quiet(
-                      key: V3EditProfileSheet.pickKey,
-                      label: 'Pick a photo',
-                      onPressed: _busy
-                          ? null
-                          : () => unawaited(_pick(ImageSource.gallery)),
-                    ),
-                    if (_photo != null && _photo!.isNotEmpty)
-                      V3Button.quiet(
-                        key: V3EditProfileSheet.removeKey,
-                        label: 'Remove photo',
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() => _photo = null),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          Semantics(
+            header: true,
+            child: Text(
+              'Edit profile',
+              style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+            ),
+          ),
+          const SizedBox(height: V3Space.xs),
+          Text(
+            V3EditProfileSheet.seesLine(partner),
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.lg),
+          Center(
+            child: V3ProfilePhoto(
+              person: person,
+              dimension: V3ProfilePhoto.bigSize,
+              showPencil: true,
+            ),
+          ),
+          const SizedBox(height: V3Space.sm),
+          Center(
+            child: V3Button.secondary(
+              key: V3EditProfileSheet.changePhotoKey,
+              label: 'Change photo',
+              onPressed: _busy ? null : () => unawaited(_changePhoto()),
+            ),
           ),
           const SizedBox(height: V3Space.lg),
           V3IncomeUnderlineTextField(
@@ -247,25 +412,107 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
             focusNode: _focus,
             onChanged: (_) => setState(() => _error = null),
           ),
-          if (email.isNotEmpty) ...[
-            const SizedBox(height: V3Space.md),
+          const SizedBox(height: V3Space.md),
+          _BirthdayField(
+            key: V3EditProfileSheet.birthdayKey,
+            value: birthday == null ? null : V3ProfileBirthday.label(birthday),
+            onTap: _busy ? null : () => unawaited(_pickBirthday()),
+          ),
+          if (reminder != null) ...[
+            const SizedBox(height: V3Space.xs),
             Text(
-              'Signed in as $email',
-              style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+              reminder,
+              key: V3EditProfileSheet.reminderLineKey,
+              style: V3Text.small.copyWith(color: V3Colors.graphite),
             ),
           ],
           if (_error != null) ...[
             const SizedBox(height: V3Space.sm),
             Text(_error!, style: V3Text.secondary.copyWith(color: V3Colors.burnt)),
           ],
-          const SizedBox(height: V3Space.pageMargin),
+          const SizedBox(height: V3Space.lg),
           V3Button.primary(
             key: V3EditProfileSheet.saveKey,
-            label: 'Save',
+            label: 'Save changes',
             expand: true,
             onPressed: _busy || !_changed ? null : () => unawaited(_save()),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// BIRTHDAY, the day and month, a pencil, an ink rule (692:13442); one
+/// button. Empty: "Add your birthday" (PROPOSED, NO-FRAME wording).
+class _BirthdayField extends StatelessWidget {
+  final String? value;
+  final VoidCallback? onTap;
+
+  const _BirthdayField({super.key, required this.value, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = value ?? 'Add your birthday';
+    // The Name field's look (V3IncomeUnderlineTextField): Bold 20 at 500.
+    final valueStyle = V3Text.planTitle.copyWith(
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0.0,
+      color: value == null ? V3Colors.midText : V3Colors.ink,
+    );
+    return Semantics(
+      button: true,
+      label: 'Birthday. $shown',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: V3Size.minTapTarget),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: V3Colors.ink, width: V3Size.hairline),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: V3Space.sheetTopPadding),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'BIRTHDAY',
+                    style: V3Text.tinyCaps.copyWith(color: V3Colors.graphite),
+                  ),
+                  const SizedBox(height: V3Space.xs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: V3InlineMonoText(
+                          text: shown,
+                          proseStyle: valueStyle,
+                          monoStyle: valueStyle.copyWith(
+                            fontFamily: V3Text.monoFamily,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: V3Space.sheetTopPadding),
+                      V3Icons.of(
+                        V3IconKey.edit,
+                        size: V3Size.addHeaderChevron,
+                        color: V3Colors.ink,
+                        excludeFromSemantics: true,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

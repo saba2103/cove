@@ -3,12 +3,15 @@ import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/notifications/notification_controller.dart';
 import 'package:cove/features/notifications/notification_models.dart';
 import 'package:cove/features/profile/preferences_controller.dart';
+import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
+import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_pages.dart';
+import 'package:cove/v3/more/profile/v3_profile_sheets.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -50,6 +53,34 @@ class ProfileTestNotifPrefs extends NotificationPreferencesNotifier {
   }
 }
 
+/// Saba's own profile, no photo, held in memory; [saved] logs each save.
+class ProfileTestUser extends UserProfileNotifier {
+  final List<String> saved;
+  final String? photo;
+  ProfileTestUser({List<String>? saved, this.photo}) : saved = saved ?? [];
+
+  @override
+  UserProfileState build() => UserProfileState(
+    displayName: 'Saba',
+    avatarUrl: photo,
+    email: 'saba@example.com',
+  );
+
+  @override
+  Future<void> saveProfile({
+    required String displayName,
+    String? avatarUrl,
+    required bool useInitials,
+  }) async {
+    saved.add('$displayName|${avatarUrl ?? '-'}|$useInitials');
+    state = UserProfileState(
+      displayName: displayName,
+      avatarUrl: avatarUrl,
+      email: state.email,
+    );
+  }
+}
+
 class _Inr extends CurrencyNotifier {
   @override
   CurrencyOption build() =>
@@ -72,6 +103,7 @@ List<Override> profileOverrides({
   int homes = 1,
   bool loading = false,
   bool showUnshipped = true,
+  ProfileTestUser Function()? user,
   NotificationPreferences notif = const NotificationPreferences(),
   DriveBackupState backup = const DriveBackupState(
     isLoaded: true,
@@ -103,7 +135,12 @@ List<Override> profileOverrides({
   currencyPreferenceProvider.overrideWith(_Inr.new),
   driveBackupProvider.overrideWith(() => ProfileTestBackup(backup)),
   v3MoreShowUnshippedProvider.overrideWithValue(showUnshipped),
+  if (user != null) userProfileProvider.overrideWith(user),
 ];
+
+/// A birthday for the Edit profile goldens (placeholder, 14 Mar).
+Future<DateTime?> profileTestBirthday(String _) async => DateTime(2000, 3, 14);
+Future<void> profileTestWriteBirthday(String _, DateTime? _) async {}
 
 /// Profile and settings (`V3.8i`, Figma `486:11950`) and its unframed pages,
 /// at 393 and 320, 1x and 2x.
@@ -117,9 +154,9 @@ void main() {
 
   const widths = [Size(393, 852), Size(320, 700)];
   final cases = <String, (Widget, List<Override> Function())>{
-    // 486:11950
+    // 692:13188
     'v3_profile': (const V3ProfilePage(), profileOverrides),
-    // No frame: nobody invited yet.
+    // 692:13188 with nobody invited yet.
     'v3_profile_day_one': (
       const V3ProfilePage(),
       () => profileOverrides(partner: null),
@@ -134,6 +171,23 @@ void main() {
       ),
     ),
     'v3_profile_backup': (const V3BackupPage(), profileOverrides),
+    // 692:13442 (V3.20e), with and without a partner.
+    'v3_profile_edit': (
+      const V3EditProfileSheet(
+        readBirthday: profileTestBirthday,
+        writeBirthday: profileTestWriteBirthday,
+      ),
+      () => profileOverrides(user: ProfileTestUser.new),
+    ),
+    'v3_profile_edit_no_partner': (
+      const V3EditProfileSheet(
+        readBirthday: profileTestBirthday,
+        writeBirthday: profileTestWriteBirthday,
+      ),
+      () => profileOverrides(partner: null, user: ProfileTestUser.new),
+    ),
+    // NO-FRAME until V3.20f: the rows V3.20e moved off Profile.
+    'v3_more_settings': (const V3MoreSettingsPage(), profileOverrides),
   };
   // The whole page in one image, to set beside the frame (rule 10).
   testWidgets('v3_profile_full', (tester) async {

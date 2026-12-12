@@ -1,27 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/shape/cove_shape.dart';
-import '../../../features/activity/activity_screen.dart';
 import '../../../features/changelog/changelog_models.dart';
-import '../../../features/changelog/changelog_screen.dart';
-import '../../../features/home/about_cove_screen.dart';
-import '../../home/v3_home_actions.dart' show openV3PairingInvite;
-import '../../../features/home/home_switcher_sheet.dart';
-import '../../../features/notifications/notification_controller.dart';
 import '../../../features/notifications/quiet_hours.dart';
-import '../../../features/profile/currency_selector_sheet.dart';
-import '../../../features/profile/preferences_controller.dart';
-import '../../../features/roadmap/roadmap_screen.dart';
 import '../../../sync/providers/active_home_provider.dart';
 import '../../add/v3_inline_mono_text.dart';
 import '../../documents/v3_documents_common.dart';
+import '../../home/v3_home_actions.dart' show openV3PairingInvite;
 import '../../home/v3_home_data.dart';
 import '../../shell/v3_nav.dart';
 import '../../spends/v3_budget_setup_sheet.dart';
@@ -30,63 +21,48 @@ import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
 import '../export/v3_export_sheet.dart';
 import 'v3_categories_page.dart';
-import 'v3_old_cove_switch.dart';
+import 'v3_more_settings_page.dart';
 import 'v3_profile_pages.dart';
 import 'v3_profile_sheets.dart';
 
-/// Every row on Profile and settings. The frame's rows first, then the v2
-/// settings the frame does not have (NO-FRAME, flagged in `V3.8i`).
+/// Every row on Profile and settings (change 51 and 56; Figma 692:13188).
+///
+/// V3.20e took these off the page: "Your profile" (the photo opens Edit
+/// profile), "Pair a new phone" (More settings › Pair a device, V3.20f) and
+/// "Switch home" (one Cove per couple, change 56).
+// V3.20f: these rows moved into More settings (`V3MoreSettingsPage`) because
+// the 5 Dec frame does not show them on Profile: Notifications, Currency,
+// Activity, Backup and restore, About Cove (all in the frame's More
+// settings), and the NO-FRAME rows Roadmap and wishlist and How Cove keeps
+// this private (the latter's page takes the V3PrivacyCopy lists in V3.20g).
+// Categories stays here: the frame keeps Money and time.
 enum V3ProfileRow {
-  // You
-  profile,
-  reminders,
-  // Home
+  // Cove
   home,
   privacy,
-  pairPhone,
-  switchHome,
-  activity,
+  reminders,
   // Money and time
   categories,
   month,
+  // Settings
+  moreSettings,
   // Your data
   export,
-  backup,
-  deleteEverything,
-  // More settings
-  notifications,
-  currency,
-  about,
-  roadmap,
-  howPrivate,
   signOut,
   leaveHome,
+  deleteEverything,
 }
-
-/// Rows built without a frame (`V3.8i` item 3 and item 6).
-const Set<V3ProfileRow> kV3ProfileUnframedRows = {
-  V3ProfileRow.pairPhone,
-  V3ProfileRow.switchHome,
-  V3ProfileRow.activity,
-  V3ProfileRow.backup,
-  V3ProfileRow.notifications,
-  V3ProfileRow.currency,
-  V3ProfileRow.about,
-  V3ProfileRow.roadmap,
-  V3ProfileRow.howPrivate,
-};
 
 /// The foot line (486:11950).
 const String kV3ProfileFootLine =
     'You add everything yourself. Cove never reads your bank, SMS or email.';
 
-/// "At home with Ancy since Jun 2026" (the frame's older word is replaced by
-/// "home", decision 8). "At home since Jun 2026" with no partner
-/// (NO-FRAME wording).
+/// "On Cove with Ancy since Jun 2026" (change 41); "On Cove since Jun 2026"
+/// with no partner.
 String v3ProfileSinceLine({String? partnerName, DateTime? since}) {
   final who = (partnerName == null || partnerName.trim().isEmpty)
-      ? 'At home'
-      : 'At home with ${partnerName.trim()}';
+      ? 'On Cove'
+      : 'On Cove with ${partnerName.trim()}';
   if (since == null) return who;
   return '$who since ${DateFormat('MMM yyyy').format(since)}';
 }
@@ -98,15 +74,58 @@ String v3DisplayVersion([String semver = kCoveCurrentAppVersion]) =>
         ? 'v${semver.replaceFirst('.0.0-', '-').replaceFirst('.0-', '-')}'
         : 'v${semver.replaceFirst(RegExp(r'(\.0){1,2}$'), '')}';
 
-/// Cove v3 **Profile and settings** (`V3.8i`, Figma `486:11950`).
+/// One settings row: an icon, the title, an optional line (digits mono), a
+/// chevron; one button with its line. Shared with More settings.
+Widget v3ProfileRow({
+  Key? key,
+  required String title,
+  String? line,
+  required V3IconKey icon,
+  bool last = false,
+  required VoidCallback onTap,
+}) => V3Row(
+  key: key,
+  title: title,
+  subLine: line,
+  subLineWidget: line == null
+      ? null
+      : V3InlineMonoText(
+          text: line,
+          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoRow.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
+        ),
+  leadingIcon: V3Icons.of(
+    icon,
+    size: V3Space.pageMargin,
+    color: V3Colors.ink,
+    excludeFromSemantics: true,
+  ),
+  trailing: V3Icons.of(
+    V3IconKey.chevronRight,
+    size: V3Size.chevron,
+    color: V3Colors.graphite,
+    excludeFromSemantics: true,
+  ),
+  showSeparator: !last,
+  semanticLabel: line == null ? title : '$title. $line',
+  excludeSemanticsWhenLabeled: true,
+  onTap: onTap,
+);
+
+/// Cove v3 **Profile and settings** (`V3.8i`; V3.20e to Figma 692:13188).
 ///
-/// The head (photo, name, since when), then the frame's sections: You, Home,
-/// Money and time, Your data, then "More settings" for the v2 settings the
-/// frame has no row for, and the foot line. Light only: no theme choice.
+/// The head (the photo with its pencil and the name open Edit profile, then
+/// since when), then Cove, Money and time, Settings, Your data with Delete
+/// everything, and the foot line. Light only: no theme choice.
 class V3ProfilePage extends ConsumerStatefulWidget {
   static const String routeName = '/v3/more/profile';
   static const ValueKey<String> pageKey = ValueKey('v3_profile_page');
   static const ValueKey<String> photoKey = ValueKey('v3_profile_photo');
+  static const ValueKey<String> editKey = ValueKey('v3_profile_edit');
+  static const ValueKey<String> nameKey = ValueKey('v3_profile_name');
   static const ValueKey<String> sinceKey = ValueKey('v3_profile_since');
   static const ValueKey<String> footKey = ValueKey('v3_profile_foot');
   static ValueKey<String> rowKey(V3ProfileRow row) =>
@@ -156,50 +175,30 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
     );
   }
 
-  Future<void> _push(Widget page, {String? name}) =>
-      Navigator.of(context).push<void>(
-        CupertinoPageRoute<void>(
-          settings: RouteSettings(name: name),
-          builder: (_) => page,
-        ),
-      );
+  Future<void> _push(Widget page) => Navigator.of(
+    context,
+  ).push<void>(CupertinoPageRoute<void>(builder: (_) => page));
 
   void _open(V3ProfileRow row) {
     final nav = widget.onSelectNavPlace;
     final Future<void> f = switch (row) {
-      V3ProfileRow.profile => V3EditProfileSheet.show(context),
-      V3ProfileRow.reminders => _push(
-        V3RemindersPage(onSelectNavPlace: nav),
-      ),
       // V3.20b: the invite row opens the one Invite your partner page.
       V3ProfileRow.home => openV3PairingInvite(context, ref),
       V3ProfileRow.privacy => _push(V3PrivacyPage(onSelectNavPlace: nav)),
-      V3ProfileRow.pairPhone => openV3PairNewPhoneSheet(context, ref),
-      V3ProfileRow.switchHome => HomeSwitcherSheet.show(context),
-      V3ProfileRow.activity => _push(const ActivityScreen()),
+      V3ProfileRow.reminders => _push(V3RemindersPage(onSelectNavPlace: nav)),
       V3ProfileRow.categories => V3CategoriesPage.push(
         context,
         onSelectNavPlace: nav,
       ),
       V3ProfileRow.month => V3BudgetSetupSheet.show(context: context),
+      V3ProfileRow.moreSettings => V3MoreSettingsPage.push(
+        context,
+        onSelectNavPlace: nav,
+      ),
       V3ProfileRow.export => V3ExportSheet.show(context),
-      V3ProfileRow.backup => _push(V3BackupPage(onSelectNavPlace: nav)),
-      V3ProfileRow.deleteEverything => V3DeleteEverythingSheet.show(context),
-      V3ProfileRow.notifications => _push(
-        V3NotificationsPage(onSelectNavPlace: nav),
-      ),
-      V3ProfileRow.currency => CurrencySelectorSheet.show(context),
-      // `V3.10g`: its own toast host, so the tap counter always shows.
-      V3ProfileRow.about => _push(
-        V3ToastHost(
-          aboveNavBar: widget.hasBottomNav,
-          child: ChangelogScreen(onVersionTap: V3OldCoveSwitch().tap),
-        ),
-      ),
-      V3ProfileRow.roadmap => _push(const RoadmapScreen()),
-      V3ProfileRow.howPrivate => _push(const AboutCoveScreen()),
       V3ProfileRow.signOut => V3SignOutSheet.show(context, ref),
       V3ProfileRow.leaveHome => V3LeaveHomeSheet.show(context, ref),
+      V3ProfileRow.deleteEverything => V3DeleteEverythingSheet.show(context),
     };
     unawaited(f);
   }
@@ -210,39 +209,14 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
     String? line,
     required V3IconKey icon,
     bool last = false,
-  }) {
-    return V3Row(
-      key: V3ProfilePage.rowKey(row),
-      title: title,
-      subLine: line,
-      subLineWidget: line == null
-          ? null
-          : V3InlineMonoText(
-              text: line,
-              proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
-              monoStyle: V3Text.monoRow.copyWith(
-                fontWeight: FontWeight.w400,
-                color: V3Colors.graphite,
-              ),
-            ),
-      leadingIcon: V3Icons.of(
-        icon,
-        size: V3Space.pageMargin,
-        color: V3Colors.ink,
-        excludeFromSemantics: true,
-      ),
-      trailing: V3Icons.of(
-        V3IconKey.chevronRight,
-        size: V3Size.chevron,
-        color: V3Colors.graphite,
-        excludeFromSemantics: true,
-      ),
-      showSeparator: !last,
-      semanticLabel: line == null ? title : '$title. $line',
-      excludeSemanticsWhenLabeled: true,
-      onTap: () => _open(row),
-    );
-  }
+  }) => v3ProfileRow(
+    key: V3ProfilePage.rowKey(row),
+    title: title,
+    line: line,
+    icon: icon,
+    last: last,
+    onTap: () => _open(row),
+  );
 
   Widget _section(double order, String label, List<Widget> rows) => Semantics(
     sortKey: OrdinalSortKey(order),
@@ -258,25 +232,16 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
     ),
   );
 
+  void _editProfile() => unawaited(V3EditProfileSheet.show(context));
+
   Widget _buildPage(BuildContext context) {
     final header = ref.watch(v3HomeHeaderProvider);
     final home = ref.watch(activeHomeProvider).value;
-    final homes = ref.watch(userHomesProvider).value ?? const [];
     final quiet = ref.watch(quietHoursProvider);
-    final prefs = ref.watch(notificationPreferencesProvider);
-    final currency = ref.watch(currencyPreferenceProvider);
     final partner = header.partner?.name;
     final partnerWord = (partner == null || partner.trim().isEmpty)
         ? null
         : partner.trim();
-
-    final notifOn = [
-      !prefs.muteLists,
-      !prefs.muteExpenses,
-      !prefs.muteSubscriptions,
-      !prefs.muteHabits,
-      !prefs.muteCalendar,
-    ].where((on) => on).length;
 
     final bottomBar = v3DocumentsBottomBar(
       context,
@@ -291,6 +256,8 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
       since: home?.createdAt.toLocal(),
     );
 
+    // Change 37: the photo (with its pencil) and the name are one button,
+    // "Edit profile". The since line is read on its own.
     final head = Semantics(
       sortKey: const OrdinalSortKey(1),
       container: true,
@@ -302,17 +269,40 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
           const SizedBox(height: V3Space.gridGap),
           Row(
             children: [
-              V3ProfilePhoto(key: V3ProfilePage.photoKey, person: header.viewer),
+              Semantics(
+                button: true,
+                label: 'Edit profile',
+                excludeSemantics: true,
+                onTap: _editProfile,
+                child: GestureDetector(
+                  key: V3ProfilePage.editKey,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _editProfile,
+                  child: V3ProfilePhoto(
+                    key: V3ProfilePage.photoKey,
+                    person: header.viewer,
+                    showPencil: true,
+                  ),
+                ),
+              ),
               const SizedBox(width: V3Space.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // The name opens Edit profile too; for a screen reader
+                    // it stays the page's header (the photo is the button).
                     Semantics(
                       header: true,
-                      child: Text(
-                        header.viewer.name,
-                        style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                      child: GestureDetector(
+                        key: V3ProfilePage.nameKey,
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: _editProfile,
+                        child: Text(
+                          header.viewer.name,
+                          style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+                        ),
                       ),
                     ),
                     const SizedBox(height: V3Space.xxs),
@@ -339,29 +329,14 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _section(2, 'You', [
-          _row(
-            V3ProfileRow.profile,
-            title: 'Your profile',
-            line: 'Name, photo, phone',
-            icon: V3IconKey.user,
-          ),
-          _row(
-            V3ProfileRow.reminders,
-            title: 'Reminders',
-            line: quietHoursLine(quiet),
-            icon: V3IconKey.bell,
-            last: true,
-          ),
-        ]),
-        _section(3, 'Home', [
+        _section(2, 'Cove', [
           _row(
             V3ProfileRow.home,
-            title: 'Home',
-            // d27 (V3.10h): the link is built, so the frame's words are true.
-            line: partnerWord == null
-                ? 'Invite by link or QR'
-                : 'You and $partnerWord · invite by link or QR',
+            // Before a partner joins: "Invite your partner" (V3.20e).
+            title: partnerWord == null
+                ? 'Invite your partner'
+                : 'You and $partnerWord',
+            line: 'Invite by link or QR',
             icon: V3IconKey.home,
           ),
           _row(
@@ -371,26 +346,14 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
             icon: V3IconKey.shield,
           ),
           _row(
-            V3ProfileRow.pairPhone,
-            title: 'Pair a new phone',
-            line: 'Both phones hold a key',
-            icon: V3IconKey.lock,
-          ),
-          if (homes.length > 1)
-            _row(
-              V3ProfileRow.switchHome,
-              title: 'Switch home',
-              line: '${homes.length} homes connected',
-              icon: V3IconKey.refresh,
-            ),
-          _row(
-            V3ProfileRow.activity,
-            title: 'Activity',
-            icon: V3IconKey.clock,
+            V3ProfileRow.reminders,
+            title: 'Reminders',
+            line: quietHoursLine(quiet),
+            icon: V3IconKey.bell,
             last: true,
           ),
         ]),
-        _section(4, 'Money and time', [
+        _section(3, 'Money and time', [
           _row(
             V3ProfileRow.categories,
             title: 'Categories',
@@ -405,6 +368,15 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
             last: true,
           ),
         ]),
+        _section(4, 'Settings', [
+          _row(
+            V3ProfileRow.moreSettings,
+            title: 'More settings',
+            line: 'Notifications, devices, backup, about',
+            icon: V3IconKey.settings,
+            last: true,
+          ),
+        ]),
         Semantics(
           sortKey: const OrdinalSortKey(5),
           container: true,
@@ -414,21 +386,11 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
             children: [
               const V3Section(label: 'Your data'),
               _row(
-                  V3ProfileRow.export,
-                  title: 'Export',
-                  line: 'Spends, bills and papers, as a file',
-                  icon: V3IconKey.download,
-                ),
-              _row(
-                V3ProfileRow.backup,
-                title: 'Backup and restore',
-                line: kIsWeb
-                    ? 'Available in the Cove Android app'
-                    : 'End-to-end encrypted',
-                icon: V3IconKey.savings,
+                V3ProfileRow.export,
+                title: 'Export',
+                line: 'Spends, bills and papers, as a file',
+                icon: V3IconKey.download,
               ),
-              // Change 49 (Profile 692:13181): Sign out and Leave this Cove
-              // sit in Your data, above Delete everything.
               _row(
                 V3ProfileRow.signOut,
                 title: 'Sign out',
@@ -442,8 +404,9 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
                 _row(
                   V3ProfileRow.leaveHome,
                   title: 'Leave this Cove',
+                  // PROPOSED (V3.20e): no home name with no partner (41).
                   line: partnerWord == null
-                      ? 'Removes the key and access to ${home.name} on this phone'
+                      ? 'Removes the key and access to this Cove on this phone'
                       : 'Stop sharing with $partnerWord',
                   icon: V3IconKey.home,
                   last: true,
@@ -495,44 +458,12 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
                   ),
                 ),
               ),
-              const SizedBox(height: V3Space.lg),
+              const SizedBox(height: V3Space.sm),
             ],
           ),
         ),
-        _section(6, 'More settings', [
-          _row(
-            V3ProfileRow.notifications,
-            title: 'Notifications',
-            line: '$notifOn of 5 on',
-            icon: V3IconKey.bell,
-          ),
-          _row(
-            V3ProfileRow.currency,
-            title: 'Currency',
-            line: '${currency.symbol} ${currency.code}',
-            icon: V3IconKey.money,
-          ),
-          _row(
-            V3ProfileRow.about,
-            title: 'About Cove',
-            line: "${v3DisplayVersion()} · What's fresh",
-            icon: V3IconKey.note,
-          ),
-          _row(
-            V3ProfileRow.roadmap,
-            title: 'Roadmap and wishlist',
-            icon: V3IconKey.flag,
-          ),
-          _row(
-            V3ProfileRow.howPrivate,
-            title: 'How Cove keeps this private',
-            line: 'One page, plain words',
-            icon: V3IconKey.shield,
-            last: true,
-          ),
-        ]),
         Semantics(
-          sortKey: const OrdinalSortKey(7),
+          sortKey: const OrdinalSortKey(6),
           container: true,
           child: Text(
             kV3ProfileFootLine,
@@ -560,13 +491,25 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
 /// there is no photo.
 class V3ProfilePhoto extends StatelessWidget {
   static const double size = 72.0;
+
+  /// Edit profile's photo (prototype `pf-big`, 96).
+  static const double bigSize = 96.0;
+
+  /// The white pencil badge (change 37, prototype `.pf-pen`): a 24 circle,
+  /// a 14 pencil.
+  static const double pencilBadge = 24.0;
+  static const double pencilIcon = 14.0;
+  static const ValueKey<String> pencilKey = ValueKey('v3_profile_pencil');
+
   final V3AvatarPerson person;
   final double dimension;
+  final bool showPencil;
 
   const V3ProfilePhoto({
     super.key,
     required this.person,
     this.dimension = size,
+    this.showPencil = false,
   });
 
   @override
@@ -592,18 +535,49 @@ class V3ProfilePhoto extends StatelessWidget {
               errorBuilder: (_, _, _) => fallback,
             ),
           );
+    final photo = SizedBox.square(
+      dimension: dimension,
+      child: CoveShape.clip(
+        V3Radius.card,
+        content,
+        smoothing: V3Radius.smoothing,
+      ),
+    );
     return Semantics(
       image: true,
       label: 'Your photo',
       excludeSemantics: true,
-      child: SizedBox.square(
-        dimension: dimension,
-        child: CoveShape.clip(
-          V3Radius.card,
-          content,
-          smoothing: V3Radius.smoothing,
-        ),
-      ),
+      child: !showPencil
+          ? photo
+          : SizedBox.square(
+              dimension: dimension,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  photo,
+                  Positioned(
+                    right: V3Space.xxs,
+                    bottom: V3Space.xxs,
+                    child: Container(
+                      key: pencilKey,
+                      width: pencilBadge,
+                      height: pencilBadge,
+                      decoration: const BoxDecoration(
+                        color: V3Colors.paper,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: V3Icons.of(
+                        V3IconKey.edit,
+                        size: pencilIcon,
+                        color: V3Colors.ink,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

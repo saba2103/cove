@@ -10,6 +10,7 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/cove_sync_providers.dart';
 import 'package:cove/v3/income/v3_income.dart';
 import 'package:cove/v3/money/v3_money.dart';
+import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
 import 'package:cove/v3/spends/v3_spends.dart';
@@ -183,7 +184,11 @@ void main() {
   });
 
   testWidgets('v3_about_tap_counter', (tester) async {
-    await openProfileRow(tester, V3ProfileRow.about);
+    await openProfileRow(tester, V3ProfileRow.moreSettings);
+    await tester.tap(
+      find.byKey(V3MoreSettingsPage.rowKey(V3MoreSettingsRow.about)),
+    );
+    await tester.pumpAndSettle();
     for (var i = 0; i < 3; i++) {
       await tester.tap(find.byKey(ChangelogScreen.versionKey));
       await tester.pump(const Duration(milliseconds: 50));

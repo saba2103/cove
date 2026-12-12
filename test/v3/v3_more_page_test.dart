@@ -218,7 +218,7 @@ void main() {
         '$cards ${cards == 1 ? 'card' : 'cards'} · '
         '$banks ${banks == 1 ? 'account' : 'accounts'}',
       );
-      expect(find.text('Home, privacy, reminders'), findsOneWidget);
+      expect(find.textContaining(', privacy, reminders'), findsOneWidget);
       expect(find.textContaining('The Nest'), findsNothing);
     });
 

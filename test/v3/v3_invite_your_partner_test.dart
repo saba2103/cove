@@ -11,6 +11,7 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/v3/add/v3_inline_mono_text.dart';
 import 'package:cove/v3/home/v3_home_actions.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
+import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_sheets.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -382,7 +383,9 @@ void main() {
       }
     });
 
-    for (final row in [V3ProfileRow.home, V3ProfileRow.pairPhone]) {
+    // V3.20e: "Pair a new phone" left Profile; More settings › Pair a
+    // device opens the same page.
+    for (final row in [V3ProfileRow.home]) {
       testWidgets("Profile's ${row.name} row opens the invite page", (
         tester,
       ) async {
@@ -399,6 +402,25 @@ void main() {
         expect(find.byType(V3InviteScreen), findsOneWidget);
       });
     }
+
+    testWidgets('More settings › Pair a device opens the invite page', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const V3ToastHost(autoDismiss: false, child: V3MoreSettingsPage()),
+        extra: profileOverrides(),
+        size: const Size(393, 2400),
+        push: false,
+        joining: false,
+      );
+      await _tapVisible(
+        tester,
+        V3MoreSettingsPage.rowKey(V3MoreSettingsRow.pairDevice),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(V3InviteScreen), findsOneWidget);
+    });
   });
 
   group('name-free copy guard (changes 11, 13, 41)', () {

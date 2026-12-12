@@ -188,7 +188,9 @@ class V3MorePage extends ConsumerWidget {
         syncPaperRemindersFromWidget(ref);
       }
     });
-    final viewer = ref.watch(v3HomeHeaderProvider).viewer;
+    final header = ref.watch(v3HomeHeaderProvider);
+    final viewer = header.viewer;
+    final profileLine = v3MoreProfileLine(header.partner?.name);
     final nudge = ref.watch(v3MoreStatementNudgeProvider);
     final showUnshipped = ref.watch(v3MoreShowUnshippedProvider);
     final doors = [
@@ -269,7 +271,7 @@ class V3MorePage extends ConsumerWidget {
                 V3Row(
                   key: profileRowKey,
                   title: 'Profile and settings',
-                  subLine: 'Home, privacy, reminders',
+                  subLine: profileLine,
                   leadingIcon: V3Icons.of(
                     V3IconKey.user,
                     size: V3Space.pageMargin,
@@ -284,8 +286,7 @@ class V3MorePage extends ConsumerWidget {
                   ),
                   showSeparator: false,
                   onTap: () => _openProfile(context),
-                  semanticLabel:
-                      'Profile and settings. Home, privacy, reminders',
+                  semanticLabel: 'Profile and settings. $profileLine',
                   excludeSemanticsWhenLabeled: true,
                 ),
               ],
@@ -295,6 +296,15 @@ class V3MorePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// More's Profile row line (change 41, 692:42829): "You and Ancy, privacy,
+/// reminders"; "Your profile, privacy, reminders" with no partner.
+String v3MoreProfileLine(String? partnerName) {
+  final p = partnerName?.trim() ?? '';
+  return p.isEmpty
+      ? 'Your profile, privacy, reminders'
+      : 'You and $p, privacy, reminders';
 }
 
 /// Two cards a row; one a row when the text is large.

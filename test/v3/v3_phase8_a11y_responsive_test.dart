@@ -625,9 +625,12 @@ void main() {
       final profile = _traversal(tester);
       _expectInOrder(profile, [
         _is('Back'),
-        _is('Your photo'),
+        // V3.20e: the photo is one button, "Edit profile".
+        _is('Edit profile'),
         _is('Saba'),
-        _starts('Your profile. '),
+        _starts('Privacy. '),
+        _starts('Reminders. '),
+        _starts('More settings. '),
         _starts('Export. '),
         // V3.14b: Sign out and Leave this Cove sit in Your data, above the
         // Delete everything link.
@@ -636,7 +639,7 @@ void main() {
         _is('Delete everything'),
       ]);
       // The photo is read once (no stray initial after it).
-      expect(profile[profile.indexOf('Your photo') + 1], 'Saba');
+      expect(profile[profile.indexOf('Edit profile') + 1], 'Saba');
       for (final (id, title) in const [
         ('v3_todo_day_one', 'To-do'),
         ('v3_mood_day_one', 'Mood'),

@@ -13,6 +13,7 @@ import 'package:cove/features/profile/profile_screen.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/more/profile/v3_old_cove_switch.dart';
+import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_sheets.dart';
 import 'package:cove/v3/shell/v3_shell_flag.dart';
@@ -220,6 +221,20 @@ bool _flag(WidgetTester tester, Type on) => ProviderScope.containerOf(
   tester.element(find.byType(on).first),
 ).read(v3ShellProvider);
 
+/// V3.20e: About Cove is in Profile › More settings.
+Future<void> _tapAbout(WidgetTester tester) async {
+  final more = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.moreSettings));
+  await tester.ensureVisible(more);
+  await tester.pumpAndSettle();
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+  final about = find.byKey(V3MoreSettingsPage.rowKey(V3MoreSettingsRow.about));
+  await tester.ensureVisible(about);
+  await tester.pumpAndSettle();
+  await tester.tap(about);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -238,9 +253,7 @@ void main() {
     ) async {
       await _pumpProfile(tester);
       expect(find.textContaining('old Cove'), findsNothing);
-      final about = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.about));
-      await tester.tap(about);
-      await tester.pumpAndSettle();
+      await _tapAbout(tester);
       expect(find.byType(ChangelogScreen), findsOneWidget);
       expect(find.textContaining('old Cove'), findsNothing);
       // The tag carries no tap action for a screen reader.
@@ -256,8 +269,7 @@ void main() {
         'flag off and goes back to the first screen', (tester) async {
       await _pumpProfile(tester);
       expect(_flag(tester, V3ProfilePage), isTrue);
-      await tester.tap(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.about)));
-      await tester.pumpAndSettle();
+      await _tapAbout(tester);
 
       await _tapVersion(tester, 6);
       expect(find.byKey(V3ProfileConfirmSheet.sheetKey), findsNothing);
@@ -336,8 +348,7 @@ void main() {
   group('the tap counter (V3.10g, finding 11)', () {
     Future<void> openAbout(WidgetTester tester) async {
       await _pumpProfile(tester);
-      await tester.tap(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.about)));
-      await tester.pumpAndSettle();
+      await _tapAbout(tester);
     }
 
     Future<void> tapOnce(WidgetTester tester) async {

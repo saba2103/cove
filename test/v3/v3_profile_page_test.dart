@@ -10,7 +10,16 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/add/v3_inline_mono_text.dart';
 import 'package:flutter/rendering.dart'
     show DebugSemanticsDumpOrder, SemanticsNode;
+import 'package:cove/features/home/about_cove_screen.dart';
+import 'package:cove/features/profile/edit_profile_dialog.dart'
+    show profilePhotoUploaderProvider;
+import 'package:cove/v3/income/v3_income_pickers.dart'
+    show V3IncomeDatePickerSheet;
+import 'package:cove/features/roadmap/roadmap_screen.dart';
+import 'package:cove/v3/more/profile/v3_categories_page.dart';
+import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
+import 'package:cove/v3/more/v3_more_page.dart' show v3MoreProfileLine;
 import 'package:cove/v3/more/profile/v3_profile_pages.dart';
 import 'package:cove/v3/more/profile/v3_profile_sheets.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
@@ -59,6 +68,11 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+Future<void> _openEdit(WidgetTester tester) async {
+  await tester.tap(find.byKey(V3ProfilePage.editKey));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _tapRow(WidgetTester tester, V3ProfileRow row) async {
   final f = find.byKey(V3ProfilePage.rowKey(row));
   await tester.scrollUntilVisible(
@@ -70,30 +84,42 @@ Future<void> _tapRow(WidgetTester tester, V3ProfileRow row) async {
   await tester.pumpAndSettle();
 }
 
-/// Every v2 setting (`ProfileScreen`, v2) and where it lives now. The v3
-/// rows each open the page or sheet that holds it.
-const Map<String, V3ProfileRow> kV2SettingsInV3 = {
-  'Edit profile (name and photo)': V3ProfileRow.profile,
-  'Currency': V3ProfileRow.currency,
+Future<void> _tapSetting(WidgetTester tester, V3MoreSettingsRow row) async {
+  await _tapRow(tester, V3ProfileRow.moreSettings);
+  final f = find.byKey(V3MoreSettingsPage.rowKey(row));
+  await tester.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.tap(f);
+  await tester.pumpAndSettle();
+}
+
+/// Every v2 setting (`ProfileScreen`, v2) and where it lives now: a Profile
+/// row, a More settings row (V3.20e moved them), or the photo. "Switch
+/// Home" is gone: one Cove per couple (change 56).
+final Map<String, Object> kV2SettingsInV3 = {
+  'Edit profile (name and photo)': V3ProfilePage.editKey,
+  'Currency': V3MoreSettingsRow.currency,
   'Monthly budget': V3ProfileRow.month,
-  'Notifications: Lists': V3ProfileRow.notifications,
-  'Notifications: Expenses': V3ProfileRow.notifications,
-  'Notifications: Commitments': V3ProfileRow.notifications,
-  'Notifications: Habits': V3ProfileRow.notifications,
-  'Notifications: Calendar': V3ProfileRow.notifications,
+  'Notifications: Lists': V3MoreSettingsRow.notifications,
+  'Notifications: Expenses': V3MoreSettingsRow.notifications,
+  'Notifications: Commitments': V3MoreSettingsRow.notifications,
+  'Notifications: Habits': V3MoreSettingsRow.notifications,
+  'Notifications: Calendar': V3MoreSettingsRow.notifications,
   'Check-in reminders': V3ProfileRow.reminders,
-  'Backup: Google Drive': V3ProfileRow.backup,
-  'Backup: Recovery passphrase': V3ProfileRow.backup,
-  'Backup: Last backup': V3ProfileRow.backup,
-  'Backup: Backup window': V3ProfileRow.backup,
-  'Backup: Restore': V3ProfileRow.backup,
-  'Backup: Back up now': V3ProfileRow.backup,
+  'Backup: Google Drive': V3MoreSettingsRow.backup,
+  'Backup: Recovery passphrase': V3MoreSettingsRow.backup,
+  'Backup: Last backup': V3MoreSettingsRow.backup,
+  'Backup: Backup window': V3MoreSettingsRow.backup,
+  'Backup: Restore': V3MoreSettingsRow.backup,
+  'Backup: Back up now': V3MoreSettingsRow.backup,
   'Household: Our home (and Pets)': V3ProfileRow.home,
-  'Household: Switch Home': V3ProfileRow.switchHome,
-  'Household: Pair a new phone': V3ProfileRow.pairPhone,
-  "About: What's new": V3ProfileRow.about,
-  'About: Roadmap and wishlist': V3ProfileRow.roadmap,
-  'About: How Cove keeps this private': V3ProfileRow.howPrivate,
+  'Household: Pair a new phone': V3MoreSettingsRow.pairDevice,
+  "About: What's new": V3MoreSettingsRow.about,
+  'About: Roadmap and wishlist': V3MoreSettingsRow.roadmap,
+  'About: How Cove keeps this private': V3MoreSettingsRow.howPrivate,
   'Account: Sign out': V3ProfileRow.signOut,
   'Account: Leave Home': V3ProfileRow.leaveHome,
   'Account: Delete local data': V3ProfileRow.deleteEverything,
@@ -108,31 +134,104 @@ void main() {
     });
   });
 
-  group('The frame (486:11950)', () {
-    testWidgets('head, sections, rows and foot line', (tester) async {
+  group('The frame (692:13188)', () {
+    testWidgets('head, groups, rows and foot line', (tester) async {
       await _pump(tester, profileOverrides(), size: const Size(393, 2400));
       expect(find.text('Saba'), findsOneWidget);
       expect(
         tester.widget<V3InlineMonoText>(find.byKey(V3ProfilePage.sinceKey)).text,
-        'At home with Ancy since Jun 2026',
+        'On Cove with Ancy since Jun 2026',
       );
-      for (final s in ['You', 'Home', 'Money and time', 'Your data', 'More settings']) {
-        expect(find.text(s), findsWidgets, reason: s);
+      expect(find.byKey(V3ProfilePhoto.pencilKey), findsOneWidget);
+      for (final s in ['Cove', 'Money and time', 'Settings', 'Your data']) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+      // The "You" and "Home" groups are gone (changes 41, 51).
+      for (final s in ['You', 'Home']) {
+        expect(find.text(s), findsNothing, reason: s);
       }
       for (final t in [
-        'Your profile',
-        'Reminders',
+        'You and Ancy',
         'Privacy',
+        'Reminders',
         'Categories',
         'Month',
+        'More settings',
         'Export',
+        'Sign out',
+        'Leave this Cove',
         'Delete everything',
       ]) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
+      expect(find.text('Invite by link or QR'), findsOneWidget);
+      expect(find.text('What Ancy sees, paper by paper'), findsOneWidget);
       expect(find.text('Quiet from 10 PM to 7 AM'), findsOneWidget);
-      expect(find.text('You and Ancy · invite by link or QR'), findsOneWidget);
+      expect(
+        find.text('Notifications, devices, backup, about'),
+        findsOneWidget,
+      );
       expect(find.text(kV3ProfileFootLine), findsOneWidget);
+      // The order of the frame.
+      final y = tester.getTopLeft;
+      double at(V3ProfileRow r) => y(find.byKey(V3ProfilePage.rowKey(r))).dy;
+      final order = [
+        V3ProfileRow.home,
+        V3ProfileRow.privacy,
+        V3ProfileRow.reminders,
+        V3ProfileRow.categories,
+        V3ProfileRow.month,
+        V3ProfileRow.moreSettings,
+        V3ProfileRow.export,
+        V3ProfileRow.signOut,
+        V3ProfileRow.leaveHome,
+        V3ProfileRow.deleteEverything,
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(at(order[i]), greaterThan(at(order[i - 1])), reason: '${order[i]}');
+      }
+    });
+
+    testWidgets('with no partner: Invite your partner, On Cove since', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        profileOverrides(partner: null),
+        size: const Size(393, 2400),
+      );
+      expect(
+        tester.widget<V3InlineMonoText>(find.byKey(V3ProfilePage.sinceKey)).text,
+        'On Cove since Jun 2026',
+      );
+      expect(find.text('Invite your partner'), findsOneWidget);
+      expect(find.text('Invite by link or QR'), findsOneWidget);
+      expect(find.textContaining('Ancy'), findsNothing);
+      expect(find.text('Our home'), findsNothing);
+      expect(
+        find.text('Removes the key and access to this Cove on this phone'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('removed rows are gone (V3.20e item 3)', (tester) async {
+      await _pump(tester, profileOverrides(homes: 2), size: const Size(393, 2600));
+      for (final t in [
+        'Your profile',
+        'Name, photo, phone',
+        'Edit profile',
+        'Pair a new phone',
+        'Switch home',
+        'Notifications',
+        'Currency',
+        'Activity',
+        'Backup and restore',
+        'About Cove',
+        'Roadmap and wishlist',
+        'How Cove keeps this private',
+      ]) {
+        expect(find.text(t), findsNothing, reason: t);
+      }
     });
 
     testWidgets('V3.14b: Sign out and Leave this Cove sit in Your data, '
@@ -145,7 +244,7 @@ void main() {
       final delete = find.byKey(
         V3ProfilePage.rowKey(V3ProfileRow.deleteEverything),
       );
-      final backup = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.backup));
+      final export = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.export));
       expect(signOut, findsOneWidget);
       expect(leave, findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
@@ -154,27 +253,31 @@ void main() {
       expect(find.text('Your Cove stays on Ancy’s phone'), findsOneWidget);
       expect(find.text('Stop sharing with Ancy'), findsOneWidget);
       final y = tester.getTopLeft;
-      expect(y(backup).dy, lessThan(y(signOut).dy));
+      expect(y(export).dy, lessThan(y(signOut).dy));
       expect(y(signOut).dy, lessThan(y(leave).dy));
       expect(y(leave).dy, lessThan(y(delete).dy));
-      expect(y(delete).dy, lessThan(y(find.text('More settings')).dy));
+      expect(y(delete).dy, lessThan(y(find.byKey(V3ProfilePage.footKey)).dy));
       expect(
         find.descendant(of: delete, matching: find.byType(V3Icon)),
         findsOneWidget,
       );
-      expect(kV3ProfileUnframedRows, isNot(contains(V3ProfileRow.signOut)));
-      expect(kV3ProfileUnframedRows, isNot(contains(V3ProfileRow.leaveHome)));
     });
 
     test('since line', () {
       expect(
         v3ProfileSinceLine(partnerName: 'Ancy', since: DateTime(2026, 6, 3)),
-        'At home with Ancy since Jun 2026',
+        'On Cove with Ancy since Jun 2026',
       );
       expect(
         v3ProfileSinceLine(since: DateTime(2026, 6, 3)),
-        'At home since Jun 2026',
+        'On Cove since Jun 2026',
       );
+      expect(
+        v3MoreProfileLine('Ancy'),
+        'You and Ancy, privacy, reminders',
+      );
+      expect(v3MoreProfileLine(null), 'Your profile, privacy, reminders');
+      expect(v3MoreProfileLine(' '), 'Your profile, privacy, reminders');
       expect(v3DisplayVersion('3.0.0-alpha.7'), 'v3-alpha.7');
       expect(v3DisplayVersion('3.0.0-beta.3'), 'v3-beta.3');
       expect(v3DisplayVersion('3.0.0'), 'v3');
@@ -184,15 +287,36 @@ void main() {
   });
 
   group('Every v2 setting is reachable (item 3)', () {
-    testWidgets('each v2 setting maps to a row on the page', (tester) async {
+    testWidgets('each v2 setting maps to Profile, More settings or the '
+        'photo', (tester) async {
       await _pump(tester, profileOverrides(homes: 2), size: const Size(393, 2600));
       for (final e in kV2SettingsInV3.entries) {
+        final v = e.value;
+        if (v is V3ProfileRow) {
+          expect(find.byKey(V3ProfilePage.rowKey(v)), findsOneWidget, reason: e.key);
+        } else if (v is Key) {
+          expect(find.byKey(v), findsOneWidget, reason: e.key);
+        }
+      }
+      await _tapRow(tester, V3ProfileRow.moreSettings);
+      expect(find.byKey(V3MoreSettingsPage.pageKey), findsOneWidget);
+      for (final e in kV2SettingsInV3.entries) {
+        final v = e.value;
+        if (v is! V3MoreSettingsRow) continue;
         expect(
-          find.byKey(V3ProfilePage.rowKey(e.value)),
+          find.byKey(V3MoreSettingsPage.rowKey(v)),
           findsOneWidget,
           reason: e.key,
         );
       }
+      // Every row moved off Profile is on More settings (none lost).
+      for (final r in V3MoreSettingsRow.values) {
+        expect(find.byKey(V3MoreSettingsPage.rowKey(r)), findsOneWidget, reason: r.name);
+      }
+      expect(
+        kV3MoreSettingsUnframedRows,
+        {V3MoreSettingsRow.roadmap, V3MoreSettingsRow.howPrivate},
+      );
     });
 
     testWidgets('walks the v3 pages and sheets behind the rows', (tester) async {
@@ -212,13 +336,28 @@ void main() {
       expect(find.byKey(V3PrivacyPage.pageKey), findsOneWidget);
       await back();
 
-      await _tapRow(tester, V3ProfileRow.notifications);
+      await _tapRow(tester, V3ProfileRow.categories);
+      expect(find.byKey(V3CategoriesPage.pageKey), findsOneWidget);
+      await back();
+
+      await _tapSetting(tester, V3MoreSettingsRow.notifications);
       for (final m in V3NotificationsPage.areas) {
         expect(find.byKey(V3NotificationsPage.toggleKey(m)), findsOneWidget);
       }
       await back();
+      await back();
 
-      await _tapRow(tester, V3ProfileRow.backup);
+      await _tapSetting(tester, V3MoreSettingsRow.roadmap);
+      expect(find.byType(RoadmapScreen), findsOneWidget);
+      await back();
+      await back();
+
+      await _tapSetting(tester, V3MoreSettingsRow.howPrivate);
+      expect(find.byType(AboutCoveScreen), findsOneWidget);
+      await back();
+      await back();
+
+      await _tapSetting(tester, V3MoreSettingsRow.backup);
       for (final k in [
         V3BackupPage.driveKey,
         V3BackupPage.passphraseKey,
@@ -230,14 +369,38 @@ void main() {
         expect(find.byKey(k), findsOneWidget);
       }
       await back();
+      await back();
 
-      await _tapRow(tester, V3ProfileRow.profile);
+      await tester.scrollUntilVisible(
+        find.byKey(V3ProfilePage.editKey),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(V3ProfilePage.editKey));
+      await tester.pumpAndSettle();
       expect(find.byKey(V3EditProfileSheet.sheetKey), findsOneWidget);
     });
 
-    testWidgets('Switch home shows only with two homes, as in v2', (tester) async {
-      await _pump(tester, profileOverrides(), size: const Size(393, 2600));
-      expect(find.byKey(V3ProfilePage.rowKey(V3ProfileRow.switchHome)), findsNothing);
+    testWidgets('the name opens Edit profile too', (tester) async {
+      await _pump(tester, profileOverrides());
+      await tester.tap(find.byKey(V3ProfilePage.nameKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3EditProfileSheet.sheetKey), findsOneWidget);
+      expect(find.text('Edit profile'), findsOneWidget);
+    });
+
+    test('no route reaches Switch home or Pair a new phone from Profile', () {
+      final src = File(
+        'lib/v3/more/profile/v3_profile_page.dart',
+      ).readAsStringSync();
+      expect(src, isNot(contains('HomeSwitcherSheet')));
+      expect(src, isNot(contains('openV3PairNewPhoneSheet')));
+      expect(src, isNot(contains("'Switch home'")));
+      expect(src, isNot(contains("'Pair a new phone'")));
+      final settings = File(
+        'lib/v3/more/profile/v3_more_settings_page.dart',
+      ).readAsStringSync();
+      expect(settings, isNot(contains('HomeSwitcherSheet')));
     });
 
     testWidgets('Export shows in release builds too (V3.8j ships it)', (
@@ -270,6 +433,27 @@ void main() {
         for (var i = 0; i < lines.length; i++) {
           if (lines[i].toLowerCase().contains('the nest')) {
             hits.add('${f.path}:${i + 1}');
+          }
+        }
+      }
+      expect(hits, isEmpty);
+    });
+
+    // V3.20e: no "Nest" at all, in any case, on Profile, More settings,
+    // their sheets and More (change 41).
+    test('no Nest on Profile and More (V3.20e)', () {
+      final hits = <String>[];
+      for (final path in [
+        'lib/v3/more/profile/v3_profile_page.dart',
+        'lib/v3/more/profile/v3_profile_sheets.dart',
+        'lib/v3/more/profile/v3_profile_pages.dart',
+        'lib/v3/more/profile/v3_more_settings_page.dart',
+        'lib/v3/more/v3_more_page.dart',
+      ]) {
+        final lines = File(path).readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          if (RegExp(r'\bnest\b', caseSensitive: false).hasMatch(lines[i])) {
+            hits.add('$path:${i + 1}');
           }
         }
       }
@@ -377,7 +561,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, profileOverrides());
-      await _tapRow(tester, V3ProfileRow.profile);
+      await _openEdit(tester);
       await tester.enterText(find.byKey(V3EditProfileSheet.nameKey), 'Sab');
       await tester.pumpAndSettle();
       tester
@@ -403,7 +587,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, profileOverrides());
-      await _tapRow(tester, V3ProfileRow.profile);
+      await _openEdit(tester);
       await tester.tapAt(const Offset(4, 4));
       await tester.pumpAndSettle();
       expect(find.byKey(V3DiscardPopup.popupKey), findsNothing);
@@ -502,7 +686,7 @@ void main() {
       'today': profileOverrides,
       'day one (no partner)': () => profileOverrides(partner: null),
       'loading': () => profileOverrides(loading: true),
-      'two homes': () => profileOverrides(homes: 2),
+      'two homes (no Switch home)': () => profileOverrides(homes: 2),
       'notifications off': () => profileOverrides(
         notif: const NotificationPreferences(
           muteLists: true,
@@ -525,8 +709,53 @@ void main() {
       await _pump(tester, profileOverrides(loading: true));
       expect(
         tester.widget<V3InlineMonoText>(find.byKey(V3ProfilePage.sinceKey)).text,
-        'At home with Ancy',
+        'On Cove with Ancy',
       );
+    });
+
+    for (final partner in ['Ancy', null]) {
+      testWidgets('320 x 568 at 200%: scrolls, nothing clipped '
+          '(partner: $partner)', (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pump(
+          tester,
+          profileOverrides(partner: partner),
+          size: const Size(320, 568),
+          textScale: 2.0,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.bySemanticsLabel('Edit profile'),
+          findsOneWidget,
+        );
+        final foot = find.byKey(V3ProfilePage.footKey);
+        await tester.scrollUntilVisible(
+          foot,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(foot, findsOneWidget);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+    }
+
+    testWidgets('each row is one button with its line', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, profileOverrides(), size: const Size(393, 2600));
+      for (final l in [
+        'You and Ancy. Invite by link or QR',
+        'Privacy. What Ancy sees, paper by paper',
+        'Reminders. Quiet from 10 PM to 7 AM',
+        'More settings. Notifications, devices, backup, about',
+        'Export. Spends, bills and papers, as a file',
+        'Sign out. Your Cove stays on Ancy’s phone',
+        'Leave this Cove. Stop sharing with Ancy',
+        'Delete everything',
+      ]) {
+        expect(find.bySemanticsLabel(l), findsOneWidget, reason: l);
+      }
+      handle.dispose();
     });
 
     for (final page in <String, Widget>{
@@ -535,6 +764,11 @@ void main() {
       'reminders': const V3RemindersPage(),
       'notifications': const V3NotificationsPage(),
       'backup': const V3BackupPage(),
+      'more settings': const V3MoreSettingsPage(),
+      'edit profile': const V3EditProfileSheet(
+        readBirthday: profileTestBirthday,
+        writeBirthday: profileTestWriteBirthday,
+      ),
     }.entries) {
       testWidgets('${page.key} at 320 wide and 200% text', (tester) async {
         await _pump(
@@ -577,14 +811,16 @@ void main() {
       visit(tester.getSemantics(find.byKey(V3ProfilePage.pageKey)));
       int at(String start) => order.indexWhere((l) => l.startsWith(start));
       final seq = [
+        at('Edit profile'),
         at('Saba'),
-        at('Your profile'),
-        at('Reminders'),
+        at('You and Ancy'),
         at('Privacy'),
+        at('Reminders'),
         at('Categories'),
         at('Month'),
+        at('More settings'),
+        at('Export'),
         at('Delete everything'),
-        at('Notifications'),
         at('You add everything yourself'),
       ];
       expect(seq.every((i) => i >= 0), isTrue, reason: '$seq');
@@ -592,6 +828,175 @@ void main() {
         expect(seq[i], greaterThan(seq[i - 1]), reason: '$seq');
       }
       handle.dispose();
+    });
+  });
+
+  group('Edit profile (692:13442, V3.20e)', () {
+    Future<List<String>> pumpEdit(
+      WidgetTester tester, {
+      String? partner = 'Ancy',
+      String? photo,
+      List<DateTime?>? written,
+    }) async {
+      final saved = <String>[];
+      await _pump(
+        tester,
+        [
+          ...profileOverrides(
+            partner: partner,
+            user: () => ProfileTestUser(saved: saved, photo: photo),
+          ),
+          profilePhotoUploaderProvider.overrideWithValue(
+            (_, source) async => 'https://example.invalid/${source.name}.jpg',
+          ),
+        ],
+        home: V3EditProfileSheet(
+          readBirthday: profileTestBirthday,
+          writeBirthday: (_, d) async => written?.add(d),
+        ),
+        size: const Size(393, 1000),
+      );
+      return saved;
+    }
+
+    testWidgets('the frame: photo, Change photo, Name, Birthday, the '
+        'reminder line, Save changes; no Phone', (tester) async {
+      await pumpEdit(tester);
+      expect(find.text('Edit profile'), findsOneWidget);
+      expect(find.text('Ancy sees your name and photo.'), findsOneWidget);
+      expect(find.text('Change photo'), findsOneWidget);
+      expect(find.text('NAME'), findsOneWidget);
+      expect(find.text('BIRTHDAY'), findsOneWidget);
+      expect(find.text('14 Mar'), findsOneWidget);
+      expect(
+        find.text('Cove reminds Ancy a week before your birthday.'),
+        findsOneWidget,
+      );
+      expect(find.text('Save changes'), findsOneWidget);
+      expect(find.text('PHONE'), findsNothing);
+      expect(find.byKey(V3ProfilePhoto.pencilKey), findsOneWidget);
+    });
+
+    testWidgets('no partner: no reminder line, no name', (tester) async {
+      await pumpEdit(tester, partner: null);
+      expect(find.byKey(V3EditProfileSheet.reminderLineKey), findsNothing);
+      expect(find.text('Your partner sees your name and photo.'), findsOneWidget);
+      expect(find.textContaining('Ancy'), findsNothing);
+    });
+
+    testWidgets('save: the name and a new birthday', (tester) async {
+      final written = <DateTime?>[];
+      await withClock(Clock.fixed(DateTime(2026, 3, 20)), () async {
+        final saved = await pumpEdit(tester, written: written);
+        await tester.enterText(find.byKey(V3EditProfileSheet.nameKey), 'Sabu');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3EditProfileSheet.birthdayKey));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(V3IncomeDatePickerSheet.dayCellKey(DateTime(2026, 3, 9))),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(V3IncomeDatePickerSheet.doneButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('9 Mar'), findsOneWidget);
+        await tester.tap(find.byKey(V3EditProfileSheet.saveKey));
+        await tester.pumpAndSettle();
+        expect(saved, ['Sabu|-|true']);
+        expect(written, [DateTime(V3ProfileBirthday.year, 3, 9)]);
+      });
+    });
+
+    testWidgets('Save changes waits for a change', (tester) async {
+      await pumpEdit(tester);
+      final save = tester.widget<V3Button>(
+        find.byKey(V3EditProfileSheet.saveKey),
+      );
+      expect(save.onPressed, isNull);
+    });
+
+    testWidgets('Change photo: pick one, then remove it', (tester) async {
+      final saved = await pumpEdit(tester);
+      await tester.tap(find.byKey(V3EditProfileSheet.changePhotoKey));
+      await tester.pumpAndSettle();
+      expect(find.text(V3EditProfileSheet.removeLabel), findsNothing);
+      await tester.tap(
+        find.byKey(V3PickerRows.rowKey(V3EditProfileSheet.pickLabel)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3EditProfileSheet.changePhotoKey));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3PickerRows.rowKey(V3EditProfileSheet.removeLabel)),
+      );
+      await tester.pumpAndSettle();
+      // Removed again: nothing changed, so Save waits.
+      expect(
+        tester.widget<V3Button>(find.byKey(V3EditProfileSheet.saveKey)).onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(V3EditProfileSheet.changePhotoKey));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3PickerRows.rowKey(V3EditProfileSheet.pickLabel)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3EditProfileSheet.saveKey));
+      await tester.pumpAndSettle();
+      expect(saved, ['Saba|https://example.invalid/gallery.jpg|false']);
+    });
+
+    testWidgets('remove a photo that was there', (tester) async {
+      final saved = await pumpEdit(tester, photo: 'https://example.invalid/a.jpg');
+      await tester.tap(find.byKey(V3EditProfileSheet.changePhotoKey));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(V3PickerRows.rowKey(V3EditProfileSheet.removeLabel)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3EditProfileSheet.saveKey));
+      await tester.pumpAndSettle();
+      expect(saved, ['Saba|-|true']);
+    });
+
+    testWidgets('Back with a change asks Discard this?', (tester) async {
+      final saved = await pumpEdit(tester);
+      await tester.enterText(find.byKey(V3EditProfileSheet.nameKey), 'S');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3EditProfileSheet.backKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
+      await tester.tap(find.byKey(V3DiscardPopup.discardButtonKey));
+      await tester.pumpAndSettle();
+      expect(saved, isEmpty);
+    });
+
+    testWidgets('an empty name says so', (tester) async {
+      final saved = await pumpEdit(tester);
+      await tester.enterText(find.byKey(V3EditProfileSheet.nameKey), ' ');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(V3EditProfileSheet.saveKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Add your name'), findsOneWidget);
+      expect(saved, isEmpty);
+    });
+
+    test('the birthday is kept as day and month', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await V3ProfileBirthday.write('u1', DateTime(2000, 2, 29));
+      expect(await V3ProfileBirthday.read('u1'), DateTime(2000, 2, 29));
+      expect(V3ProfileBirthday.label(DateTime(2000, 3, 14)), '14 Mar');
+      await V3ProfileBirthday.write('u1', null);
+      expect(await V3ProfileBirthday.read('u1'), isNull);
+    });
+  });
+
+  group('Sign out and Leave lines (V3.20e item 5)', () {
+    test('Sign out says Google, never a number', () {
+      expect(
+        V3SignOutSheet.lineFor('Ancy'),
+        'Your Cove stays on Ancy’s phone. Sign back in with Google.',
+      );
+      expect(V3SignOutSheet.lineFor('Ancy'), isNot(contains('number')));
     });
   });
 }
