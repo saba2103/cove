@@ -505,4 +505,7 @@ const _wording = <String, String>{
 
 /// New literals that never reach the screen.
 const _notCopy = <String>{
+  // V3.20k: the release label, a version number rather than wording for Ancy.
+  '3.1.0-alpha.11',
+  'Cove v3.1-alpha.11 (25) · Designed for Two',
 };

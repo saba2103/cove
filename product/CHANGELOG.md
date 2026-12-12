@@ -4,7 +4,28 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.11] — in progress
+## [3.1.0-alpha.11] — 2026-12-13
+
+### Release Summary — Cove 3.1.0-alpha.11 (`3.1.0-alpha.11+25`, display `v3.1-alpha.11`)
+- **Outcome**:
+  - **Sign-up is Google, then About you, then Invite your partner.** About you asks only for a name and a photo. The home is called "Cove", and nobody names the partner at sign-up.
+  - **Invite your partner is name-free and one screen for every way in**: a plain square QR and a six-digit code that **changes every 10 seconds**, or a link that works once for 7 days. **The two words stay**: both phones show them, and the inviter taps Let them in or Not them.
+  - **The partner joins as "Join <name> on Cove"**, by QR, by typed code or by link, then fills in About you. Home's day one no longer has an invite step.
+  - **Profile is edited from the photo.** Its groups are **Cove** (You and your partner, Privacy, Reminders) and **Your data** (Export, Sign out, Leave this Cove, Delete everything).
+  - **More settings** holds Notifications, Currency, Pair a device (the same page as Invite your partner), Activity, Backup and restore and About Cove.
+  - **Privacy switches for Your spends, Your savings, Your mood and Your habits.** A switch that is off stops new entries being sent, and Together leaves them out. The other phone says so, without showing anything that was held back. Papers keep "You pick who sees each paper".
+  - **Delete everything asks the other phone first.** Nothing is wiped until the partner says yes. The ask can be cancelled and ends after 7 days. **Delete only on this phone** stays for anyone who is stuck. With no partner, it works as before.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.11+25`, `kCoveCurrentAppVersion = '3.1.0-alpha.11'`, `kCoveCurrentBuildNumber = 25`. About reads `Version v3.1-alpha.11 (25)`, and the old About reads `Cove v3.1-alpha.11 (25) · Designed for Two`. `tool/check_version.dart` passes.
+  - **Database schema v24**: V3.20g added the local-only table `local_unshared_entries`. A v23 phone upgrades on first open with every row and file kept (upgrade test in `v3_phase20_release_data_test.dart`).
+  - **Supabase, by hand (Saba):** no new SQL in Phase 20. Phase 18's `20261210000000_v3_file_sync.sql` still needs running if it has not been run. **`notify-partner` must be redeployed**: it now knows the file events, `share_setting_changed` and the three delete-everything events (`home_delete_asked` notifies; the answer and the cancel are silent).
+  - The changes are V3.20a to V3.20j (below). V3.20k adds `test/v3/v3_alpha11_release_data_test.dart`, which runs on a copy of the realistic v23 phone:
+    - nothing is lost at v24;
+    - the four switches go off and on again with old data: no old row changes, and Home's widgets are the same before, while off, and after;
+    - Profile and every More settings page are drawn on the old data;
+    - Delete everything alone empties every table and file;
+    - About you, Invite, Profile, Privacy and Activity are drawn on a fresh database.
+  - V3.20k also adds `test/compare/v3_20k_unframed_render.dart`. Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA11.md`](./ROLLOUT_V3_1_ALPHA11.md).
 
 ### Changed
 - **Phase 20 (`V3.20a`): About you and the first-open order (`Dec 11, 2026`)**:

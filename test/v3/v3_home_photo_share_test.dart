@@ -518,9 +518,12 @@ void main() {
       for (final r in rows) {
         final relay = _relayRow(r)['encrypted_payload'] as String;
         expect(relay.contains(headB64), isFalse);
-        expect(relay.contains('/9j/'), isFalse, reason: 'base64 of FF D8 FF');
+        // V3.20k: the JPEG marker is looked for where a plain JPEG would put
+        // it; three random bytes match it somewhere in the ciphertext by
+        // chance (the gate went red that way). The 48-byte head is checked
+        // anywhere below.
         final c = base64Decode((jsonDecode(relay) as Map)['c'] as String);
-        expect(_contains(c, const [0xFF, 0xD8, 0xFF]), isFalse);
+        expect(c.take(3), isNot(const [0xFF, 0xD8, 0xFF]), reason: 'FF D8 FF');
         expect(_contains(c, head), isFalse);
         // The stored body carries the sealed part only.
         final body = jsonDecode(r.payloadJson) as Map<String, dynamic>;
@@ -879,9 +882,9 @@ void main() {
         for (final id in ids) {
           expect(relay.contains(id), isFalse);
         }
-        expect(relay.contains('/9j/'), isFalse);
+        // V3.20k: the marker at the start only (see above); the heads below.
         final c = base64Decode((jsonDecode(relay) as Map)['c'] as String);
-        expect(_contains(c, const [0xFF, 0xD8, 0xFF]), isFalse);
+        expect(c.take(3), isNot(const [0xFF, 0xD8, 0xFF]));
         for (final p in three) {
           expect(_contains(c, p.sublist(0, 32)), isFalse);
         }
