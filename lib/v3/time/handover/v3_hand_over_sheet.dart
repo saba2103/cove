@@ -33,7 +33,7 @@ enum HandOverScope {
 /// The line under the choices.
 String handOverLine(HandOverScope scope, String partner) => switch (scope) {
   HandOverScope.tonight => 'It comes back to you tomorrow.',
-  HandOverScope.fromNowOn => 'It becomes $partner’s if she says yes.',
+  HandOverScope.fromNowOn => 'It becomes $partner’s if $partner says yes.',
 };
 
 /// `Every day · 9:00 PM`.

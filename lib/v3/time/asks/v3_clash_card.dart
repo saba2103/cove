@@ -41,7 +41,7 @@ class V3ClashCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = data.body();
+    final body = data.body(partnerName);
     final own = data.kind == V3ClashKind.own;
     return Semantics(
       container: true,

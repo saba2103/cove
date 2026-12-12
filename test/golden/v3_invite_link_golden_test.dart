@@ -1,4 +1,4 @@
-// V3.10h goldens: the invite page with the link (486:35379), and every link
+// V3.10h goldens (V3.20b: Invite your partner, 692:47890): the invite page with the link, and every link
 // state on Ancy's phone, at 393 and 320 wide, 1x and 2x text.
 import 'dart:io';
 
@@ -36,7 +36,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('invite with the link (486:35379)', (tester) async {
+  testWidgets('Invite your partner with the link (692:47890)', (tester) async {
     await _matrix(
       tester,
       'v3h_invite_link',

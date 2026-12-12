@@ -98,11 +98,11 @@ void main() {
         'Let them in opens "Ancy is in" (joined)', (tester) async {
       final script = JoinScript();
       await _pump(tester, V3InviteScreen(payload: kJoinPayload), script);
-      expect(find.text('HOME'), findsOneWidget);
-      expect(find.text('Bring Ancy in'), findsOneWidget);
+      expect(find.text('YOUR PARTNER'), findsOneWidget);
+      expect(find.text('Invite your partner'), findsOneWidget);
       expect(find.byKey(V3InviteScreen.qrKey), findsOneWidget);
       expect(find.text('482 913'), findsOneWidget);
-      expect(find.text('Valid for 10 minutes'), findsOneWidget);
+      expect(find.text('A new code every 10 seconds.'), findsOneWidget);
 
       script.requests.add([joinRequest()]);
       await tester.pumpAndSettle();

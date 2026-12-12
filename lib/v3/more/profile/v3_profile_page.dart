@@ -12,7 +12,7 @@ import '../../../features/activity/activity_screen.dart';
 import '../../../features/changelog/changelog_models.dart';
 import '../../../features/changelog/changelog_screen.dart';
 import '../../../features/home/about_cove_screen.dart';
-import '../../../features/home/home_settings_screen.dart';
+import '../../home/v3_home_actions.dart' show openV3PairingInvite;
 import '../../../features/home/home_switcher_sheet.dart';
 import '../../../features/notifications/notification_controller.dart';
 import '../../../features/notifications/quiet_hours.dart';
@@ -171,7 +171,8 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
       V3ProfileRow.reminders => _push(
         V3RemindersPage(onSelectNavPlace: nav),
       ),
-      V3ProfileRow.home => _push(const HomeSettingsScreen()),
+      // V3.20b: the invite row opens the one Invite your partner page.
+      V3ProfileRow.home => openV3PairingInvite(context, ref),
       V3ProfileRow.privacy => _push(V3PrivacyPage(onSelectNavPlace: nav)),
       V3ProfileRow.pairPhone => openV3PairNewPhoneSheet(context, ref),
       V3ProfileRow.switchHome => HomeSwitcherSheet.show(context),

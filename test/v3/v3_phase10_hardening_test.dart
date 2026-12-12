@@ -50,8 +50,9 @@ const Map<String, List<String>> _order = {
   'v3_category_new_form': ['New category', 'Category name', 'Add category'],
   'v3_category_delete_popup': ['DELETE THIS CATEGORY?', 'Shopping', 'Shopping has 3 spends and 1 bill. Move them to:', 'Groceries', 'Delete', 'Keep it'],
   'v3h_invite_link': [
-    'Back', 'HOME', 'Bring Ancy in', 'Cove works best', 'QR code to join', 'Invite link ready',
-    'Ancy scans this', 'Share the link', 'Copy link', 'The link works for 7 days, and only once.',
+    'Back', 'YOUR PARTNER', 'Invite your partner', 'Cove works best', 'Together?',
+    'QR code to join', 'Apart? Send the link', 'Invite link ready', 'Copy the link',
+    'Share the link', 'Later',
   ],
   'v3h_link_valid': ['Back', 'SABA INVITED YOU', 'Join Home', 'Join Saba', 'Not now'],
   'v3h_link_used': ['Back', 'This link was already used', 'A link works once.', 'Enter 6-digit code manually', 'Not now'],

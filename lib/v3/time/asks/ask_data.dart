@@ -429,11 +429,13 @@ class V3ClashCardData {
   };
 
   /// The line under the title; null for your own clash.
-  String? body() => switch (kind) {
+  /// Names the partner, never he or she (change 11).
+  String? body(String partnerName) => switch (kind) {
     V3ClashKind.own => null,
-    V3ClashKind.partner when asked != null => 'Cove tells you when she does.',
+    V3ClashKind.partner when asked != null =>
+      'Cove tells you when $partnerName does.',
     V3ClashKind.partner =>
-      'Same time as ${ours!.title}. Ask her to move it, or keep both.',
+      'Same time as ${ours!.title}. Ask $partnerName to move it, or keep both.',
   };
 }
 

@@ -200,6 +200,7 @@ void main() {
 
   test('(c) the invite page says how long the link works and that it works once', () {
     final src = File('lib/v3/joining/v3_invite_screen.dart').readAsStringSync();
-    expect(src, contains('The link works for 7 days, and only once.'));
+    // V3.20b (692:47890): way 02's one line says it.
+    expect(src, contains('Works once, for 7 days.'));
   });
 }

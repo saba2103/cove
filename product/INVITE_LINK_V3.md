@@ -28,3 +28,10 @@ Valid (486:35448), used, expired, cancelled, unknown, no connection (Try again),
 ## Server pieces (not applied, not deployed)
 - `supabase/migrations/20261206000000_v3_invite_links.sql`: table `invite_links` (RLS: inviter reads own; writes only through the functions), realtime publication, `create_invite_link`, `cancel_invite_link`, `lookup_invite_link`, `redeem_invite_link`.
 - No new Edge Function.
+
+## Invite your partner: one name-free screen (V3.20b, 12 Dec 2026)
+- **One screen links a phone** (changes 11, 13, 50, 58, 60). `V3InviteScreen` (692:47890) is what sign-up, Home's day one, Profile's invite row, "Pair a new phone" and (V3.20f) More settings › Pair a device open. It works for the partner's phone or another of your own. The old pop-up with v2's `PairingQrView` is no longer reached from v3; `PairingQrView` stays for the v2 screens.
+- **Name-free.** The page never uses the partner's name or a pronoun, before or after a partner joins. Anywhere else, a line about the partner uses the name once known, otherwise "your partner"; never he, she, her or his. `test/v3/v3_invite_your_partner_test.dart` fails if "Nest", "Bring <name> in" or one of those pronouns comes back in a `lib/` string.
+- **Before a link is made** the link row shows the address with no token in graphite (`InviteLink.shortHead()`, NO-FRAME). Opening the page does not make a link: a new link ends the old one, so it is made only on Share or Copy, as before.
+- **The QR still carries v2's pairing payload** (read by Cove's own scanner). The frame's QR is a `cove.app/join` link that any phone camera opens; changing what the QR holds is part of the 10-second code work (V3.20c) and is Saba's call.
+- Sizes are the frame's, kept off the type steps (as the prototype's `.inv`): label 12, title 34/41, line 16/19, way titles 20/24, way lines 14/19, numbers mono 15, code mono 30, link mono 16, copy icon 18. The burnt button uses the app's 54 (the frame says 52), like every other sign-up step.

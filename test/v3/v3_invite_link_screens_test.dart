@@ -98,27 +98,22 @@ void main() {
   });
 
   group("Saba's invite page (486:35379)", () {
-    testWidgets('the frame lines, true: the link 7 days and once; the code '
-        '10 minutes', (tester) async {
+    testWidgets('the frame lines (692:47890): two ways, name-free, the '
+        'link 7 days and once', (tester) async {
       await _pump(tester, V3InviteScreen(payload: kJoinPayload), JoinScript());
+      expect(find.text('YOUR PARTNER'), findsOneWidget);
+      expect(find.text('Invite your partner'), findsOneWidget);
       expect(
-        find.text(
-          'Cove works best with both of you. Send the link, or let Ancy scan the QR.',
-        ),
+        find.text('Cove works best with both of you. Two ways in.'),
         findsOneWidget,
       );
-      expect(find.text('Ancy scans this, or taps the link.'), findsOneWidget);
+      expect(find.textContaining('Ancy'), findsNothing);
       expect(find.text('Share the link'), findsOneWidget);
-      expect(find.text('Copy link'), findsOneWidget);
-      expect(
-        find.text('The link works for 7 days, and only once.'),
-        findsOneWidget,
-      );
+      expect(find.text('Later'), findsOneWidget);
+      expect(find.bySemanticsLabel('Copy the link'), findsOneWidget);
       // The code and QR as before.
       expect(find.byKey(V3InviteScreen.qrKey), findsOneWidget);
       expect(find.text('482 913'), findsOneWidget);
-      expect(find.text('Valid for 10 minutes'), findsOneWidget);
-      expect(find.text('Copy 6-digit code'), findsOneWidget);
     });
 
     testWidgets('Copy link makes one link and copies the whole link', (
@@ -131,7 +126,7 @@ void main() {
       await tester.pump();
       expect(script.calls.where((c) => c == 'createLink'), hasLength(1));
       expect(_clipboard, InviteLink.urlFor(kLinkToken));
-      expect(find.text('Copied to clipboard'), findsOneWidget);
+      expect(find.text('Link copied'), findsOneWidget);
       expect(find.byKey(V3InviteScreen.linkTextKey), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       // The same link again, not a new one.
@@ -179,7 +174,8 @@ void main() {
       await tester.pump();
       expect(script.calls, contains('cancelLink'));
       expect(find.text('Link cancelled. It no longer works.'), findsOneWidget);
-      expect(find.byKey(V3InviteScreen.linkTextKey), findsNothing);
+      // The row goes back to the address with no token.
+      expect(find.text(InviteLink.shortHead()), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
     });
 
@@ -207,7 +203,7 @@ void main() {
       await tester.pump();
       expect(
         find.text(
-          'The link was opened. When Ancy asks to join, the two words show here.',
+          'The link was opened. When your partner asks to join, the two words show here.',
         ),
         findsOneWidget,
       );
@@ -531,10 +527,12 @@ void main() {
       expect(labels.any((l) => l.contains('Invite link ready')), isTrue);
       expect(labels.any((l) => l.contains(kLinkToken.substring(0, 4))), isFalse);
       int at(String s) => labels.indexWhere((l) => l.contains(s));
-      expect(at('Bring Ancy in'), lessThan(at('Share the link')));
-      // Copy link reads "Copied to clipboard" just after the tap.
-      expect(at('Share the link'), lessThan(at('Copied to clipboard')));
-      expect(at('Copied to clipboard'), lessThan(at('The link works for')));
+      // Title, way 01, way 02 (link, Copy the link), then Share and Later.
+      expect(at('Invite your partner'), lessThan(at('Together?')));
+      expect(at('Together?'), lessThan(at('Invite link ready')));
+      expect(at('Invite link ready'), lessThan(at('Copy the link')));
+      expect(at('Copy the link'), lessThan(at('Share the link')));
+      expect(at('Share the link'), lessThan(at('Later')));
       await tester.pump(const Duration(seconds: 3));
       handle.dispose();
     });

@@ -16,7 +16,7 @@ import '../../../features/profile/edit_profile_dialog.dart'
     show profilePhotoUploaderProvider;
 import '../../../features/profile/partner_profile_controller.dart';
 import '../../../features/profile/user_profile_controller.dart';
-import '../../../sync/key_management/pairing_qr_view.dart';
+import '../../home/v3_home_actions.dart' show openV3PairingInvite;
 import '../files/file_sync_service.dart' show StoredFilesRemoval;
 import '../../../sync/providers/active_home_provider.dart';
 import '../../income/v3_income_pickers.dart' show V3IncomeUnderlineTextField;
@@ -273,40 +273,11 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
 
 // --- Pair a new phone ---------------------------------------------------------------
 
-/// Pair a new phone (Profile and settings › Home): the existing pairing QR
-/// in a v3 pop-up (V3.14a).
-// NO-FRAME: Pair a device pop-up (PROPOSED 6)
-Future<void> openV3PairNewPhoneSheet(BuildContext context, WidgetRef ref) async {
-  final homeId = ref.read(activeHomeIdProvider);
-  if (homeId == null || homeId.isEmpty) return;
-  final homeController = ref.read(homeControllerProvider);
-  final payload = await homeController.getPairingPayload(homeId);
-  if (payload == null || !context.mounted) return;
-  await V3Popup.show<void>(
-    context: context,
-    barrierLabel: 'Close',
-    builder: (_) => V3Popup(
-      key: const ValueKey('v3_pair_phone_sheet'),
-      semanticLabel: 'Pair a new phone',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              'Pair a new phone',
-              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          const SizedBox(height: V3Space.md),
-          PairingQrView(payload: payload),
-        ],
-      ),
-    ),
-  );
-  homeController.pairingCodeRevision.value++;
-}
+/// Pair a new phone (Profile and settings › Home). V3.20b (change 60): one
+/// screen links a phone, so this opens Invite your partner. Before V3.20b it
+/// was the v2 pairing QR in a pop-up (V3.14a).
+Future<void> openV3PairNewPhoneSheet(BuildContext context, WidgetRef ref) =>
+    openV3PairingInvite(context, ref);
 
 // --- Sign out, Leave home -------------------------------------------------------------
 

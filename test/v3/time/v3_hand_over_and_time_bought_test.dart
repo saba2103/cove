@@ -256,7 +256,7 @@ void main() {
       );
       expect(
         handOverLine(HandOverScope.fromNowOn, 'Ancy'),
-        'It becomes Ancy’s if she says yes.',
+        'It becomes Ancy’s if Ancy says yes.',
       );
     });
 
@@ -347,7 +347,7 @@ void main() {
         find.byKey(V3HandOverSheet.scopeKey(HandOverScope.fromNowOn)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('It becomes Ancy’s if she says yes.'), findsOneWidget);
+      expect(find.text('It becomes Ancy’s if Ancy says yes.'), findsOneWidget);
       expect(find.text('It comes back to you tomorrow.'), findsNothing);
       await tester.tap(find.byKey(V3HandOverSheet.askKey));
       await tester.pumpAndSettle();

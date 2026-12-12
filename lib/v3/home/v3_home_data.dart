@@ -658,17 +658,9 @@ class V3HomeDayOneState {
   bool get showDayOneBody =>
       !hasOtherRecords && !(hasIncome && hasPartner && hasPlan);
 
-  /// Title for step `02` (`"Invite Ancy"` when a custom partner name exists,
-  /// `"Invite your partner"` when generic).
-  String get inviteTitle {
-    final trimmed = partnerDisplayName.trim();
-    if (trimmed.isNotEmpty &&
-        trimmed.toLowerCase() != 'partner' &&
-        trimmed.toLowerCase() != 'you') {
-      return 'Invite $trimmed';
-    }
-    return 'Invite your partner';
-  }
+  /// Title for step `02`. Name-free (change 13, V3.20b): the step shows
+  /// only before a partner has joined, so no name is known.
+  String get inviteTitle => 'Invite your partner';
 
   @override
   bool operator ==(Object other) =>

@@ -68,6 +68,16 @@ abstract final class InviteLink {
     return '$head/${token.substring(0, 4)}…';
   }
 
+  /// The address with no token yet (`cove.app/join/…`), shown before a
+  /// link is made. Carries nothing secret.
+  static String shortHead({String origin = webOrigin}) {
+    final url = urlFor('', origin: origin);
+    final head = url
+        .substring(0, url.indexOf('#'))
+        .replaceFirst(RegExp(r'^[a-z]+://'), '');
+    return '$head/…';
+  }
+
   /// The token in a link Cove was opened with, or null when the link is not
   /// an invite (`cove://join#<token>` or `<origin>/join#<token>`).
   static String? tokenFrom(Uri uri) {

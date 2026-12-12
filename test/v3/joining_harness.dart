@@ -104,6 +104,11 @@ class FakeHomeController extends HomeController {
   @override
   String? cachedPairingCodeFor(String homeId) => null;
 
+  /// V3.20b: every invite caller asks for the payload first.
+  @override
+  Future<PairingPayload?> getPairingPayload(String homeId) async =>
+      kJoinPayload;
+
   @override
   Future<String> createPairingCode({required String homeId}) async {
     script.calls.add('createPairingCode');

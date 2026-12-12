@@ -122,6 +122,31 @@ abstract final class V3Text {
   /// Welcome promise and feature line: Urbanist Medium `17/24` (change 02).
   static const TextStyle welcomeLine = V3TypeTokens.welcomeLine;
 
+  /// Invite your partner (change 60, 692:47890), off the type steps as in
+  /// the prototype's `.inv`: title Bold `34/41`.
+  static const TextStyle inviteTitle = V3TypeTokens.inviteTitle;
+
+  /// Invite: the line under the title, Medium `16/19`.
+  static const TextStyle inviteLine = V3TypeTokens.inviteLine;
+
+  /// Invite: a way's title, SemiBold `20/24`.
+  static const TextStyle inviteWayTitle = V3TypeTokens.inviteWayTitle;
+
+  /// Invite: the line under a way, Medium `14/19`.
+  static const TextStyle inviteWayLine = V3TypeTokens.inviteWayLine;
+
+  /// Invite: a digit inside a way line, mono `14/19`.
+  static const TextStyle inviteWayLineMono = V3TypeTokens.inviteWayLineMono;
+
+  /// Invite: `01` and `02`, mono `15`.
+  static const TextStyle inviteWayNumber = V3TypeTokens.inviteWayNumber;
+
+  /// Invite: the six-digit code, mono `30/36`.
+  static const TextStyle inviteCode = V3TypeTokens.inviteCode;
+
+  /// Invite: the link, mono `16`.
+  static const TextStyle inviteLink = V3TypeTokens.inviteLink;
+
   /// Ordered map of every [V3Text] style for verification tests and the v3 gallery.
   static const Map<String, TextStyle> allStyles = <String, TextStyle>{
     'pageTitle': pageTitle,

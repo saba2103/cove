@@ -229,6 +229,14 @@ abstract final class V3Space {
   static const double sheetTopPadding = 10.0;
   /// Home two-column widget gap, row vertical padding, and nav-to-add-button gap.
   static const double gridGap = 12.0;
+  /// Invite your partner (change 11, 60; 692:47890): the 1dp ink rule of each way sits 14 above its content.
+  static const double inviteRule = 14.0;
+  /// Invite your partner (change 11; 692:47890): the first way's rule sits 36 below the line.
+  static const double inviteWays = 36.0;
+  /// Invite your partner (change 60; 692:47890): the title under YOUR PARTNER, and the link row's padding above the link.
+  static const double inviteSmallGap = 6.0;
+  /// Invite your partner (change 60; 692:47890): the QR sits 20 under the way's line.
+  static const double inviteQrTop = 20.0;
   /// Inner padding of Home widget cards, chip horizontal padding (486:14108), and sheet grabber bottom gap (486:14077).
   static const double cardPadding = 14.0;
   static const double md = 16.0;
@@ -296,6 +304,8 @@ abstract final class V3Size {
   static const double gapRowHeight = 57.0;
   /// Fill the gaps duration column (486:26906).
   static const double gapDurationWidth = 48.0;
+  /// Invite your partner (change 60; 692:47890): the mid line under the link, like a field.
+  static const double inviteLinkRule = 0.6;
   /// 1dp hairline rules and vertical tick-bar strokes.
   static const double hairline = 1.0;
   /// Code-drawn icon stroke width and selected chip border (486:14110).
@@ -448,6 +458,12 @@ abstract final class V3Size {
   static const double dayRing = 85.0;
   /// About you photo circle (692:47831).
   static const double aboutYouPhoto = 88.0;
+  /// Invite your partner (change 11; 692:47890): column 1 of the 4-column grid, where 01 and 02 hang.
+  static const double inviteNumberColumn = 79.0;
+  /// Invite your partner (change 13; 692:47890): the standard square-module QR, ink, no logo.
+  static const double inviteQr = 168.0;
+  /// Invite your partner (change 60; 692:47890): icon2/copy on the link row.
+  static const double inviteCopyIcon = 18.0;
   /// Height of the four white + picker type tiles (486:11906).
   static const double pickerTileHeight = 120.0;
   /// Small illustration slot size (handoff components.md S 64).
@@ -843,5 +859,77 @@ abstract final class V3TypeTokens {
     fontWeight: FontWeight.w500,
     height: 1.411765,
     letterSpacing: 0.0,
+  );
+  /// Invite your partner title (change 60, 692:47890: Bold 34/41; off the type steps as in the prototype's .inv).
+  static const TextStyle inviteTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 34.0,
+    fontWeight: FontWeight.w700,
+    height: 1.205882,
+    letterSpacing: -0.51,
+  );
+  /// Invite your partner line under the title (change 60: Medium 16/19, one line; off the type steps).
+  static const TextStyle inviteLine = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 16.0,
+    fontWeight: FontWeight.w500,
+    height: 1.1875,
+    letterSpacing: -0.24,
+  );
+  /// Invite your partner way title (change 60: SemiBold 20 on a 24 line; off the type steps).
+  static const TextStyle inviteWayTitle = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 20.0,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+    letterSpacing: 0.0,
+  );
+  /// Invite your partner line under each way (change 11, 60: Medium 14/19; off the type steps).
+  static const TextStyle inviteWayLine = TextStyle(
+    fontFamily: 'Urbanist',
+    fontFamilyFallback: ['SpaceMonoCove'],
+    fontSize: 14.0,
+    fontWeight: FontWeight.w500,
+    height: 1.357143,
+    letterSpacing: 0.0,
+  );
+  /// A number inside an Invite way line (rule 4: digits in Space Mono Cove at the line's size).
+  static const TextStyle inviteWayLineMono = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 14.0,
+    fontWeight: FontWeight.w400,
+    height: 1.357143,
+    letterSpacing: -0.28,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Invite your partner 01 and 02 (change 11: Space Mono 15, ink).
+  static const TextStyle inviteWayNumber = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 15.0,
+    fontWeight: FontWeight.w400,
+    height: 1.333333,
+    letterSpacing: -0.3,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Invite your partner six-digit code (prototype .inv-digits: mono 30/36, +6% tracking).
+  static const TextStyle inviteCode = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 30.0,
+    fontWeight: FontWeight.w400,
+    height: 1.2,
+    letterSpacing: 1.8,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// Invite your partner link (change 60: mono 16).
+  static const TextStyle inviteLink = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 16.0,
+    fontWeight: FontWeight.w400,
+    height: 1.25,
+    letterSpacing: -0.32,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
 }

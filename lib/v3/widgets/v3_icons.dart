@@ -70,6 +70,10 @@ enum V3IconKey {
   chevronUp,
   clock,
   close,
+
+  /// Copy the link on Invite your partner (`icon2/copy` 933:10166, 24 grid,
+  /// 1.5 stroke; change 11, V3.20b).
+  copy,
   doc,
   download,
   edit,
@@ -199,6 +203,7 @@ abstract final class V3Icons {
         ),
         V3IconKey.flame: const V3IconSpec.svg('flame.svg'),
         V3IconKey.folder: const V3IconSpec.svg('folder.svg'),
+        V3IconKey.copy: const V3IconSpec.svg('copy.svg'),
         V3IconKey.free: const V3IconSpec.svg(
           'free.svg',
           preservesBakedColor: true,

@@ -11,12 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../golden/golden_harness.dart';
 
-const _titles = ['Add your income', 'Set a monthly budget', 'Add your first plan', 'Invite Ancy'];
+const _titles = ['Add your income', 'Set a monthly budget', 'Add your first plan', 'Invite your partner'];
 const _lines = [
   'Salary or freelance. Cove plans around it.',
   'Cove turns it into a daily amount.',
   'Dinner, a call, a trip.',
-  'A link or a QR. It’s her home too.',
+  'A link or a QR. It’s your partner’s home too.',
 ];
 
 Future<void> _pump(
@@ -242,7 +242,7 @@ void main() {
       final taps = <String>[];
       await _pump(tester, body(state(), taps: taps));
       expect(find.text('Four steps, in any order.'), findsOneWidget);
-      expect(find.text('Invite Ancy'), findsOneWidget);
+      expect(find.text('Invite your partner'), findsOneWidget);
       await tester.tap(find.byKey(V3HomeDayOneBody.stepInviteKey));
       expect(taps, ['invite']);
     });

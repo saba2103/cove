@@ -115,7 +115,7 @@ class V3HomeDayOneBody extends ConsumerWidget {
           key: stepInviteKey,
           title: state.inviteTitle,
           // d27 (V3.10h): the link is built, so the frame's words are true.
-          subtitle: 'A link or a QR. It’s her home too.',
+          subtitle: 'A link or a QR. It’s your partner’s home too.',
           onTap: () {
             if (onInvitePartner != null) {
               onInvitePartner!();

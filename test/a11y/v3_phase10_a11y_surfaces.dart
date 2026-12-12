@@ -127,7 +127,7 @@ List<A11ySurface> buildV3Phase10ScreenA11ySurfaces() {
   return <A11ySurface>[
     screen(
       'v3h_invite_link',
-      'V3InviteScreen with the link (486:35379)',
+      'V3InviteScreen, Invite your partner with the link (692:47890)',
       () => V3InviteScreen(payload: kJoinPayload),
       () => join(JoinScript()..linkMade = true),
       kV3Phase10JoinClock,

@@ -415,8 +415,8 @@ void main() {
       expect(c.label, 'CLASH AT 8 PM');
       expect(c.title('Ancy'), 'Ancy has Team dinner, Indiranagar then.');
       expect(
-        c.body(),
-        "Same time as Dinner at Riya and Karan's. Ask her to move it, or "
+        c.body('Ancy'),
+        "Same time as Dinner at Riya and Karan's. Ask Ancy to move it, or "
         'keep both.',
       );
       expect(c.theirs!.sourceId, 'p_team');
@@ -429,7 +429,7 @@ void main() {
       final c = _clash([_dinner, mine])!;
       expect(c.kind, V3ClashKind.own);
       expect(c.title('Ancy'), 'You have two plans at 8 PM.');
-      expect(c.body(), isNull);
+      expect(c.body('Ancy'), isNull);
     });
 
     test('Keep both is remembered, and forgotten when either plan moves', () {
@@ -453,7 +453,7 @@ void main() {
       )!;
       expect(c.asked, isNotNull);
       expect(c.title('Ancy'), 'Asked Ancy to move it.');
-      expect(c.body(), 'Cove tells you when she does.');
+      expect(c.body('Ancy'), 'Cove tells you when Ancy does.');
     });
 
     test('two of Ancy\'s own plans are hers to sort out', () {
@@ -957,7 +957,7 @@ void main() {
         find.text('Asked Ancy to move it.', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('Cove tells you when she does.'), findsOneWidget);
+      expect(find.text('Cove tells you when Ancy does.'), findsOneWidget);
       expect(find.byKey(V3ClashCard.askKey), findsNothing);
       expect(find.byKey(V3ClashCard.keepKey), findsOneWidget);
     });

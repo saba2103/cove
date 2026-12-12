@@ -115,7 +115,7 @@ void main() {
     );
   });
 
-  testWidgets('Join, invite Ancy (486:35379)', (tester) async {
+  testWidgets('Join, Invite your partner, no link yet (692:47890)', (tester) async {
     await _matrix(
       tester,
       'v3k_join_invite',
