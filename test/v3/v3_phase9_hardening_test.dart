@@ -110,10 +110,6 @@ List<_Screen> _dayOnes() {
   ];
 }
 
-Future<void> _typeCode(WidgetTester tester) async {
-  await tester.enterText(find.byKey(V3JoinScreen.codeFieldKey), kJoinCode);
-  await tester.pumpAndSettle();
-}
 
 List<_Screen> _joining() {
   final now = DateTime(2026, 6, 1, 9);
@@ -130,10 +126,11 @@ List<_Screen> _joining() {
     _Screen(
       "On Ancy's phone (486:35448)",
       [V3Art.join],
-      () => const V3JoinScreen(initialShowManualInput: true),
+      // V3.20c: a typed code joins at once; the accept page is the QR's or
+      // the link's.
+      () => const V3JoinScreen(inviteToken: kLinkToken),
       () => joiningOverrides(JoinScript()),
       now,
-      reach: _typeCode,
       heading: 'Join Home',
     ),
     _Screen(
@@ -142,12 +139,7 @@ List<_Screen> _joining() {
       () => const V3JoinScreen(initialShowManualInput: true),
       () => joiningOverrides(JoinScript()),
       now,
-      reach: (tester) async {
-        await _typeCode(tester);
-        await tester.tap(find.byKey(V3JoinScreen.joinKey));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-      },
+      reach: typeJoinCode,
     ),
     _Screen(
       'Ancy is in (486:35512)',

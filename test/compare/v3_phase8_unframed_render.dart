@@ -72,10 +72,6 @@ List<A11ySurface> joiningStates() {
     modes: const [Brightness.light],
     themeOverride: buildV3GoldenTheme(),
   );
-  Future<void> typeCode(WidgetTester t) async {
-    await t.enterText(find.byKey(V3JoinScreen.codeFieldKey), kJoinCode);
-    await t.pumpAndSettle();
-  }
 
   final words = JoinScript();
   return [
@@ -104,8 +100,7 @@ List<A11ySurface> joiningStates() {
       JoinScript()
         ..joinError = StateError('Join request was declined by the home owner.'),
       after: (t) async {
-        await typeCode(t);
-        await t.tap(find.byKey(V3JoinScreen.joinKey));
+        await typeJoinCode(t);
         await t.pumpAndSettle();
       },
     ),
@@ -114,17 +109,14 @@ List<A11ySurface> joiningStates() {
       () => const V3JoinScreen(initialShowManualInput: true),
       JoinScript()
         ..previewError = StateError('Authentication service is not connected.'),
-      after: typeCode,
+      after: typeJoinCode,
     ),
     join(
       'join_waiting',
       () => const V3JoinScreen(initialShowManualInput: true),
       JoinScript(),
       after: (t) async {
-        await typeCode(t);
-        await t.tap(find.byKey(V3JoinScreen.joinKey));
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 300));
+        await typeJoinCode(t);
       },
     ),
   ];

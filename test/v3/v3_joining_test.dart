@@ -10,6 +10,7 @@ import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
 import 'package:cove/v3/joining/v3_joined_screen.dart';
 import 'package:cove/v3/joining/v3_welcome_screen.dart';
+import 'package:cove/v3/widgets/v3_keypad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,13 +73,23 @@ Future<void> _pump(
   }
 }
 
+/// V3.20c: Type the code (692:47939): the pad, then Join, which asks to
+/// join at once.
 Future<void> _typeCode(WidgetTester tester, String code) async {
-  await tester.enterText(find.byKey(V3JoinScreen.codeFieldKey), code);
-  await tester.pumpAndSettle();
+  for (final d in code.split('')) {
+    await tester.tap(find.byKey(V3Keypad.digitKey(int.parse(d))));
+    await tester.pump();
+  }
+  await tester.tap(find.byKey(V3JoinScreen.continueKey));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 void main() {
-  setUp(TestWidgetsFlutterBinding.ensureInitialized);
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    JoinTryLimit.instance.resetForTest();
+  });
 
   group('first open (692:47637)', () {
     testWidgets('the frame words and the two ways in', (tester) async {
@@ -106,7 +117,7 @@ void main() {
 
       script.requests.add([joinRequest()]);
       await tester.pumpAndSettle();
-      expect(find.text('Ancy wants to join Our home.'), findsOneWidget);
+      expect(find.text('Ancy is joining'), findsOneWidget);
       expect(find.byKey(V3InviteScreen.wordsKey), findsOneWidget);
 
       await tester.tap(find.byKey(V3InviteScreen.letInKey));
@@ -145,8 +156,8 @@ void main() {
   });
 
   group("on Ancy's phone (486:35448)", () {
-    testWidgets('end to end with a code: accept, wait for the words, joined',
-        (tester) async {
+    testWidgets('end to end with a typed code: Join asks at once, waits for '
+        'the words, joined', (tester) async {
       final script = JoinScript();
       await _pump(
         tester,
@@ -154,16 +165,8 @@ void main() {
         script,
       );
       await _typeCode(tester, kJoinCode);
-      expect(script.calls, ['preview:$kJoinCode']);
-      expect(find.text('SABA INVITED YOU'), findsOneWidget);
-      expect(find.text('Join Home'), findsOneWidget);
-      expect(find.text('Join Saba'), findsOneWidget);
-      expect(find.text('Not now'), findsOneWidget);
-
-      // Waiting for the invite.
-      await tester.tap(find.byKey(V3JoinScreen.joinKey));
-      await tester.pump();
-      expect(script.calls.last, 'joinCode:$kJoinCode');
+      // V3.20c: Join claims the code while it lives (no accept page).
+      expect(script.calls, ['preview:$kJoinCode', 'joinCode:$kJoinCode']);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
       // Joined: into the home, as v2 did.
@@ -208,13 +211,12 @@ void main() {
         script,
       );
       await _typeCode(tester, kJoinCode);
-      await tester.tap(find.byKey(V3JoinScreen.joinKey));
       await tester.pumpAndSettle();
       expect(
         find.text('Join request was cancelled or expired.'),
         findsOneWidget,
       );
-      expect(find.byKey(V3JoinScreen.codeFieldKey), findsOneWidget);
+      expect(find.byKey(V3JoinScreen.typeCodePageKey), findsOneWidget);
     });
 
     testWidgets('declined by the inviter', (tester) async {
@@ -226,7 +228,6 @@ void main() {
         script,
       );
       await _typeCode(tester, kJoinCode);
-      await tester.tap(find.byKey(V3JoinScreen.joinKey));
       await tester.pumpAndSettle();
       expect(
         find.text('Join request was declined by the home owner.'),
@@ -243,7 +244,12 @@ void main() {
         script,
       );
       await _typeCode(tester, kJoinCode);
-      expect(find.text(kJoinNoConnection), findsOneWidget);
+      // V3.20c: No connection, in 692:47462's card.
+      expect(find.byKey(V3JoinScreen.noConnectionKey), findsOneWidget);
+      expect(find.text('No connection'), findsOneWidget);
+      await tester.tap(find.byKey(V3JoinScreen.typeTheCodeKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3JoinScreen.typeCodePageKey), findsOneWidget);
     });
 
     testWidgets('Not now goes back without joining', (tester) async {
@@ -253,7 +259,8 @@ void main() {
         const V3JoinScreen(initialShowManualInput: true),
         script,
       );
-      await _typeCode(tester, kJoinCode);
+      await tester.tap(find.byKey(V3Keypad.digitKey(4)));
+      await tester.pump();
       await tester.tap(find.byKey(V3JoinScreen.notNowKey));
       await tester.pumpAndSettle();
       expect(find.byKey(_firstKey), findsOneWidget);
@@ -286,14 +293,14 @@ void main() {
         tester,
       ) async {
         final script = JoinScript();
+        // V3.20c: the accept page comes from a QR or a link now.
         await _pump(
           tester,
-          const V3JoinScreen(initialShowManualInput: true),
+          const V3JoinScreen(inviteToken: kLinkToken),
           script,
           size: size,
           textScale: 2,
         );
-        await _typeCode(tester, kJoinCode);
         expect(tester.takeException(), isNull);
         // Stacked buttons at 2x: Join above Not now.
         final join = tester.getTopLeft(find.byKey(V3JoinScreen.joinKey));
@@ -309,10 +316,9 @@ void main() {
       final script = JoinScript();
       await _pump(
         tester,
-        const V3JoinScreen(initialShowManualInput: true),
+        const V3JoinScreen(inviteToken: kLinkToken),
         script,
       );
-      await _typeCode(tester, kJoinCode);
       final order = <String>[];
       void walk(SemanticsNode n) {
         if (n.label.isNotEmpty) order.add(n.label);
@@ -380,6 +386,8 @@ void main() {
         "'Valid for 10 minutes'",
         "'A link works once. Ask for a new link, or type the 6-digit code instead.'",
         "'A link works for 7 days. Ask for a new link, or type the 6-digit code instead.'",
+        // V3.20c (PROPOSED 9): the code lasts 30 seconds; the link 7 days.
+        "'Join once you’re back online. Your invite link works for 7 days.'",
       };
       final literal = RegExp(r"'[^'\n]*'" '|' r'"[^"\n]*"');
       final hits = <String>[];

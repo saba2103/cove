@@ -187,10 +187,10 @@ void main() {
     testWidgets("On Ancy's phone (486:35448): join at 200", (tester) async {
       await _pump(
         tester,
-        const V3JoinScreen(initialShowManualInput: true),
+        // V3.20c: the accept page comes from a QR or a link.
+        const V3JoinScreen(inviteToken: kLinkToken),
         joiningOverrides(JoinScript()),
       );
-      await tester.enterText(find.byKey(V3JoinScreen.codeFieldKey), kJoinCode);
       await tester.pumpAndSettle();
       expect(tester.widget<V3Illustration>(_art(V3Art.join)).size,
           V3Size.illustrationLarge);

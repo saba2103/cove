@@ -208,6 +208,15 @@ abstract class PairingRelay {
   /// if `record.code` already exists.
   Future<void> insertPairingCode(PairingCodeRecord record);
 
+  /// V3.20c: ends one of the inviter's open codes before its time
+  /// (`status = 'expired'`, the table's own value). The row stays keyless;
+  /// a request already made on it keeps its row. No-op for a code that is
+  /// not open or not the inviter's (RLS: the inviter updates own rows).
+  Future<void> expirePairingCode({
+    required String code,
+    required String inviterId,
+  });
+
   /// Reads a `pairing_codes` row owned by [inviterId].
   /// Under RLS, only the inviter can read their own `pairing_codes` rows.
   Future<PairingCodeRecord?> getOwnPairingCode({
@@ -332,6 +341,19 @@ class SupabasePairingRelay implements PairingRelay {
       }
       rethrow;
     }
+  }
+
+  @override
+  Future<void> expirePairingCode({
+    required String code,
+    required String inviterId,
+  }) async {
+    await _supabase
+        .from('pairing_codes')
+        .update({'status': 'expired'})
+        .eq('code', code)
+        .eq('inviter_id', inviterId)
+        .eq('status', 'open');
   }
 
   @override
@@ -725,6 +747,22 @@ class InMemoryPairingRelay implements PairingRelay {
     }
     _codes[record.code] = record;
     _recordWrite('pairing_codes', 'insert', record.toRow());
+  }
+
+  @override
+  Future<void> expirePairingCode({
+    required String code,
+    required String inviterId,
+  }) async {
+    final row = _codes[code];
+    if (row == null || row.inviterId != inviterId || row.status != 'open') {
+      return;
+    }
+    _codes[code] = row.copyWith(status: 'expired');
+    _recordWrite('pairing_codes', 'expire', {
+      'code': code,
+      'status': 'expired',
+    });
   }
 
   /// Attempts to read `pairing_codes` as [inviterId].

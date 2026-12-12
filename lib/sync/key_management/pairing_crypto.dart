@@ -50,6 +50,9 @@ class PairingVerificationWords {
   /// Rendered like `AMBER · HARBOUR`.
   String get formatted => '$word1 · $word2';
 
+  /// As v3 shows them on both phones (change 56): `tiger · lamp`.
+  String get shown => '${word1.toLowerCase()} · ${word2.toLowerCase()}';
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

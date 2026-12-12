@@ -1,5 +1,7 @@
 import 'dart:async' show TimeoutException;
 
+import 'package:clock/clock.dart';
+
 /// What went wrong while joining, sorted into the states the Joining flow
 /// shows (V3.8k item 4). The pairing code throws plain messages; this reads
 /// them without changing what they say.
@@ -57,4 +59,54 @@ JoinProblemInfo joinProblemOf(Object e) {
     JoinProblem.other,
     message.isNotEmpty ? message : 'Invalid pairing code. Please try again.',
   );
+}
+
+// PROPOSED (V3.20c, PROPOSED 3): Type the code after five wrong tries in a
+// minute. Nearest app words: "Too many failed code lookups. Please try again
+// later." Ancy confirms wording.
+const String kJoinTooManyTries = 'Too many tries. Try again in a minute.';
+
+/// Five wrong codes in a minute make Type the code wait a minute
+/// (PROPOSED 3). Kept in memory only: nothing is written to disk, the
+/// server or a log, and it is gone when the app closes.
+class JoinTryLimit {
+  static const int maxWrong = 5;
+  static const Duration window = Duration(minutes: 1);
+  static const Duration wait = Duration(minutes: 1);
+
+  JoinTryLimit._();
+  static final JoinTryLimit instance = JoinTryLimit._();
+
+  final List<DateTime> _wrong = <DateTime>[];
+  DateTime? _until;
+
+  /// Counts one wrong or expired code.
+  void wrong() {
+    final now = clock.now();
+    _wrong
+      ..removeWhere((t) => now.difference(t) >= window)
+      ..add(now);
+    if (_wrong.length >= maxWrong) {
+      _until = now.add(wait);
+      _wrong.clear();
+    }
+  }
+
+  /// When Join works again, while the page waits.
+  DateTime? get waitUntil {
+    final u = _until;
+    if (u == null) return null;
+    if (!clock.now().isBefore(u)) {
+      _until = null;
+      return null;
+    }
+    return u;
+  }
+
+  bool get waiting => waitUntil != null;
+
+  void resetForTest() {
+    _wrong.clear();
+    _until = null;
+  }
 }

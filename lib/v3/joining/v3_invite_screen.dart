@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../features/home/home_controller.dart';
 import '../../sync/key_management/invite_link.dart';
+import '../../sync/key_management/pairing_code_rotator.dart';
 import '../../sync/key_management/pairing_payload.dart';
 import '../../sync/key_management/pairing_relay.dart';
 import '../../sync/key_management/pairing_crypto.dart';
@@ -19,6 +20,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'join_problem.dart';
+import 'v3_code_widgets.dart';
 import 'v3_invite_link_screens.dart';
 import 'v3_join_layout.dart';
 import 'v3_joined_screen.dart';
@@ -79,6 +81,13 @@ class V3InviteScreen extends ConsumerStatefulWidget {
   static const ValueKey<String> linkStatusKey = ValueKey<String>(
     'v3_invite_link_status',
   );
+  static const ValueKey<String> ringKey = ValueKey<String>('v3_invite_ring');
+  static const ValueKey<String> countdownKey = ValueKey<String>(
+    'v3_invite_countdown',
+  );
+  static const ValueKey<String> offlineKey = ValueKey<String>(
+    'v3_invite_offline',
+  );
 
   final PairingPayload payload;
 
@@ -114,14 +123,18 @@ class V3InviteScreen extends ConsumerStatefulWidget {
   ConsumerState<V3InviteScreen> createState() => _V3InviteScreenState();
 }
 
-class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
-  String? _code;
-  bool _loading = true;
+class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
+    with WidgetsBindingObserver {
+  // V3.20c: a new stored code every 10 seconds, each alive 30.
+  late final PairingCodeRotator _codes;
+  final Map<String, StreamSubscription<List<PairingRequestRecord>>> _codeSubs =
+      {};
+  final Map<String, List<PairingRequestRecord>> _pendingByCode = {};
+  Timer? _second;
   bool _deciding = false;
   PairingRequestRecord? _request;
   Uint8List? _shownKey;
   String? _status;
-  StreamSubscription<List<PairingRequestRecord>>? _sub;
 
   // V3.10h: the link.
   CoveInviteLink? _link;
@@ -130,7 +143,6 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
   bool _linkCancelled = false;
   String? _linkProblem;
   String? _linkCode;
-  List<PairingRequestRecord> _codePending = const [];
   List<PairingRequestRecord> _linkPending = const [];
   StreamSubscription<InviteLinkRecord?>? _linkRowSub;
   StreamSubscription<List<PairingRequestRecord>>? _linkReqSub;
@@ -138,7 +150,26 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadCode());
+    WidgetsBinding.instance.addObserver(this);
+    final home = ref.read(homeControllerProvider);
+    _codes = PairingCodeRotator(
+      mint: () async {
+        final r = await home.mintRotatingPairingCode(
+          homeId: widget.payload.homeId,
+        );
+        return RotatingCode(
+          code: r.code,
+          shownAt: r.createdAt,
+          expiresAt: r.expiresAt,
+        );
+      },
+      expire: home.expirePairingCodes,
+    )..addListener(_onCodes);
+    _codes.start();
+    // The ring and the countdown step once a second.
+    _second = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _request == null) setState(() {});
+    });
     final c = ref.read(homeControllerProvider);
     _link = c.sessionInviteLinkFor(widget.payload.homeId);
     _linkRowSub = c
@@ -148,7 +179,15 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
 
   @override
   void dispose() {
-    _sub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _second?.cancel();
+    _codes.removeListener(_onCodes);
+    // Closing the page ends every open code.
+    unawaited(_codes.stop());
+    _codes.dispose();
+    for (final s in _codeSubs.values) {
+      s.cancel();
+    }
     _linkRowSub?.cancel();
     _linkReqSub?.cancel();
     super.dispose();
@@ -176,7 +215,10 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
   /// The first pending request from the code or the link, with its words.
   void _showPending() {
     setState(() {
-      final all = [..._codePending, ..._linkPending];
+      final all = [
+        for (final l in _pendingByCode.values) ...l,
+        ..._linkPending,
+      ];
       final next = all.isNotEmpty ? all.first : null;
       if (next == null) {
         _request = null;
@@ -190,6 +232,55 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
         _request = next;
       }
     });
+    // The code is held while the two words are checked.
+    if (_request != null) {
+      _codes.pause();
+    } else if (!_deciding) {
+      _codes.resume();
+    }
+  }
+
+  /// Leaving the app ends every code; coming back starts a new one.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        if (_request == null) unawaited(_codes.stop());
+      case AppLifecycleState.resumed:
+        if (_request == null) _codes.start();
+      case AppLifecycleState.inactive:
+        break;
+    }
+  }
+
+  /// Watches every code this page made for a join request, until it is
+  /// ended; a request on any of them (typed in its last seconds too) shows
+  /// the two words for that code.
+  void _onCodes() {
+    if (!mounted) return;
+    final tracked = _codes.trackedCodes.toSet();
+    for (final code in tracked) {
+      if (_codeSubs.containsKey(code)) continue;
+      _codeSubs[code] = ref
+          .read(homeControllerProvider)
+          .watchPendingRequestsForCode(code)
+          .listen((pending) {
+            if (!mounted) return;
+            _pendingByCode[code] = pending;
+            _showPending();
+          }, onError: (_) {});
+    }
+    for (final code in _codeSubs.keys.toList()) {
+      if (tracked.contains(code) ||
+          (_pendingByCode[code]?.isNotEmpty ?? false)) {
+        continue;
+      }
+      _codeSubs.remove(code)?.cancel();
+      _pendingByCode.remove(code);
+    }
+    setState(() {});
   }
 
   InviteLinkState? get _linkState => _linkRow?.stateAt(clock.now().toUtc());
@@ -269,37 +360,6 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
     }
   }
 
-  Future<void> _loadCode() async {
-    setState(() => _loading = true);
-    try {
-      final c = ref.read(homeControllerProvider);
-      final cached = c.cachedPairingCodeFor(widget.payload.homeId);
-      final code = (cached != null && cached.isNotEmpty)
-          ? cached
-          : await c.createPairingCode(homeId: widget.payload.homeId);
-      if (!mounted) return;
-      setState(() {
-        _code = code;
-        _loading = false;
-      });
-      _listen(code);
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _listen(String code) {
-    _sub?.cancel();
-    _sub = ref
-        .read(homeControllerProvider)
-        .watchPendingRequestsForCode(code)
-        .listen((pending) {
-          if (!mounted) return;
-          _codePending = pending;
-          _showPending();
-        }, onError: (_) {});
-  }
-
   Future<void> _approve(PairingRequestRecord r, Uint8List key) async {
     if (_deciding) return;
     setState(() => _deciding = true);
@@ -312,6 +372,8 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
             payloadOverride: widget.payload,
           );
       if (!mounted) return;
+      // The code was used; the page closing ends the others.
+      _codes.forget(r.code);
       setState(() {
         _deciding = false;
         _request = null;
@@ -344,12 +406,17 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
     setState(() => _deciding = true);
     try {
       await ref.read(homeControllerProvider).declinePairingRequest(r.id);
+      // Not them: the code they used is dead, and a new one shows.
+      await _codes.kill(r.code);
+      _pendingByCode.remove(r.code);
+      _codeSubs.remove(r.code)?.cancel();
       if (mounted) {
         setState(() {
           _deciding = false;
           _request = null;
           _shownKey = null;
         });
+        _codes.resume();
       }
     } catch (_) {
       if (mounted) setState(() => _deciding = false);
@@ -374,7 +441,8 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
   /// grid, two ways in, one action. Never names the partner (13), so the
   /// same page pairs another of your own phones (60).
   Widget _invite(BuildContext context) {
-    final code = _code;
+    final current = _codes.current;
+    final code = current?.code;
     final link = _link;
     final linkState = _linkState;
     final linkLive =
@@ -397,31 +465,65 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
       children: [
         const SizedBox(height: V3Space.inviteQrTop),
         // A fixed box: the page asks for its height, and QrImageView's
-        // LayoutBuilder cannot answer.
+        // LayoutBuilder cannot answer. V3.20c: the QR carries the code on
+        // screen and changes with it (PROPOSED 3); never the home key, and
+        // nothing when no stored code is alive.
         Semantics(
           label: 'QR code to join',
           image: true,
           child: SizedBox.square(
             dimension: V3Size.inviteQr,
-            child: QrImageView(
-              key: V3InviteScreen.qrKey,
-              data: widget.payload.toQrString(),
-              version: QrVersions.auto,
-              size: V3Size.inviteQr,
-              padding: EdgeInsets.zero,
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: V3Colors.ink,
-              ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: V3Colors.ink,
-              ),
-            ),
+            child: code == null
+                ? null
+                : QrImageView(
+                    key: V3InviteScreen.qrKey,
+                    data: code,
+                    version: QrVersions.auto,
+                    size: V3Size.inviteQr,
+                    padding: EdgeInsets.zero,
+                    eyeStyle: const QrEyeStyle(
+                      eyeShape: QrEyeShape.square,
+                      color: V3Colors.ink,
+                    ),
+                    dataModuleStyle: const QrDataModuleStyle(
+                      dataModuleShape: QrDataModuleShape.square,
+                      color: V3Colors.ink,
+                    ),
+                  ),
           ),
         ),
         const SizedBox(height: V3Space.lg),
-        if (_loading)
+        if (current != null) ...[
+          _codeLine(context, current),
+          const SizedBox(height: V3Space.xs),
+          ExcludeSemantics(
+            child: V3InlineMonoText(
+              text: 'A new code every 10 seconds.',
+              proseStyle: graphiteLine,
+              monoStyle: graphiteMono,
+            ),
+          ),
+        ] else if (_codes.offline) ...[
+          // NO-FRAME: the inviter's No connection, in the style of 692:47462.
+          V3JoinTroubleCard(
+            key: V3InviteScreen.offlineKey,
+            icon: V3IconKey.warning,
+            title: 'No connection',
+            line: kJoinNoConnection,
+          ),
+          const SizedBox(height: V3Space.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: V3Button.quiet(
+              key: V3InviteScreen.retryKey,
+              label: 'Try again',
+              onPressed: () {
+                unawaited(_codes.stop());
+                _codes.start();
+              },
+            ),
+          ),
+        ] else
           const SizedBox(
             height: V3Size.fabIcon,
             width: V3Size.fabIcon,
@@ -429,34 +531,7 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
               strokeWidth: V3Size.hairline * 2,
               color: V3Colors.ink,
             ),
-          )
-        else if (code != null) ...[
-          // V3.20c makes it change every 10 seconds; here it sits in place.
-          Text(
-            '${code.substring(0, 3)} ${code.substring(3)}',
-            key: V3InviteScreen.codeKey,
-            semanticsLabel: code.split('').join(' '),
-            style: V3Text.inviteCode.copyWith(color: V3Colors.ink),
           ),
-          const SizedBox(height: V3Space.xs),
-          V3InlineMonoText(
-            text: 'A new code every 10 seconds.',
-            proseStyle: graphiteLine,
-            monoStyle: graphiteMono,
-          ),
-        ] else ...[
-          // NO-FRAME: the code could not be made (no connection).
-          V3JoinProblemLine(kJoinNoConnection, key: V3InviteScreen.problemKey),
-          const SizedBox(height: V3Space.xs),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: V3Button.quiet(
-              key: V3InviteScreen.retryKey,
-              label: 'Try again',
-              onPressed: () => unawaited(_loadCode()),
-            ),
-          ),
-        ],
       ],
     );
 
@@ -610,6 +685,62 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
     );
   }
 
+  /// The code, the ring and its seconds (change 42; 692:47890, prototype
+  /// `.inv-code`). Screen readers hear the code once, with what it does,
+  /// and nothing of the ring or the seconds. With Reduce Motion the ring
+  /// stays still and "New code in 7" counts down instead.
+  Widget _codeLine(BuildContext context, RotatingCode current) {
+    final code = current.code;
+    final still = MediaQuery.disableAnimationsOf(context);
+    final left = _codes.secondsLeftFor(current);
+    final seconds = V3Text.codeCountdown.copyWith(color: V3Colors.graphite);
+    return Semantics(
+      label: 'Code ${code.split('').join(' ')}, changes every 10 seconds',
+      excludeSemantics: true,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: V3Space.gridGap,
+        runSpacing: V3Space.xs,
+        children: [
+          Text(
+            '${code.substring(0, 3)} ${code.substring(3)}',
+            key: V3InviteScreen.codeKey,
+            style: V3Text.inviteCode.copyWith(color: V3Colors.ink),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              V3CodeRing(
+                key: V3InviteScreen.ringKey,
+                fraction: _codes.fractionLeftFor(current),
+                still: still,
+              ),
+              const SizedBox(width: V3Space.navPadding),
+              Flexible(
+                child: still
+                    // NO-FRAME: the Reduce Motion countdown (PROPOSED,
+                    // V3.20c).
+                    ? V3InlineMonoText(
+                        key: V3InviteScreen.countdownKey,
+                        text: 'New code in $left',
+                        proseStyle: V3Text.inviteWayLine.copyWith(
+                          color: V3Colors.graphite,
+                        ),
+                        monoStyle: seconds,
+                      )
+                    : Text(
+                        '${left}s',
+                        key: V3InviteScreen.countdownKey,
+                        style: seconds,
+                      ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // NO-FRAME: what the link is doing now, and Cancel the link.
   // Ancy confirms wording.
   List<Widget> _linkFooter(bool linkLive, InviteLinkState? state) {
@@ -653,34 +784,44 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen> {
     ];
   }
 
-  // NO-FRAME: checking the two words before letting the joiner in (v2's
-  // PairingApprovalSheet words, in the Joining layout).
+  // NO-FRAME: the two-word check has no node id in the prompt; built from
+  // change 56's words and its section image, as built before. Saba checks.
+  /// The two-word check (change 56; "From the developer · Profile and
+  /// Joining", the frame 692:47061 section, no own node id in the prompt):
+  /// YOUR PARTNER, "Ancy is joining" (the joiner's name), the words from
+  /// `SHA-256(joiner key ‖ the code they used)`, then Let them in / Not them.
+  /// Decision 3 keeps it. The words come from the request's own code, so a
+  /// code used in its last seconds still gives the joiner's words.
   Widget _approval(
     BuildContext context,
     PairingRequestRecord request,
     Uint8List shownKey,
   ) {
-    final joiner = request.joinerName.trim().isNotEmpty
-        ? request.joinerName.trim()
-        : 'Someone';
+    final raw = request.joinerName.trim();
+    final joiner = raw.isNotEmpty && raw != 'Partner' ? raw : 'Your partner';
     final words = PairingCrypto.deriveVerificationWords(
       joinerPublicKey: shownKey,
       code: request.code,
     );
     return V3JoinLayout(
-      onBack: () => Navigator.of(context).maybePop(),
-      eyebrow: 'Home',
-      title: '$joiner wants to join ${widget.payload.homeName}.',
-      line: 'Do these words match on their phone?',
-      body: V3WidgetCard(
-        variant: V3CardVariant.paper,
-        padding: const EdgeInsets.all(V3Space.lg),
-        child: Text(
-          words.formatted,
-          key: V3InviteScreen.wordsKey,
-          textAlign: TextAlign.center,
-          style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-        ),
+      eyebrow: 'Your partner',
+      title: '$joiner is joining',
+      line: 'Check these two words match on both phones.',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            words.shown,
+            key: V3InviteScreen.wordsKey,
+            style: V3Text.inviteTitle.copyWith(color: V3Colors.ink),
+          ),
+          const SizedBox(height: V3Space.sm),
+          Text(
+            'If they don’t match, tap Not them. Nobody joins.',
+            style: V3Text.inviteWayLine.copyWith(color: V3Colors.graphite),
+          ),
+        ],
       ),
       actions: V3JoinButtons(
         primary: V3Button.primary(

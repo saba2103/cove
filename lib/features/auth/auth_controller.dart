@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../sync/key_management/pairing_code_rotator.dart';
 import '../../sync/providers/cove_sync_providers.dart';
 import '../notifications/notification_controller.dart';
 
@@ -150,6 +151,11 @@ class AuthNotifier extends Notifier<AsyncValue<CoveUser?>> {
     } catch (e) {
       debugPrint('[AuthController] Error unregistering token on signOut: $e');
     }
+
+    // V3.20c: an Invite page left open ends its codes first.
+    try {
+      await PairingCodeRotator.stopAll();
+    } catch (_) {}
 
     final supabase = ref.read(supabaseClientProvider);
     try {

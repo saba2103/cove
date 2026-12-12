@@ -3,13 +3,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
+
 import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/home/home_controller.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
 import 'package:cove/sync/key_management/invite_link.dart';
 import 'package:cove/sync/key_management/pairing_payload.dart';
 import 'package:cove/sync/key_management/pairing_relay.dart';
+import 'package:cove/v3/joining/v3_join_screen.dart';
+import 'package:cove/v3/widgets/v3_keypad.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 const String kJoinCode = '482913';
@@ -51,6 +56,12 @@ class JoinScript {
       StreamController<List<PairingRequestRecord>>.broadcast();
 
   final List<String> calls = <String>[];
+
+  /// V3.20c: codes the rotation makes next (then [kJoinCode]).
+  final List<String> nextCodes = <String>[];
+
+  /// V3.20c: codes the Invite page ended.
+  final List<String> expired = <String>[];
 
   // --- V3.10h invite link ---------------------------------------------------
 
@@ -114,6 +125,32 @@ class FakeHomeController extends HomeController {
     script.calls.add('createPairingCode');
     if (script.codeError != null) throw script.codeError!;
     return kJoinCode;
+  }
+
+  /// V3.20c: the Invite page's rotating code (30 s, stored).
+  @override
+  Future<PairingCodeRecord> mintRotatingPairingCode({
+    required String homeId,
+    Duration lifetime = const Duration(seconds: 30),
+  }) async {
+    script.calls.add('createPairingCode');
+    if (script.codeError != null) throw script.codeError!;
+    final code = script.nextCodes.isNotEmpty
+        ? script.nextCodes.removeAt(0)
+        : kJoinCode;
+    return PairingCodeRecord(
+      code: code,
+      homeId: homeId,
+      inviterId: 'saba',
+      expiresAt: clockNow().add(lifetime),
+      status: 'open',
+      createdAt: clockNow(),
+    );
+  }
+
+  @override
+  Future<void> expirePairingCodes(Iterable<String> codes) async {
+    script.expired.addAll(codes);
   }
 
   @override
@@ -233,3 +270,17 @@ List<Override> joiningOverrides(JoinScript script, {String? partner = 'Ancy'}) =
       partnerProfileProvider.overrideWith(() => _Partner(partner)),
       driveBackupProvider.overrideWith(_NoBackup.new),
     ];
+
+DateTime clockNow() => clock.now().toUtc();
+
+/// V3.20c: Type the code (692:47939) with the pad, then Join, which asks to
+/// join at once (the waiting page follows).
+Future<void> typeJoinCode(WidgetTester t, [String code = kJoinCode]) async {
+  for (final d in code.split('')) {
+    await t.tap(find.byKey(V3Keypad.digitKey(int.parse(d))));
+    await t.pump();
+  }
+  await t.tap(find.byKey(V3JoinScreen.continueKey));
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 300));
+}

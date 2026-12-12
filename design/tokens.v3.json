@@ -136,6 +136,8 @@
     "inviteWays":      {"$type":"dimension","$value":"36dp","$description":"Invite your partner (change 11; 692:47890): the first way's rule sits 36 below the line."},
     "inviteSmallGap":  {"$type":"dimension","$value":"6dp","$description":"Invite your partner (change 60; 692:47890): the title under YOUR PARTNER, and the link row's padding above the link."},
     "inviteQrTop":     {"$type":"dimension","$value":"20dp","$description":"Invite your partner (change 60; 692:47890): the QR sits 20 under the way's line."},
+    "codeGroupGap":    {"$type":"dimension","$value":"10dp","$description":"Type the code (692:47939, prototype .jc-boxes>i): the extra gap between the 3 + 3 boxes."},
+    "codeBoxesTop":    {"$type":"dimension","$value":"28dp","$description":"Type the code (692:47939, prototype .jc-boxes): the boxes sit 28 under the line."},
     "cardPadding":     {"$type":"dimension","$value":"14dp","$description":"Inner padding of Home widget cards, chip horizontal padding (486:14108), and sheet grabber bottom gap (486:14077)."},
     "md":              {"$type":"dimension","$value":"16dp"},
     "pickerGap":       {"$type":"dimension","$value":"18dp","$description":"Vertical gap below What are you adding? in the + picker (486:11904)."},
@@ -252,6 +254,10 @@
     "inviteNumberColumn":  {"$type":"dimension","$value":"79dp","$description":"Invite your partner (change 11; 692:47890): column 1 of the 4-column grid, where 01 and 02 hang."},
     "inviteQr":            {"$type":"dimension","$value":"168dp","$description":"Invite your partner (change 13; 692:47890): the standard square-module QR, ink, no logo."},
     "inviteCopyIcon":      {"$type":"dimension","$value":"18dp","$description":"Invite your partner (change 60; 692:47890): icon2/copy on the link row."},
+    "codeRing":            {"$type":"dimension","$value":"22dp","$description":"Invite your partner (change 42; 692:47890, prototype .inv-cd): the burnt ring that empties over the 10 seconds of a code."},
+    "codeRingStroke":      {"$type":"dimension","$value":"2dp","$description":"The code ring's track and arc (prototype stroke-width 2)."},
+    "codeBoxWidth":        {"$type":"dimension","$value":"44dp","$description":"Type the code (692:47953, prototype .jc-box): one digit box."},
+    "codeBoxHeight":       {"$type":"dimension","$value":"56dp","$description":"Type the code (692:47953): one digit box."},
     "pickerTileHeight":    {"$type":"dimension","$value":"120dp","$description":"Height of the four white + picker type tiles (486:11906)."},
     "illustrationSmall":   {"$type":"dimension","$value":"64dp","$description":"Small illustration slot size (handoff components.md S 64)."},
     "illustrationMedium":  {"$type":"dimension","$value":"140dp","$description":"Medium day-one illustration slot size (handoff components.md M 140)."},
@@ -359,6 +365,7 @@
     "inviteWayLineMono": {"$type":"typography","$value":{"family":"mono","size":14,"weight":400,"lineHeight":19,"letterSpacing":-0.02},"$description":"A number inside an Invite way line (rule 4: digits in Space Mono Cove at the line's size)."},
     "inviteWayNumber": {"$type":"typography","$value":{"family":"mono","size":15,"weight":400,"lineHeight":20,"letterSpacing":-0.02},"$description":"Invite your partner 01 and 02 (change 11: Space Mono 15, ink)."},
     "inviteCode":     {"$type":"typography","$value":{"family":"mono","size":30,"weight":400,"lineHeight":36,"letterSpacing":0.06},"$description":"Invite your partner six-digit code (prototype .inv-digits: mono 30/36, +6% tracking)."},
+    "codeCountdown":  {"$type":"typography","$value":{"family":"mono","size":13,"weight":400,"lineHeight":16,"letterSpacing":0},"$description":"The seconds beside the code ring (prototype .inv-s: mono 13, graphite), and New code in 7 with Reduce Motion."},
     "inviteLink":     {"$type":"typography","$value":{"family":"mono","size":16,"weight":400,"lineHeight":20,"letterSpacing":-0.02},"$description":"Invite your partner link (change 60: mono 16)."}
   }
 }

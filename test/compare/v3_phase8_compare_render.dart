@@ -280,17 +280,10 @@ void main() {
     await shot(
       t,
       '486-35448',
-      const V3JoinScreen(initialShowManualInput: true),
+      // V3.20c: the accept page comes from a QR or a link.
+      const V3JoinScreen(inviteToken: kLinkToken),
       overrides: joiningOverrides(JoinScript()),
       now: V3TimeFixture.now,
-      onCapture: (tester, path, size, scale) async {
-        final field = find.byKey(V3JoinScreen.codeFieldKey);
-        if (field.evaluate().isNotEmpty) {
-          await tester.enterText(field, kJoinCode);
-          await tester.pumpAndSettle();
-        }
-        await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
-      },
     );
   });
   testWidgets('486-35512 Ancy is in', (t) async {

@@ -128,17 +128,9 @@ void main() {
     await _matrix(
       tester,
       'v3k_join_accept',
-      const V3JoinScreen(initialShowManualInput: true),
+      // V3.20c: the accept page comes from a QR or a link.
+      const V3JoinScreen(inviteToken: kLinkToken),
       joiningOverrides(JoinScript()),
-      onCapture: (tester, path, size, scale) async {
-        // The page's state carries over between sizes; type once.
-        final field = find.byKey(V3JoinScreen.codeFieldKey);
-        if (field.evaluate().isNotEmpty) {
-          await tester.enterText(field, kJoinCode);
-          await tester.pumpAndSettle();
-        }
-        await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
-      },
     );
   });
 

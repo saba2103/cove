@@ -420,8 +420,8 @@ class HomeController {
           inviterId: inviterId,
           nowUtc: now,
         );
-      } catch (e) {
-        debugPrint('[HomeController] Error deleting expired pairing codes: $e');
+      } catch (_) {
+        // Nothing logged: an error can carry the code (V3.20c).
       }
       unawaited(
         relay.cleanupDoneAndExpired(
@@ -450,8 +450,8 @@ class HomeController {
           if (retry == maxCollisionRetries) {
             rethrow;
           }
-        } catch (e) {
-          debugPrint('[HomeController] Error creating keyless pairing code: $e');
+        } catch (_) {
+          // Nothing logged: an error can carry the code (V3.20c).
           createdCode = candidate;
           break;
         }
@@ -465,6 +465,62 @@ class HomeController {
     );
     _bumpPairingCodeRevision();
     return code;
+  }
+
+  /// V3.20c: one code of the Invite page's rotation. Made with the same
+  /// generator and stored with the same keyless `pairing_codes` insert as
+  /// [createPairingCode] (retrying on a collision), but it lives [lifetime]
+  /// (30 seconds) and is returned only once the row is stored: any other
+  /// failure throws, so the page never shows a code that is not stored.
+  /// Older codes are not deleted here (a delete would also remove a request
+  /// made on one of them); they expire on their own or through
+  /// [expirePairingCodes]. Nothing is logged.
+  Future<PairingCodeRecord> mintRotatingPairingCode({
+    required String homeId,
+    Duration lifetime = const Duration(seconds: 30),
+  }) async {
+    const maxCollisionRetries = 5;
+    final relay = _pairingRelay;
+    if (relay == null) {
+      throw StateError('Pairing service is not connected.');
+    }
+    final now = clock.now().toUtc();
+    final inviterId = _currentUserId();
+    final home = await (_db.select(_db.localHomes)
+          ..where((t) => t.id.equals(homeId)))
+        .getSingleOrNull();
+    for (var retry = 0; ; retry++) {
+      final record = PairingCodeRecord(
+        code: PairingCrypto.generateSixDigitCode(),
+        homeId: homeId,
+        inviterId: inviterId,
+        expiresAt: now.add(lifetime),
+        status: 'open',
+        createdAt: now,
+        homeName: home?.name,
+        inviterName: ref.read(userProfileProvider).displayName,
+      );
+      try {
+        await relay.insertPairingCode(record);
+        return record;
+      } on PairingCodeCollisionException {
+        if (retry >= maxCollisionRetries) rethrow;
+      }
+    }
+  }
+
+  /// V3.20c: ends the inviter's open [codes] (closing the Invite page,
+  /// leaving the app, signing out, Not them). Best effort: a code that
+  /// cannot be reached still dies at its 30 seconds.
+  Future<void> expirePairingCodes(Iterable<String> codes) async {
+    final relay = _pairingRelay;
+    if (relay == null) return;
+    final inviterId = _currentUserId();
+    for (final code in codes.toList()) {
+      try {
+        await relay.expirePairingCode(code: code, inviterId: inviterId);
+      } catch (_) {}
+    }
   }
 
   /// Watches pending join requests (`status = 'pending'`) for [code].

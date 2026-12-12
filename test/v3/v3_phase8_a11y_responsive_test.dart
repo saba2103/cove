@@ -675,11 +675,15 @@ void main() {
         _is('I have an invite'),
       ]);
       await _pumpSurface(tester, byId('v3_join_accept'), size: tall);
+      // V3.20c: Type the code (692:47939).
       _expectInOrder(_traversal(tester), [
-        _is('I have an invite'),
-        _starts('Type the 6-digit code'),
-        _starts('6-digit code'),
-        _is('Join Home'),
+        _is('Type the code'),
+        _starts('It’s on your partner’s phone'),
+        _starts('digit 1 of 6'),
+        _starts('digit 6 of 6'),
+        _starts('Ran out?'),
+        _is('Join'),
+        _is('Not now'),
       ]);
       await _pumpSurface(tester, byId('v3_join_ancy_is_in'), size: tall);
       _expectInOrder(_traversal(tester), [

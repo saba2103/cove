@@ -236,7 +236,11 @@ void main() {
     testWidgets('the code reads as digits', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, V3InviteScreen(payload: kJoinPayload));
-      expect(find.bySemanticsLabel('4 8 2 9 1 3'), findsOneWidget);
+      // V3.20c: read once, with what it does.
+      expect(
+        find.bySemanticsLabel('Code 4 8 2 9 1 3, changes every 10 seconds'),
+        findsOneWidget,
+      );
       handle.dispose();
     });
 

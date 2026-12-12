@@ -237,6 +237,10 @@ abstract final class V3Space {
   static const double inviteSmallGap = 6.0;
   /// Invite your partner (change 60; 692:47890): the QR sits 20 under the way's line.
   static const double inviteQrTop = 20.0;
+  /// Type the code (692:47939, prototype .jc-boxes>i): the extra gap between the 3 + 3 boxes.
+  static const double codeGroupGap = 10.0;
+  /// Type the code (692:47939, prototype .jc-boxes): the boxes sit 28 under the line.
+  static const double codeBoxesTop = 28.0;
   /// Inner padding of Home widget cards, chip horizontal padding (486:14108), and sheet grabber bottom gap (486:14077).
   static const double cardPadding = 14.0;
   static const double md = 16.0;
@@ -464,6 +468,14 @@ abstract final class V3Size {
   static const double inviteQr = 168.0;
   /// Invite your partner (change 60; 692:47890): icon2/copy on the link row.
   static const double inviteCopyIcon = 18.0;
+  /// Invite your partner (change 42; 692:47890, prototype .inv-cd): the burnt ring that empties over the 10 seconds of a code.
+  static const double codeRing = 22.0;
+  /// The code ring's track and arc (prototype stroke-width 2).
+  static const double codeRingStroke = 2.0;
+  /// Type the code (692:47953, prototype .jc-box): one digit box.
+  static const double codeBoxWidth = 44.0;
+  /// Type the code (692:47953): one digit box.
+  static const double codeBoxHeight = 56.0;
   /// Height of the four white + picker type tiles (486:11906).
   static const double pickerTileHeight = 120.0;
   /// Small illustration slot size (handoff components.md S 64).
@@ -921,6 +933,15 @@ abstract final class V3TypeTokens {
     fontWeight: FontWeight.w400,
     height: 1.2,
     letterSpacing: 1.8,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  /// The seconds beside the code ring (prototype .inv-s: mono 13, graphite), and New code in 7 with Reduce Motion.
+  static const TextStyle codeCountdown = TextStyle(
+    fontFamily: 'SpaceMonoCove',
+    fontSize: 13.0,
+    fontWeight: FontWeight.w400,
+    height: 1.230769,
+    letterSpacing: 0.0,
     fontFeatures: [FontFeature.tabularFigures()],
   );
   /// Invite your partner link (change 60: mono 16).

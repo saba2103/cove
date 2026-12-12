@@ -143,6 +143,7 @@ abstract final class V3Text {
 
   /// Invite: the six-digit code, mono `30/36`.
   static const TextStyle inviteCode = V3TypeTokens.inviteCode;
+  static const TextStyle codeCountdown = V3TypeTokens.codeCountdown;
 
   /// Invite: the link, mono `16`.
   static const TextStyle inviteLink = V3TypeTokens.inviteLink;

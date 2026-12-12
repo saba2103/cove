@@ -14,6 +14,7 @@ import 'package:cove/v3/joining/invite_link_inbox.dart';
 import 'package:cove/v3/joining/v3_invite_link_screens.dart';
 import 'package:cove/v3/joining/v3_invite_screen.dart';
 import 'package:cove/v3/joining/v3_join_screen.dart';
+import 'package:cove/v3/widgets/v3_keypad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -209,7 +210,7 @@ void main() {
       );
       script.linkRequests.add([joinRequest().copyWith(code: kLinkCode)]);
       await tester.pumpAndSettle();
-      expect(find.text('Ancy wants to join Our home.'), findsOneWidget);
+      expect(find.text('Ancy is joining'), findsOneWidget);
       expect(find.byKey(V3InviteScreen.wordsKey), findsOneWidget);
       await tester.tap(find.byKey(V3InviteScreen.letInKey));
       await tester.pumpAndSettle();
@@ -288,11 +289,15 @@ void main() {
         expect(script.calls, ['previewLink']);
         await tester.tap(find.byKey(V3JoinScreen.linkCodeKey));
         await tester.pumpAndSettle();
-        expect(find.byKey(V3JoinScreen.codeFieldKey), findsOneWidget);
-        // And the code joins as before.
-        await tester.enterText(find.byKey(V3JoinScreen.codeFieldKey), kJoinCode);
-        await tester.pumpAndSettle();
-        expect(find.text('Join Saba'), findsOneWidget);
+        expect(find.byKey(V3JoinScreen.typeCodePageKey), findsOneWidget);
+        // And the code joins (V3.20c: Join on Type the code asks at once).
+        for (final d in kJoinCode.split('')) {
+          await tester.tap(find.byKey(V3Keypad.digitKey(int.parse(d))));
+          await tester.pump();
+        }
+        await tester.tap(find.byKey(V3JoinScreen.continueKey));
+        await tester.pump();
+        expect(script.calls, contains('joinCode:$kJoinCode'));
       });
     }
 
@@ -345,7 +350,7 @@ void main() {
         find.text('Join request was declined by the home owner.'),
         findsOneWidget,
       );
-      expect(find.byKey(V3JoinScreen.codeFieldKey), findsOneWidget);
+      expect(find.byKey(V3JoinScreen.typeCodePageKey), findsOneWidget);
     });
   });
 

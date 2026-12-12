@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -12,9 +13,12 @@ import '../../sync/key_management/invite_link.dart';
 import '../../sync/key_management/pairing_payload.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
+import '../add/v3_inline_mono_text.dart';
+import '../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../widgets/v3_widgets.dart';
 import 'invite_link_inbox.dart';
 import 'join_problem.dart';
+import 'v3_code_widgets.dart';
 import 'v3_invite_link_screens.dart';
 import 'v3_join_layout.dart';
 
@@ -51,6 +55,22 @@ class V3JoinScreen extends ConsumerStatefulWidget {
   static const ValueKey<String> linkCodeKey = ValueKey<String>(
     'v3_join_link_code',
   );
+  static const ValueKey<String> typeCodePageKey = ValueKey<String>(
+    'v3_join_type_code',
+  );
+  static const ValueKey<String> ranOutKey = ValueKey<String>('v3_join_ran_out');
+  static const ValueKey<String> troubleKey = ValueKey<String>(
+    'v3_join_trouble',
+  );
+  static const ValueKey<String> noConnectionKey = ValueKey<String>(
+    'v3_join_no_connection',
+  );
+  static const ValueKey<String> cameraKey = ValueKey<String>(
+    'v3_join_camera_unavailable',
+  );
+  static const ValueKey<String> typeTheCodeKey = ValueKey<String>(
+    'v3_join_type_the_code',
+  );
 
   final bool initialShowManualInput;
 
@@ -69,7 +89,14 @@ class V3JoinScreen extends ConsumerStatefulWidget {
 }
 
 class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
-  final TextEditingController _code = TextEditingController();
+  /// The digits typed on Type the code (692:47939).
+  String _digits = '';
+  final FocusNode _keys = FocusNode(debugLabel: 'type the code');
+  Timer? _waitTimer;
+
+  // 692:47462: what stops the scan.
+  bool _cameraFailed = false;
+  bool _offline = false;
   MobileScannerController? _scanner;
   late bool _manual;
 
@@ -144,7 +171,8 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
 
   @override
   void dispose() {
-    _code.dispose();
+    _keys.dispose();
+    _waitTimer?.cancel();
     _scanner?.dispose();
     super.dispose();
   }
@@ -186,11 +214,97 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      final problem = joinProblemOf(e);
       setState(() {
         _busy = false;
-        _problem = joinProblemOf(e);
+        _problem = problem;
+        _offline = problem.kind == JoinProblem.noConnection;
       });
     }
+  }
+
+  /// Join on Type the code: reads the code and asks to join at once, so a
+  /// code typed in its last seconds is claimed while it lives (its 30 s).
+  /// A wrong or expired code shows the app's join-problem words and counts
+  /// a wrong try (in memory only); five in a minute make the page wait.
+  Future<void> _joinTyped() async {
+    if (_busy || _digits.length != 6 || JoinTryLimit.instance.waiting) return;
+    final code = _digits;
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      final lookup = await ref
+          .read(homeControllerProvider)
+          .previewPairingCode(code);
+      if (!mounted) return;
+      _pendingCode = code;
+      _pendingQr = null;
+      _inviterName = lookup.inviterName;
+      _inviterAvatar = null;
+      _busy = false;
+      await _join();
+    } catch (e) {
+      if (!mounted) return;
+      final problem = joinProblemOf(e);
+      final limit = JoinTryLimit.instance;
+      if (problem.kind == JoinProblem.badOrExpired) {
+        limit.wrong();
+      }
+      setState(() {
+        _busy = false;
+        _digits = '';
+        _offline = problem.kind == JoinProblem.noConnection;
+        _problem = limit.waiting ? null : problem;
+      });
+      _armWait();
+    }
+  }
+
+  /// Re-enables Join when the minute is up.
+  void _armWait() {
+    _waitTimer?.cancel();
+    final until = JoinTryLimit.instance.waitUntil;
+    if (until == null) return;
+    _waitTimer = Timer(until.difference(clock.now()), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _key(String k) {
+    if (_busy) return;
+    setState(() {
+      _problem = null;
+      if (k == 'del') {
+        if (_digits.isNotEmpty) {
+          _digits = _digits.substring(0, _digits.length - 1);
+        }
+      } else if (_digits.length < 6) {
+        _digits += k;
+      }
+    });
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final ch = e.character;
+    if (ch != null && RegExp(r'^[0-9]$').hasMatch(ch)) {
+      _key(ch);
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.backspace) {
+      _key('del');
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.enter ||
+        e.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      unawaited(_joinTyped());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   /// "Join Saba": the v2 join, unchanged.
@@ -245,6 +359,8 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
         _session = null;
         _phase = V3JoinPhase.enter;
         _problem = joinProblemOf(e);
+        _offline = _problem!.kind == JoinProblem.noConnection;
+        _digits = '';
       });
     }
   }
@@ -255,7 +371,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
       _pendingCode = null;
       _pendingQr = null;
       _pendingLink = null;
-      _code.clear();
+      _digits = '';
     });
     if (widget.inviteToken != null) _leaveLink();
     Navigator.of(context).maybePop();
@@ -272,7 +388,15 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   void _toggle() => setState(() {
     _manual = !_manual;
     _problem = null;
+    _offline = false;
     if (!_manual && _scanner == null) _scanner = MobileScannerController();
+  });
+
+  /// Type the code, from the scan page or No connection.
+  void _toTyping() => setState(() {
+    _manual = true;
+    _problem = null;
+    _offline = false;
   });
 
   @override
@@ -290,49 +414,39 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
 
   // --- enter: scan or type (no frame) ----------------------------------------
 
-  // NO-FRAME: the scan-or-type page before 486:35448 (the v2 join screen's
-  // words and behaviour in the Joining layout).
   Widget _enter(BuildContext context) {
+    if (_offline || (!_manual && _cameraFailed)) return _trouble(context);
+    if (_manual) return _typeCode(context);
+    return _scan(context);
+  }
+
+  // NO-FRAME: the scan page before 486:35448 (the v2 join screen's words
+  // and behaviour in the Joining layout).
+  Widget _scan(BuildContext context) {
     final problem = _problem;
     return V3JoinLayout(
       onBack: () => Navigator.of(context).maybePop(),
       title: 'I have an invite',
-      line: _manual
-          ? 'Type the 6-digit code shown on your partner\'s device to securely join and unlock this Home.'
-          : 'Point your camera at the pairing code on your partner\'s device to import the Home encryption key.',
+      line:
+          'Point your camera at the pairing code on your partner\'s device to import the Home encryption key.',
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_manual) _codeField(context) else _scannerBox(context),
+          _scannerBox(context),
           if (problem != null) ...[
             const SizedBox(height: V3Space.md),
-            V3JoinProblemLine(
-              problem.message,
-              key: V3JoinScreen.problemKey,
-            ),
+            V3JoinProblemLine(problem.message, key: V3JoinScreen.problemKey),
           ],
         ],
       ),
-      actions: _manual
-          ? V3Button.primary(
-              key: V3JoinScreen.continueKey,
-              label: 'Join Home',
-              expand: true,
-              onPressed: _busy ? null : () => unawaited(_read(_code.text)),
-            )
-          : null,
       footer: [
         const SizedBox(height: V3Space.md),
         Align(
           alignment: Alignment.centerLeft,
           child: V3Button.quiet(
             key: V3JoinScreen.toggleKey,
-            label: _manual
-                ? (kIsWeb
-                      ? 'Scan with webcam instead'
-                      : 'Scan QR code with camera')
-                : 'Enter 6-digit code manually',
+            label: 'Enter 6-digit code manually',
             monoFigures: true,
             onPressed: _toggle,
           ),
@@ -341,69 +455,174 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
     );
   }
 
-  Widget _codeField(BuildContext context) => V3WidgetCard(
-    variant: V3CardVariant.paper,
-    padding: const EdgeInsets.symmetric(
-      horizontal: V3Space.md,
-      vertical: V3Space.sm,
-    ),
-    child: Row(
+  /// Type the code, on the partner's phone (692:47939, change 42; prototype
+  /// `SCREENS.joinCode`): JOIN YOUR PARTNER, the title, the line, six boxes
+  /// 3 + 3, "Ran out?", the number pad, then Join (burnt, faded until six
+  /// digits) and Not now. The pad also takes a keyboard's digits, Backspace
+  /// and Enter.
+  Widget _typeCode(BuildContext context) {
+    final problem = _problem;
+    final waiting = JoinTryLimit.instance.waiting;
+    final pad = MediaQuery.paddingOf(context);
+    final hMargin = V3Scaffold.horizontalMarginFor(context);
+    final graphite = V3Text.inviteLine.copyWith(color: V3Colors.graphite);
+    final small = V3Text.inviteWayLine.copyWith(color: V3Colors.graphite);
+    final canJoin = !_busy && !waiting && _digits.length == 6;
+    final fromScan =
+        !widget.initialShowManualInput && !kIsWeb && widget.inviteToken == null;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          // Named for the screen reader; the hint is only dots (V3.8l).
-          // Ancy confirms wording.
-          child: MergeSemantics(
-            child: Semantics(
-              label: '6-digit code',
-              child: TextField(
-                key: V3JoinScreen.codeFieldKey,
-                controller: _code,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.done,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                maxLength: 6,
-                onSubmitted: (v) => unawaited(_read(v)),
-                onChanged: (v) {
-                  if (v.length == 6) unawaited(_read(v));
-                },
-                style: V3Text.monoCard.copyWith(color: V3Colors.ink),
-                cursorColor: V3Colors.ink,
-                decoration: InputDecoration(
-                  counterText: '',
-                  border: InputBorder.none,
-                  hintText: '• • • • • •',
-                  // Wraps at large text rather than cut (V3.8l).
-                  hintMaxLines: 2,
-                  hintStyle: V3Text.monoCard.copyWith(color: V3Colors.midText),
-                  semanticCounterText: '',
-                  labelText: null,
-                ),
-              ),
-            ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: V3SavingBackButton(
+            key: V3JoinLayout.backKey,
+            onTap: fromScan ? _toggle : () => Navigator.of(context).maybePop(),
           ),
         ),
-        V3MinTapArea(
-          child: IconButton(
-            tooltip: 'Paste from clipboard',
-            icon: V3Icons.of(
-              V3IconKey.note,
-              size: V3Size.fabIcon,
-              color: V3Colors.graphite,
-              excludeFromSemantics: true,
-            ),
-            onPressed: () async {
-              final data = await Clipboard.getData('text/plain');
-              final text = data?.text?.trim();
-              if (text == null || text.isEmpty) return;
-              _code.text = text;
-              unawaited(_read(text));
-            },
+        const SizedBox(height: V3Space.md),
+        Text(
+          'JOIN YOUR PARTNER',
+          style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+        ),
+        const SizedBox(height: V3Space.inviteSmallGap),
+        Semantics(
+          header: true,
+          child: Text(
+            'Type the code',
+            style: V3Text.inviteTitle.copyWith(color: V3Colors.ink),
+          ),
+        ),
+        const SizedBox(height: V3Space.sm),
+        V3InlineMonoText(
+          text:
+              'It’s on your partner’s phone, under the QR. It changes every 10 seconds.',
+          proseStyle: graphite,
+          monoStyle: V3Text.inviteWayLineMono.copyWith(
+            color: V3Colors.graphite,
+          ),
+        ),
+        const SizedBox(height: V3Space.codeBoxesTop),
+        V3CodeBoxes(digits: _digits, active: !_busy && !waiting),
+        const SizedBox(height: V3Space.gridGap),
+        Text(
+          'Ran out? Your partner’s phone already shows a new one.',
+          key: V3JoinScreen.ranOutKey,
+          style: small,
+        ),
+        if (waiting) ...[
+          const SizedBox(height: V3Space.sm),
+          // NO-FRAME: five wrong tries in a minute (PROPOSED, V3.20c).
+          const V3JoinProblemLine(
+            kJoinTooManyTries,
+            key: V3JoinScreen.problemKey,
+          ),
+        ] else if (problem != null) ...[
+          const SizedBox(height: V3Space.sm),
+          V3JoinProblemLine(problem.message, key: V3JoinScreen.problemKey),
+        ],
+        const SizedBox(height: V3Space.md),
+        V3Keypad(
+          showDecimalPoint: false,
+          onDigit: (d) => _key('$d'),
+          onBackspace: () => _key('del'),
+        ),
+        const Spacer(),
+        const SizedBox(height: V3Space.lg),
+        // Faded until six digits (the button's own disabled look).
+        V3Button.primary(
+          key: V3JoinScreen.continueKey,
+          label: 'Join',
+          expand: true,
+          onPressed: canJoin ? () => unawaited(_joinTyped()) : null,
+        ),
+        const SizedBox(height: V3Space.sm),
+        Center(
+          child: V3Button.quiet(
+            key: V3JoinScreen.notNowKey,
+            label: 'Not now',
+            onPressed: _notNow,
           ),
         ),
       ],
-    ),
-  );
+    );
+    return Focus(
+      key: V3JoinScreen.typeCodePageKey,
+      focusNode: _keys,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Material(
+        color: V3Colors.bg,
+        child: V3StatusBarBackdrop(
+          color: V3Colors.bg,
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    hMargin,
+                    V3Scaffold.backHeaderTopPaddingFor(context),
+                    hMargin,
+                    pad.bottom + V3Space.md,
+                  ),
+                  child: content,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// No connection, camera unavailable (692:47462; change 56): JOIN, the
+  /// title, a card for each problem and Type the code. Two of the frame's
+  /// lines are changed (PROPOSED 9): the code lasts 30 seconds, not 7 days,
+  /// and the inviter is not named yet.
+  Widget _trouble(BuildContext context) {
+    final name = _named(_inviterName) ? _inviterName.trim() : null;
+    final camera = _cameraFailed && !_manual;
+    return KeyedSubtree(
+      key: V3JoinScreen.troubleKey,
+      child: V3JoinLayout(
+        onBack: () => Navigator.of(context).maybePop(),
+        eyebrow: 'Join',
+        // NO-FRAME: "your partner" while the inviter is unknown (the frame
+        // says Saba; PROPOSED, V3.20c).
+        title: 'Join ${name ?? 'your partner'} on Cove',
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_offline)
+              const V3JoinTroubleCard(
+                key: V3JoinScreen.noConnectionKey,
+                icon: V3IconKey.warning,
+                title: 'No connection',
+                line:
+                    'Join once you’re back online. Your invite link works for 7 days.',
+              ),
+            if (_offline && camera) const SizedBox(height: V3Space.cardPadding),
+            if (camera)
+              const V3JoinTroubleCard(
+                key: V3JoinScreen.cameraKey,
+                icon: V3IconKey.camera,
+                title: 'Camera unavailable',
+                line:
+                    'Type the code instead. It’s under the QR on your partner’s phone.',
+              ),
+          ],
+        ),
+        actions: V3Button.primary(
+          key: V3JoinScreen.typeTheCodeKey,
+          label: 'Type the code',
+          expand: true,
+          onPressed: _toTyping,
+        ),
+      ),
+    );
+  }
 
   Widget _scannerBox(BuildContext context) => Center(
     child: CoveShape.clip(
@@ -424,17 +643,16 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
                 }
               }
             },
-            // NO-FRAME: camera unavailable (the v2 words).
-            errorBuilder: (context, error) => Center(
-              child: Padding(
-                padding: const EdgeInsets.all(V3Space.md),
-                child: Text(
-                  'Camera unavailable',
-                  textAlign: TextAlign.center,
-                  style: V3Text.secondary.copyWith(color: V3Colors.paper),
-                ),
-              ),
-            ),
+            // 692:47462: a camera that cannot start opens Camera
+            // unavailable.
+            errorBuilder: (context, error) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && !_cameraFailed) {
+                  setState(() => _cameraFailed = true);
+                }
+              });
+              return const SizedBox.shrink();
+            },
           ),
         ),
       ),
@@ -566,11 +784,12 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
                     ),
                   )
                 else
+                  // Change 56: the words as the inviter's phone shows them.
                   Text(
-                    session.verificationWords.formatted,
+                    session.verificationWords.shown,
                     key: V3JoinScreen.wordsKey,
                     textAlign: TextAlign.center,
-                    style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+                    style: V3Text.inviteTitle.copyWith(color: V3Colors.ink),
                   ),
                 const SizedBox(height: V3Space.xs),
                 Text(
