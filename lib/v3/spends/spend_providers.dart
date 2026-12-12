@@ -11,6 +11,7 @@ import '../accounts/account_label_format.dart';
 import '../accounts/account_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
+import '../privacy/share_providers.dart';
 import 'budget_months.dart';
 import 'category_settings.dart';
 
@@ -103,8 +104,21 @@ final v3OptimisticEditedExpensesProvider = NotifierProvider<
 );
 
 /// All active-home day-to-day spends across every month (transfers, bill/EMI
-/// mirrors, and in-flight pending deletes excluded).
+/// mirrors, and in-flight pending deletes excluded) as Together counts them:
+/// without the spends that never left this phone (`V3.20g`), so both phones
+/// agree. The owner's own view reads
+/// [v3AllDayToDaySpendsWithUnsharedProvider].
 final v3AllDayToDaySpendsProvider = Provider<List<LocalExpense>>((ref) {
+  return withoutUnshared(
+    ref.watch(v3AllDayToDaySpendsWithUnsharedProvider),
+    ref.watch(v3UnsharedIdsProvider),
+    (e) => e.id,
+  );
+});
+
+/// Every day-to-day spend on this phone, the unshared ones too (`V3.20g`).
+final v3AllDayToDaySpendsWithUnsharedProvider =
+    Provider<List<LocalExpense>>((ref) {
   final rawExpenses =
       ref.watch(activeHomeExpensesProvider).value ?? const <LocalExpense>[];
   final pendingIds = ref.watch(
@@ -170,7 +184,28 @@ final v3UnmappedSpendCategoriesProvider = Provider<List<String>>((ref) {
 /// Day-to-day spends filtered to a single `'YYYY-MM'` [month].
 final v3MonthSpendsProvider =
     Provider.family<List<LocalExpense>, String>((ref, month) {
-  final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
+  return _monthSpends(ref, ref.watch(v3AllDayToDaySpendsProvider), month);
+});
+
+/// [v3MonthSpendsProvider] with this phone's unshared spends (`V3.20g`): the
+/// owner's own view.
+final v3MonthSpendsWithUnsharedProvider =
+    Provider.family<List<LocalExpense>, String>((ref, month) {
+  if (ref.watch(v3UnsharedIdsProvider).isEmpty) {
+    return ref.watch(v3MonthSpendsProvider(month));
+  }
+  return _monthSpends(
+    ref,
+    ref.watch(v3AllDayToDaySpendsWithUnsharedProvider),
+    month,
+  );
+});
+
+List<LocalExpense> _monthSpends(
+  Ref ref,
+  List<LocalExpense> allSpends,
+  String month,
+) {
   final now = ref.watch(homeClockNowProvider);
   final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
   return List<LocalExpense>.unmodifiable(
@@ -181,7 +216,7 @@ final v3MonthSpendsProvider =
       timeZoneOffset: tzOffset,
     ),
   );
-});
+}
 
 /// Computed [MonthSpendTotals] for a given `'YYYY-MM'` [month].
 final v3MonthSpendTotalsProvider =
@@ -293,8 +328,13 @@ List<LocalExpense> filterSpendsByWhoPick(
 /// cards read [v3MonthSpendsProvider] and stay for both.
 final v3ActivePickedMonthSpendsProvider = Provider<List<LocalExpense>>((ref) {
   final month = ref.watch(v3EffectiveSpendMonthProvider);
-  final monthSpends = ref.watch(v3MonthSpendsProvider(month));
   final pick = ref.watch(v3SpendsWhoPickProvider);
+  // Your own pick shows your unshared spends too (`V3.20g`).
+  final monthSpends = ref.watch(
+    pick == V3SpendsWhoPick.viewer
+        ? v3MonthSpendsWithUnsharedProvider(month)
+        : v3MonthSpendsProvider(month),
+  );
   if (pick == null) return monthSpends;
   final header = ref.watch(v3HomeHeaderProvider);
   return filterSpendsByWhoPick(

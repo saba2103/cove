@@ -9,7 +9,7 @@
 // pages and Mood photos are real PNGs so the viewer draws them.
 //
 // A copy is opened by this build:
-// 1. `user_version` stays 23, `schemaVersion` is 23 (no migration); every row
+// 1. `user_version` stays 24 (V3.20g's step ran when the fixture was made), `schemaVersion` is 24 (no migration); every row
 //    of every table and every file is the same after opening and after
 //    looking at every screen below (looking writes nothing).
 // 2. Documents (the closed stack, then each folder opened and closed in
@@ -420,7 +420,7 @@ void main() {
       final first = AppDatabase(NativeDatabase(v22));
       await first.customSelect('SELECT 1;').get();
       await first.close();
-      expect(_userVersion(v22.path), 23);
+      expect(_userVersion(v22.path), 24);
       _seedAlpha9Extras(v22.path);
       _appIds(v22.path);
 
@@ -468,7 +468,7 @@ void main() {
       // The copy this build opens.
       copy = '${dir.path}/v23.sqlite';
       v22.copySync(copy);
-      expect(_userVersion(copy), 23);
+      expect(_userVersion(copy), 24);
       dumpBefore = _rawDump(copy);
       schemaBefore = _schemaSql(copy);
       filesBefore = _filesUnder(root);
@@ -503,9 +503,9 @@ void main() {
     }}; ${filesBefore.length} sealed files on disk.\n');
 
     // 1. Opened: no migration, nothing changed.
-    expect(db.schemaVersion, 23, reason: 'Phase 19 adds no migration');
+    expect(db.schemaVersion, 24, reason: 'Phase 19 adds no migration');
     await tester.runAsync(() async {
-      expect(_userVersion(copy), 23);
+      expect(_userVersion(copy), 24);
       expect(_schemaSql(copy), schemaBefore);
       expect(_changes(dumpBefore, _rawDump(copy)), isEmpty);
       expect(_filesUnder(root), filesBefore);
@@ -636,14 +636,14 @@ void main() {
 
     // Looking wrote nothing: every row and every file as it was.
     await tester.runAsync(() async {
-      expect(_userVersion(copy), 23);
+      expect(_userVersion(copy), 24);
       expect(_schemaSql(copy), schemaBefore);
       final changes = _changes(dumpBefore, _rawDump(copy));
       expect(changes, isEmpty, reason: '$changes');
       expect(_filesUnder(root), filesBefore);
     });
     _report.writeln('Nothing lost: after opening and after every screen above, '
-        'user_version 23, the schema, all ${dumpBefore.length} tables row for row and all '
+        'user_version 24, the schema, all ${dumpBefore.length} tables row for row and all '
         '${filesBefore.length} files byte for byte are as before.\n');
 
     // 3. A new day, added today: shared by default.

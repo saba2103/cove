@@ -22,6 +22,7 @@ import '../../v3/more/more_files.dart';
 import '../../v3/more/more_projection.dart';
 import '../../v3/home/home_photo_store.dart';
 import '../local_state_store.dart';
+import '../share_gate.dart';
 import 'app_database.dart';
 
 class LocalStateStoreImpl implements LocalStateStore {
@@ -161,6 +162,8 @@ class LocalStateStoreImpl implements LocalStateStore {
         ...MoreEventTypes.all,
         // Nor do the Home photos (`V3.10d`, `V3.11d`).
         ...HomePhotoEventTypes.all,
+        // Nor does a privacy switch change (`V3.20g`).
+        ShareGate.settingChangedEvent,
       };
 
       if (!silentActivityEvents.contains(eventType)) {
@@ -3017,6 +3020,16 @@ class LocalStateStoreImpl implements LocalStateStore {
                 );
               } catch (_) {}
             };
+          }
+          break;
+
+        // --- PRIVACY SWITCHES (`V3.20g`) ---
+        case ShareGate.settingChangedEvent:
+          final kind = ShareKind.fromWire(payload['kind']);
+          final on = payload['on'];
+          if (kind != null && on is bool) {
+            postCommit = () =>
+                PartnerShareStates.record(authorId, kind, on, timestamp);
           }
           break;
 

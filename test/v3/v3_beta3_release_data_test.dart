@@ -237,7 +237,7 @@ Future<Map<String, Uint8List>> _v22Phone(File file, Directory docs) async {
   raw.execute("VACUUM INTO '${file.path}';");
   raw.close();
   final db = AppDatabase(NativeDatabase(file));
-  expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 23);
+  expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 24);
   await db.close();
   return pages;
 }

@@ -16,6 +16,7 @@ import 'event_store.dart';
 import 'event_store_impl.dart';
 import 'key_management/home_key_store.dart';
 import 'local_state_store.dart';
+import 'share_gate.dart';
 import 'sync_engine.dart';
 import '../v3/time/time_data.dart';
 import '../v3/time/time_projection.dart';
@@ -203,8 +204,16 @@ class SyncEngineImpl implements SyncEngine {
 
   /// The event type as it may appear in a log line: Mood and Documents kinds
   /// are never named in logs (`V3.8a`, Phase 8 decision 4).
+  /// A privacy switch change (`V3.20g`) is never named either.
   static String loggableEventType(String eventType) =>
-      MoreEventTypes.all.contains(eventType) ? 'private' : eventType;
+      MoreEventTypes.all.contains(eventType) ||
+              eventType == ShareGate.settingChangedEvent
+          ? 'private'
+          : eventType;
+
+  /// This phone's privacy switches (`V3.20g`); defaults to
+  /// [ShareSwitches.load]. Read only for a spend or a savings put-in.
+  final Future<ShareSwitches> Function()? loadShareSwitches;
 
   final StreamController<SyncConnectionState> _connectionStateController =
       StreamController<SyncConnectionState>.broadcast();
@@ -237,6 +246,7 @@ class SyncEngineImpl implements SyncEngine {
     this.fetchRemoteV19SavingsEvents,
     this.fetchRemoteV20TimeEvents,
     this.fetchRemoteV21MoreEvents,
+    this.loadShareSwitches,
   })  : encryptionService = encryptionService ?? SodiumCryptoService(),
         keyStore = keyStore ?? HomeKeyStore();
 
@@ -586,7 +596,30 @@ class SyncEngineImpl implements SyncEngine {
     //    SQLite transaction commits so slow secure-storage I/O never holds the
     //    write transaction open.
     Future<void> Function()? postCommit;
+    // Privacy switches (`V3.20g`): a new entry of yours made with its switch
+    // off, and anything already marked unshared, stays on this phone.
+    final shareKind = ShareGate.kindOf(eventType);
+    final shareSwitches = shareKind == null
+        ? null
+        : await (loadShareSwitches ?? ShareSwitches.load)();
+    final gateDb = switch ((eventStore, localStateStore)) {
+      (EventStoreImpl e, _) => e.db,
+      (_, LocalStateStoreImpl l) => l.db,
+      _ => null,
+    };
+    var withheld = false;
     Future<void> writeRecordAndOutbox() async {
+      if (shareKind != null && shareSwitches != null && gateDb != null) {
+        withheld = await ShareGate.withhold(
+          gateDb,
+          homeId: resolvedHomeId,
+          kind: shareKind,
+          eventType: eventType,
+          payload: payload,
+          actorId: actorId,
+          switches: shareSwitches,
+        );
+      }
       final stateStore = localStateStore;
       if (stateStore is LocalStateStoreImpl) {
         postCommit = await stateStore.applyEventInTransaction(
@@ -607,6 +640,7 @@ class SyncEngineImpl implements SyncEngine {
           authorId: actorId,
         );
       }
+      if (withheld) return;
       await eventStore.appendEvent(
         event,
         payloadJson: plaintextJson,
@@ -626,6 +660,11 @@ class SyncEngineImpl implements SyncEngine {
     _processedEventIds.add(eventId);
     if (postCommit != null) {
       await postCommit!();
+    }
+
+    if (withheld) {
+      await ShareSwitches.markMayHaveUnshared();
+      return;
     }
 
     // 3. Attempt immediate push to Supabase relay

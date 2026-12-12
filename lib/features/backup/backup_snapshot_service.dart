@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../sync/share_gate.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
 import '../../v3/more/more_files.dart';
@@ -213,6 +214,12 @@ class BackupSnapshotService {
         await db.ensureDefaultDocFoldersForAllHomes();
       }
     });
+    // A restored phone that holds unshared entries keeps leaving them out of
+    // Together (`V3.20g`).
+    final unshared = (tables[db.localUnsharedEntries.actualTableName] as List?);
+    if (unshared != null && unshared.isNotEmpty) {
+      await ShareSwitches.markMayHaveUnshared();
+    }
 
     // Raw statements bypass Drift's change tracking; wake every stream query.
     db.markTablesUpdated(db.allTables);

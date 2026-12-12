@@ -79,6 +79,7 @@ class _SimulatedAppDatabaseAtV17 extends AppDatabase {
     'local_paper_versions',
     'local_paper_files',
     'local_file_transfers',
+    'local_unshared_entries',
   };
 
   @override

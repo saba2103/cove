@@ -126,6 +126,9 @@ export const SILENT_SYNC_EVENTS = new Set([
   "file_removed",
   "file_received",
 
+  // V3.20g: a privacy switch change never pushes (redeploy needed; Saba does it)
+  "share_setting_changed",
+
   // §3 Profile, name, avatar, currency, budget, anniversary or home setting changed
   "member_profile_updated",
   "profile_updated",

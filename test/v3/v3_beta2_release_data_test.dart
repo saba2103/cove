@@ -202,7 +202,7 @@ void main() {
     var db = AppDatabase(NativeDatabase(file));
     expect(
       (await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'),
-      23,
+      24,
     );
     final before = await _dump(db);
     final rowsBefore = before.values.fold<int>(0, (n, t) => n + t.length);

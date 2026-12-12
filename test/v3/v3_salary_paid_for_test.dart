@@ -900,7 +900,7 @@ void main() {
 
       final db = AppDatabase(NativeDatabase(file));
       addTearDown(db.close);
-      expect(db.schemaVersion, 23);
+      expect(db.schemaVersion, 24);
       final after = await db.select(db.localIncomes).get();
       expect(after, hasLength(incomes.length));
       for (final i in after) {

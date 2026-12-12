@@ -1073,6 +1073,20 @@ class LocalSavingValues extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Entries made on this phone while their privacy switch was off (`V3.20g`,
+/// schema v24): the id of a spend or a savings put-in that was never sent.
+/// Local only, never synced; kept in backups so a restored phone still
+/// holds them back and still leaves them out of Together.
+class LocalUnsharedEntries extends Table {
+  TextColumn get id => text()(); // LocalExpenses.id or LocalSavingEntries.id
+  TextColumn get homeId => text()();
+  TextColumn get kind => text()(); // 'spends' | 'savings'
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 class FirstRunCounts {
   final int expenses;
   final int events;
@@ -1174,6 +1188,7 @@ class FirstRunCounts {
   LocalPaperVersions,
   LocalPaperFiles,
   LocalFileTransfers,
+  LocalUnsharedEntries,
 ])
 class AppDatabase extends _$AppDatabase {
   bool _isClosed = false;
@@ -1244,7 +1259,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 23;
+  static const int currentSchemaVersion = 24;
 
   /// Tables that are never written into a backup and never restored from
   /// one (`V3.18b`). A restore empties them, so a new phone starts its file
@@ -1532,6 +1547,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 23 && to >= 23) {
             await _migrateToV23(m);
           }
+          if (from < 24 && to >= 24) {
+            await _migrateToV24(m);
+          }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
       );
@@ -1715,6 +1733,18 @@ class AppDatabase extends _$AppDatabase {
 
   /// Additive schema v23 migration (`V3.18b`): the local file transfer table
   /// and its two indexes, nothing else. Safe to run twice.
+  /// Additive schema v24 migration (`V3.20g`): the local unshared marks.
+  /// Every existing row is untouched; safe to run twice.
+  Future<void> _migrateToV24(Migrator m) async {
+    final existing = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name=?1;",
+      variables: [Variable.withString(localUnsharedEntries.actualTableName)],
+    ).get();
+    if (existing.isEmpty) {
+      await m.createTable(localUnsharedEntries);
+    }
+  }
+
   Future<void> _migrateToV23(Migrator m) async {
     final existing = await customSelect(
       "SELECT name FROM sqlite_master WHERE type='table' AND name=?1;",
@@ -4164,6 +4194,35 @@ class AppDatabase extends _$AppDatabase {
     final row = await getTombstone(entityId);
     return row != null;
   }
+
+  // --- UNSHARED ENTRIES (`V3.20g`) ---
+
+  Future<bool> isUnsharedEntry(String entityId) async {
+    final row = await (select(localUnsharedEntries)
+          ..where((t) => t.id.equals(entityId)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<void> markUnsharedEntry({
+    required String id,
+    required String homeId,
+    required String kind,
+  }) =>
+      into(localUnsharedEntries).insertOnConflictUpdate(
+        LocalUnsharedEntriesCompanion.insert(
+          id: id,
+          homeId: homeId,
+          kind: kind,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
+
+  /// The ids of this home's entries that never left this phone.
+  Stream<Set<String>> watchUnsharedEntryIds(String homeId) =>
+      (select(localUnsharedEntries)..where((t) => t.homeId.equals(homeId)))
+          .watch()
+          .map((rows) => {for (final r in rows) r.id});
 
   // --- FIRST-RUN RECORD COUNTS (`design/specs/16-first-run.md` §3) ---
 

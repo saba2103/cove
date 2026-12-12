@@ -27,6 +27,7 @@ import '../spends/spend_providers.dart';
 import '../savings/saving_providers.dart' show v3MissedSavingItemsProvider;
 import 'v3_home_missed_stack_data.dart' show oneMissedSavingPerSip;
 import '../time/free_together.dart';
+import '../privacy/share_providers.dart' show v3UnsharedIdsProvider;
 import '../time/time_occurrences.dart';
 import '../time/time_page_providers.dart' show v3TimeSourcesProvider;
 import 'v3_home_time.dart' show homeTimeOccurrencesOn;
@@ -720,9 +721,13 @@ final homeSignalsProvider = Provider<HomeSignals>((ref) {
           .where((s) => !pendingCommitments.contains(s.id))
           .toList(growable: false);
   final optimisticExpenses = ref.watch(v3OptimisticEditedExpensesProvider);
+  // Together leaves out spends that never left this phone (`V3.20g`).
+  final unshared = ref.watch(v3UnsharedIdsProvider);
   final expenses =
       (ref.watch(activeHomeExpensesProvider).value ?? const <LocalExpense>[])
-          .where((e) => !pendingExpenses.contains(e.id))
+          .where(
+            (e) => !pendingExpenses.contains(e.id) && !unshared.contains(e.id),
+          )
           .map((raw) {
             final opt = optimisticExpenses[raw.id];
             return (opt != null && raw == opt.previous) ? opt.updated : raw;

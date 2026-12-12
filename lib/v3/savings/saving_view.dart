@@ -242,14 +242,25 @@ V3PortfolioSummary complementSavingPortfolio({
 
 /// The tab's view of the Savings rows.
 final v3ViewSavingRowsProvider = Provider<V3SavingViewRows>((ref) {
+  final scope = ref.watch(v3ViewScopeProvider);
   return computeSavingViewRows(
-    scope: ref.watch(v3ViewScopeProvider),
+    scope: scope,
     goals: ref.watch(v3FilteredSavingGoalRowsProvider),
-    entries: ref.watch(v3FilteredSavingEntriesProvider),
+    entries: ref.watch(_viewEntriesProvider(scope.isViewer)),
     values: ref.watch(v3FilteredSavingValuesProvider),
     sips: ref.watch(v3SavingSipsProvider),
   );
 });
+
+/// The put-ins a view starts from: the owner's own view counts their
+/// unshared ones too (`V3.20g`); Together and the partner's view do not.
+final _viewEntriesProvider = Provider.family<List<LocalSavingEntry>, bool>(
+  (ref, ownView) => ref.watch(
+    ownView
+        ? v3FilteredSavingEntriesWithUnsharedProvider
+        : v3FilteredSavingEntriesProvider,
+  ),
+);
 
 bool _together(Ref ref) => ref.watch(v3ViewScopeProvider).isTogether;
 
@@ -277,7 +288,9 @@ final v3ViewPortfolioSummaryProvider = Provider<V3PortfolioSummary>((ref) {
     scope: ref.watch(v3ViewScopeProvider),
     kindRows: ref.watch(v3FilteredSavingKindRowsProvider),
     goals: ref.watch(v3FilteredSavingGoalRowsProvider),
-    entries: ref.watch(v3FilteredSavingEntriesProvider),
+    entries: ref.watch(
+      _viewEntriesProvider(ref.watch(v3ViewScopeProvider).isViewer),
+    ),
     values: ref.watch(v3FilteredSavingValuesProvider),
     sips: ref.watch(v3SavingSipsProvider),
     now: ref.watch(homeClockNowProvider),

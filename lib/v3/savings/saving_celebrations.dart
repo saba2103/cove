@@ -211,19 +211,19 @@ class V3SavingCelebrationActedNotifier extends Notifier<Set<String>> {
   }
 
   Future<Set<String>> _hydrate(String homeId) async {
-    final existing = _cache[homeId];
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getStringList('$prefKeyPrefix$homeId');
+      // Read the cache after the await: a key marked meanwhile must stay.
       final merged = Set<String>.unmodifiable(<String>{
-        ...?existing,
+        ...?_cache[homeId],
         ...?saved,
       });
       _cache[homeId] = merged;
       if (ref.mounted && state.length != merged.length) state = merged;
       return merged;
     } catch (_) {
-      return existing ?? const <String>{};
+      return _cache[homeId] ?? const <String>{};
     }
   }
 

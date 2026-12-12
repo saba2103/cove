@@ -164,7 +164,7 @@ void main() {
     // Loans and Savings read it.
     final logs = _captureLogs();
     final db = AppDatabase(NativeDatabase(file));
-    expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 23);
+    expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 24);
     final c = await phase12Container(db, p12Clocks[3]);
     for (final p in [v3HomeDataProvider, v3HomeMissedStackProvider, v3LoansOverviewProvider]) {
       c.listen(p, (_, _) {});
@@ -176,11 +176,11 @@ void main() {
     await db.close();
     expect(
         logs.where((l) => l.contains('migrated')),
-        ['[AppDatabase] schema user_version migrated 22 -> 23'],
+        ['[AppDatabase] schema user_version migrated 22 -> 24'],
         reason: 'only the v23 step (V3.18b) ran',
       );
 
-    expect(after.keys.toSet(), {...before.keys, 'local_file_transfers'});
+    expect(after.keys.toSet(), {...before.keys, 'local_file_transfers', 'local_unshared_entries'});
       expect(after['local_file_transfers'], isEmpty);
     for (final t in before.keys) {
       expect(after[t], equals(before[t]), reason: t);

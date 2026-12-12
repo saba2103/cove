@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../features/backup/drive_backup_controller.dart';
-import '../../../features/home/about_cove_screen.dart';
 import '../../../features/notifications/notification_controller.dart';
 import '../../../features/notifications/reminder_switches.dart';
 import '../../../features/profile/preferences_controller.dart';
@@ -170,7 +169,10 @@ class V3MoreSettingsPage extends ConsumerWidget {
         V3AboutPage(onSelectNavPlace: nav),
       ),
       V3MoreSettingsRow.roadmap => _push(context, const RoadmapScreen()),
-      V3MoreSettingsRow.howPrivate => _push(context, const AboutCoveScreen()),
+      V3MoreSettingsRow.howPrivate => _push(
+        context,
+        V3HowPrivatePage(onSelectNavPlace: nav),
+      ),
     };
     unawaited(f);
   }

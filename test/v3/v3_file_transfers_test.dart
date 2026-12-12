@@ -101,8 +101,8 @@ void main() {
       final db = AppDatabase(NativeDatabase(file));
       addTearDown(db.close);
       final ver = await db.customSelect('PRAGMA user_version;').getSingle();
-      expect(ver.read<int>('user_version'), 23);
-      expect(db.schemaVersion, 23);
+      expect(ver.read<int>('user_version'), 24);
+      expect(db.schemaVersion, 24);
 
       for (final t in v22Tables) {
         final rows = await db.customSelect('SELECT * FROM "$t"').get();

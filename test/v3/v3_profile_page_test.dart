@@ -7,10 +7,11 @@ import 'package:cove/features/notifications/notification_models.dart';
 import 'package:cove/features/notifications/notification_pipeline.dart';
 import 'package:cove/features/notifications/quiet_hours.dart';
 import 'package:cove/sync/db/app_database.dart';
+import 'package:cove/sync/share_gate.dart';
+import 'package:cove/v3/privacy/share_providers.dart';
 import 'package:cove/v3/add/v3_inline_mono_text.dart';
 import 'package:flutter/rendering.dart'
     show DebugSemanticsDumpOrder, SemanticsNode;
-import 'package:cove/features/home/about_cove_screen.dart';
 import 'package:cove/features/profile/edit_profile_dialog.dart'
     show profilePhotoUploaderProvider;
 import 'package:cove/v3/income/v3_income_pickers.dart'
@@ -353,7 +354,7 @@ void main() {
       await back();
 
       await _tapSetting(tester, V3MoreSettingsRow.howPrivate);
-      expect(find.byType(AboutCoveScreen), findsOneWidget);
+      expect(find.byKey(V3HowPrivatePage.pageKey), findsOneWidget);
       await back();
       await back();
 
@@ -461,15 +462,15 @@ void main() {
     });
   });
 
-  group('Privacy page from the Decisions (item 4)', () {
+  group('How Cove keeps this private: the lists Privacy had (V3.20g)', () {
     testWidgets('shared, private by default, never uploaded', (tester) async {
       await _pump(
         tester,
         profileOverrides(),
-        home: const V3PrivacyPage(),
+        home: const V3HowPrivatePage(),
         size: const Size(393, 1600),
       );
-      expect(find.text('What Ancy sees'), findsOneWidget);
+      expect(find.text('How Cove keeps this private'), findsOneWidget);
       expect(find.text('Shared with Ancy'), findsOneWidget);
       expect(find.text(V3PrivacyCopy.privateLabel), findsOneWidget);
       expect(find.text(V3PrivacyCopy.neverLabel), findsOneWidget);
@@ -487,6 +488,114 @@ void main() {
       );
       expect(V3PrivacyCopy.neverLines.join(' '), contains('Paper files'));
       expect(V3PrivacyCopy.neverLines.join(' '), contains('voice notes'));
+    });
+  });
+
+  group('Privacy switches (V3.20g, 692:47146)', () {
+    testWidgets('the frame: four switches on, Papers, the same-switches line',
+        (tester) async {
+      await _pump(
+        tester,
+        profileOverrides(),
+        home: const V3PrivacyPage(),
+        size: const Size(393, 1200),
+      );
+      expect(find.text('Privacy'), findsOneWidget);
+      expect(find.text('What Ancy sees'), findsOneWidget);
+      for (final t in [
+        V3ShareCopy.spendsLine,
+        V3ShareCopy.savingsLine,
+        V3ShareCopy.moodLine,
+        V3ShareCopy.habitsLine,
+        V3ShareCopy.papersLine,
+      ]) {
+        expect(find.text(t), findsOneWidget, reason: t);
+      }
+      expect(
+        find.text('Ancy has the same switches for Ancy\u2019s things.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(V3PrivacyPage.topLineKey), findsNothing);
+    });
+
+    testWidgets('turning Your spends off: the words under it, the top line, '
+        'one silent event with the kind and the state', (tester) async {
+      final sent = <(ShareKind, bool)>[];
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        [
+          ...profileOverrides(),
+          shareSettingWriterProvider.overrideWithValue(
+            (k, on) async => sent.add((k, on)),
+          ),
+        ],
+        home: const V3PrivacyPage(),
+        size: const Size(393, 1200),
+      );
+      final row = find.byKey(V3PrivacyPage.switchKey(ShareKind.spends));
+      expect(
+        tester.getSemantics(row),
+        matchesSemantics(
+          label: 'Your spends. ${V3ShareCopy.spendsLine}',
+          isToggled: true,
+          hasToggledState: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          hasTapAction: true,
+        ),
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(sent, [(ShareKind.spends, false)]);
+      expect(find.text(V3ShareCopy.spendsOff), findsOneWidget);
+      expect(find.text(V3ShareCopy.someStayHere), findsOneWidget);
+      expect(
+        tester.getSemantics(row),
+        matchesSemantics(
+          label: 'Your spends. ${V3ShareCopy.spendsOff}',
+          isToggled: false,
+          hasToggledState: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          hasTapAction: true,
+        ),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(ShareSwitches.keyFor(ShareKind.spends)), isFalse);
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(sent.last, (ShareKind.spends, true));
+      expect(find.text(V3ShareCopy.someStayHere), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('Papers opens Documents, as before', (tester) async {
+      await _pump(
+        tester,
+        profileOverrides(),
+        home: const V3PrivacyPage(),
+        size: const Size(393, 1200),
+      );
+      expect(find.byKey(V3PrivacyPage.papersKey), findsOneWidget);
+    });
+
+    testWidgets('200 percent on 320 x 568 with spends off: nothing clips',
+        (tester) async {
+      await _pump(
+        tester,
+        [
+          ...profileOverrides(),
+          shareSwitchesProvider.overrideWith(
+            () => ShareSwitchesNotifier(const ShareSwitches(spends: false)),
+          ),
+        ],
+        home: const V3PrivacyPage(),
+        size: const Size(320, 568),
+        textScale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -762,6 +871,7 @@ void main() {
     for (final page in <String, Widget>{
       'profile': const V3ProfilePage(),
       'privacy': const V3PrivacyPage(),
+      'how private': const V3HowPrivatePage(),
       'reminders': const V3RemindersPage(),
       'notifications': const V3NotificationsPage(),
       'backup': const V3BackupPage(),

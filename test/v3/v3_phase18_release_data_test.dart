@@ -148,13 +148,13 @@ void main() {
 
     final db = AppDatabase(NativeDatabase(v22));
     await db.customSelect('SELECT 1;').get();
-    expect(db.schemaVersion, 23);
+    expect(db.schemaVersion, 24);
     expect(await db.select(db.localFileTransfers).get(), isEmpty);
     await db.close();
 
-    expect(_userVersion(v22), 23);
+    expect(_userVersion(v22), 24);
     final after = _rawDump(v22);
-    expect(after.keys.toSet().difference(before.keys.toSet()), {'local_file_transfers'});
+    expect(after.keys.toSet().difference(before.keys.toSet()), {'local_file_transfers', 'local_unshared_entries'});
     for (final t in before.keys) {
       expect(after[t], before[t], reason: t);
     }

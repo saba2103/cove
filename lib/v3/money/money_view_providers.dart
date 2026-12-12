@@ -10,6 +10,7 @@ import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../reports/report_data.dart' show v3ExtraAllocatedForMonthProvider;
 import '../spends/budget_months.dart';
+import '../spends/spend_maths.dart' show computeWhoSpent;
 import '../spends/spend_providers.dart';
 import '../savings/saving_providers.dart';
 import '../savings/saving_models.dart' show V3SavingsMoneySource;
@@ -162,14 +163,32 @@ final v3ViewSpentForMonthProvider =
   if (scope.isTogether) return null;
   final who = ref.watch(v3WhoSpentForMonthProvider(month));
   final budget = ref.watch(v3BudgetForMonthProvider(month));
+  // The owner's own view counts their unshared spends too (`V3.20g`).
+  final mine = scope.isViewer
+      ? ref.watch(v3OwnSpentWithUnsharedForMonthProvider(month))
+      : who.partner.amount;
   return V3ViewSpent(
-    mine: scope.isViewer ? who.viewer.amount : who.partner.amount,
+    mine: mine,
     all: paiseToRupees(
-      moneyAmountInPaise(who.viewer.amount) +
+      moneyAmountInPaise(scope.isViewer ? mine : who.viewer.amount) +
           moneyAmountInPaise(who.partner.amount),
     ),
     budget: budget.effectiveTotal,
   );
+});
+
+/// What the phone owner spent in [month], their unshared spends too
+/// (`V3.20g`); the same as Who spent's own figure when nothing is unshared.
+final v3OwnSpentWithUnsharedForMonthProvider =
+    Provider.family<double, String>((ref, month) {
+  final header = ref.watch(v3HomeHeaderProvider);
+  return computeWhoSpent(
+    monthSpends: ref.watch(v3MonthSpendsWithUnsharedProvider(month)),
+    currentUserId: header.currentUserId,
+    viewerLabel: 'You',
+    partnerLabel: header.partner?.name ?? 'Partner',
+    viewerProfileName: header.viewer.name,
+  ).viewer.amount;
 });
 
 /// Money's Left / Saved / Others / Loans / Bills split for [month] in the

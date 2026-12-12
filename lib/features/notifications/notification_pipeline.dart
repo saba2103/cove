@@ -544,6 +544,8 @@ class NotificationPipeline {
     'file_stored',
     'file_removed',
     'file_received',
+    // V3.20g: a privacy switch change never notifies (redeploy needed).
+    'share_setting_changed',
   };
 
   final AppDatabase? database;

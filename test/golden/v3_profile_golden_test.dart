@@ -8,6 +8,8 @@ import 'package:cove/features/profile/preferences_controller.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/providers/active_home_provider.dart';
+import 'package:cove/sync/share_gate.dart';
+import 'package:cove/v3/privacy/share_providers.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
@@ -230,7 +232,20 @@ void main() {
       () => profileOverrides(partner: null),
     ),
     // No frame: Privacy, Reminders, Notifications, Backup and restore.
+    // 692:47146 (V3.20g): the switches all on, and Your spends off (the
+    // off words and the top line are NO-FRAME).
     'v3_profile_privacy': (const V3PrivacyPage(), profileOverrides),
+    'v3_profile_privacy_spends_off': (
+      const V3PrivacyPage(),
+      () => [
+        ...profileOverrides(),
+        shareSwitchesProvider.overrideWith(
+          () => ShareSwitchesNotifier(const ShareSwitches(spends: false)),
+        ),
+      ],
+    ),
+    // NO-FRAME (V3.20g): the lists Privacy had, behind More settings.
+    'v3_how_private': (const V3HowPrivatePage(), profileOverrides),
     'v3_profile_reminders': (const V3RemindersPage(), profileOverrides),
     'v3_profile_notifications': (
       const V3NotificationsPage(),

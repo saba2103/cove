@@ -11,6 +11,7 @@ import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../money/money_providers.dart';
+import '../privacy/share_providers.dart';
 import '../reports/report_data.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
@@ -148,8 +149,20 @@ final v3FilteredSavingPlansProvider = Provider<List<LocalSavingPlan>>((ref) {
 });
 
 /// Synchronous list of [LocalSavingEntry] rows in the active home excluding
-/// pending-deleted entries.
+/// pending-deleted entries, as Together counts them: without the put-ins
+/// that never left this phone (`V3.20g`). The owner's own view reads
+/// [v3FilteredSavingEntriesWithUnsharedProvider].
 final v3FilteredSavingEntriesProvider = Provider<List<LocalSavingEntry>>((ref) {
+  return withoutUnshared(
+    ref.watch(v3FilteredSavingEntriesWithUnsharedProvider),
+    ref.watch(v3UnsharedIdsProvider),
+    (e) => e.id,
+  );
+});
+
+/// Every put-in on this phone, the unshared ones too (`V3.20g`).
+final v3FilteredSavingEntriesWithUnsharedProvider =
+    Provider<List<LocalSavingEntry>>((ref) {
   final rows = ref.watch(activeHomeSavingEntriesProvider).value ??
       const <LocalSavingEntry>[];
   final pendingIds =

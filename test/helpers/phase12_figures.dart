@@ -172,10 +172,11 @@ Future<File> phase12V22File(Directory dir, String name) async {
   return file;
 }
 
-/// Closes [db] as a true v22 phone: drops what v23 (`V3.18b`) added, so the
-/// next open runs the real 22 -> 23 step.
+/// Closes [db] as a true v22 phone: drops what v23 (`V3.18b`) and v24
+/// (`V3.20g`) added, so the next open runs the real 22 -> 24 steps.
 Future<void> closeAsV22(AppDatabase db) async {
   await db.customStatement('DROP TABLE IF EXISTS local_file_transfers;');
+  await db.customStatement('DROP TABLE IF EXISTS local_unshared_entries;');
   await db.customStatement('PRAGMA user_version = 22;');
   await db.close();
 }

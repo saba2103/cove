@@ -280,8 +280,8 @@ void main() {
     final version = await first
         .customSelect('PRAGMA user_version;')
         .getSingle();
-    expect(version.read<int>('user_version'), 23);
-    expect(first.schemaVersion, 23);
+    expect(version.read<int>('user_version'), 24);
+    expect(first.schemaVersion, 24);
     final before = await _dump(first);
     await first.close();
 

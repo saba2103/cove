@@ -792,10 +792,10 @@ void main() {
     addTearDown(db.close);
     expect(
       (await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'),
-      23,
+      24,
     );
     final after = await _dbDump(db);
-    expect(after.keys.toSet(), {...before.keys, 'local_file_transfers'},
+    expect(after.keys.toSet(), {...before.keys, 'local_file_transfers', 'local_unshared_entries'},
         reason: 'v22 adds no table; v23 adds only the transfer table (V3.18b)');
     final kept = _expectKept(before, after);
     expect(kept, _rows(before));
@@ -892,7 +892,7 @@ void main() {
     final keys = _Keys();
     await keys.saveKey(_home, BackupCrypto.randomBytes(32));
     final v22Payload = await _snapshots(v22, keys).export();
-    expect(v22Payload['schemaVersion'], 23);
+    expect(v22Payload['schemaVersion'], 24);
     final opened = await _throughEnvelope(v22Payload, 23);
 
     // The v21 phone, with its own data.

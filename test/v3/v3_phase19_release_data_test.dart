@@ -288,9 +288,9 @@ void main() {
     // Opened once by the alpha.9 schema (v23), as on a 3.1-alpha.9 phone.
     final first = AppDatabase(NativeDatabase(v22));
     await first.customSelect('SELECT 1;').get();
-    expect(first.schemaVersion, 23);
+    expect(first.schemaVersion, 24);
     await first.close();
-    expect(_userVersion(v22), 23);
+    expect(_userVersion(v22), 24);
     _seedAlpha9Extras(v22);
 
     // Every file the rows name is on disk, sealed.
@@ -344,7 +344,7 @@ void main() {
 
   test('a realistic v23 phone opens with no migration: every row and every '
       'file where it was', () async {
-    expect(_userVersion(v23), 23);
+    expect(_userVersion(v23), 24);
     final before = _rawDump(v23);
     final schemaBefore = _schemaSql(v23);
     final filesBefore = _filesUnder(root);
@@ -361,7 +361,7 @@ void main() {
     expect(filesBefore, hasLength(80));
 
     final db = AppDatabase(NativeDatabase(v23));
-    expect(db.schemaVersion, 23, reason: 'Phase 19 adds no migration');
+    expect(db.schemaVersion, 24, reason: 'Phase 19 adds no migration');
     // Read the tables Phase 19's pages read, through drift.
     expect(await db.select(db.localPapers).get(), hasLength(15));
     expect(await db.select(db.localMoodEntries).get(), hasLength(90));
@@ -369,7 +369,7 @@ void main() {
     expect(await db.select(db.localAccounts).get(), hasLength(5));
     await db.close();
 
-    expect(_userVersion(v23), 23);
+    expect(_userVersion(v23), 24);
     expect(_schemaSql(v23), schemaBefore);
     final after = _rawDump(v23);
     expect(after.keys, before.keys);

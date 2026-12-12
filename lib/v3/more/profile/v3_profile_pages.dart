@@ -14,6 +14,7 @@ import '../../../features/notifications/notification_controller.dart';
 import '../../../features/notifications/notification_models.dart';
 import '../../../features/notifications/quiet_hours.dart';
 import '../../../features/notifications/reminder_switches.dart';
+import '../../../sync/share_gate.dart' show ShareKind;
 import '../../add/v3_inline_mono_text.dart';
 import '../../documents/documents_providers.dart'
     show syncPaperRemindersFromWidget;
@@ -21,6 +22,7 @@ import '../../documents/v3_documents_common.dart';
 import '../../documents/v3_documents_page.dart';
 import '../../home/v3_home_data.dart';
 import '../../pickers/v3_time_picker.dart';
+import '../../privacy/share_providers.dart';
 import '../../savings/saving_reminder_sync.dart';
 import '../../savings/saving_reminders.dart';
 import '../../time/habits/habit_reminders.dart';
@@ -127,13 +129,6 @@ Widget _chevron() => V3Icons.of(
   excludeFromSemantics: true,
 );
 
-Widget _icon(V3IconKey key) => V3Icons.of(
-  key,
-  size: V3Space.pageMargin,
-  color: V3Colors.ink,
-  excludeFromSemantics: true,
-);
-
 String _partnerOr(WidgetRef ref, String fallback) {
   final name = ref.watch(v3HomeHeaderProvider).partner?.name.trim();
   return (name == null || name.isEmpty) ? fallback : name;
@@ -183,13 +178,15 @@ class V3PrivacyCopy {
   static const List<String> neverLines = [neverPaperFiles, neverMoodMedia];
 }
 
-/// NO-FRAME: Privacy page, "What Ancy sees" (Profile and settings › Privacy).
-class V3PrivacyPage extends ConsumerWidget {
-  static const ValueKey<String> pageKey = ValueKey('v3_privacy_page');
-  static const ValueKey<String> papersKey = ValueKey('v3_privacy_papers');
+/// The page "How Cove keeps this private" opens (More settings; NO-FRAME,
+/// `V3.20g`): the read-only lists Privacy showed before its switches.
+// NO-FRAME: How Cove keeps this private (More settings › How Cove keeps this
+// private), the old Privacy lists unchanged.
+class V3HowPrivatePage extends ConsumerWidget {
+  static const ValueKey<String> pageKey = ValueKey('v3_how_private_page');
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
-  const V3PrivacyPage({super.key, this.onSelectNavPlace});
+  const V3HowPrivatePage({super.key, this.onSelectNavPlace});
 
   Widget _line(String text, {bool last = false}) =>
       V3Row(title: text, showSeparator: !last);
@@ -205,7 +202,7 @@ class V3PrivacyPage extends ConsumerWidget {
     ];
     return V3SettingsPageShell(
       pageKey: pageKey,
-      title: 'What $p sees',
+      title: 'How Cove keeps this private',
       onSelectNavPlace: onSelectNavPlace,
       children: [
         ...block(
@@ -214,19 +211,115 @@ class V3PrivacyPage extends ConsumerWidget {
         ),
         ...block(V3PrivacyCopy.privateLabel, V3PrivacyCopy.privateLines),
         ...block(V3PrivacyCopy.neverLabel, V3PrivacyCopy.neverLines),
+      ],
+    );
+  }
+}
+
+/// The words on Privacy's switches (Figma `692:47146`, prototype `wave9.js`
+/// batch 6). The off lines and the top line are NO-FRAME, PROPOSED (V3.20g).
+class V3ShareCopy {
+  static const String spends = 'Your spends';
+  static const String savings = 'Your savings';
+  static const String mood = 'Your mood';
+  static const String habits = 'Your habits';
+  static const String spendsLine = 'Every spend you add';
+  static const String savingsLine = 'What you put in and what it’s worth';
+  static const String moodLine = 'Each day has a Just me switch';
+  static const String habitsLine = 'Streaks and today’s ticks';
+  static const String papersLabel = 'Papers';
+  static const String papers = 'Papers';
+  static const String papersLine = 'You pick who sees each paper';
+
+  // NO-FRAME (PROPOSED, V3.20g): under a switch that is off, and the top line.
+  static const String spendsOff =
+      'New spends stay on this phone. Together totals leave them out.';
+  static const String savingsOff =
+      'New savings stay on this phone. Together totals leave them out.';
+  static const String someStayHere = 'Some of what you add stays on this phone.';
+
+  /// "Ancy has the same switches for Ancy's things."
+  static String sameSwitches(String name) =>
+      '$name has the same switches for $name’s things.';
+}
+
+/// Privacy (Profile › Cove › Privacy; Figma `692:47146`): what the partner
+/// sees. Four switches, kept on this phone; off stops new entries being
+/// sent (`V3.20g`, decision 8). Papers open Documents, as before.
+class V3PrivacyPage extends ConsumerWidget {
+  static const ValueKey<String> pageKey = ValueKey('v3_privacy_page');
+  static const ValueKey<String> papersKey = ValueKey('v3_privacy_papers');
+  static const ValueKey<String> topLineKey = ValueKey('v3_privacy_top_line');
+  static ValueKey<String> switchKey(ShareKind k) =>
+      ValueKey('v3_privacy_${k.name}');
+  final ValueChanged<V3NavPlace>? onSelectNavPlace;
+
+  const V3PrivacyPage({super.key, this.onSelectNavPlace});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final partner = ref.watch(v3HomeHeaderProvider).partner?.name.trim();
+    final hasName = partner != null && partner.isNotEmpty;
+    final sw = ref.watch(shareSwitchesProvider);
+
+    void flip(ShareKind kind, String title) {
+      final on = !sw.isOn(kind);
+      unawaited(ref.read(shareSwitchesProvider.notifier).set(kind, on));
+      // NO-FRAME: the toast, in the Reminders page's "<title> on/off" words.
+      V3ToastHost.maybeOf(context)?.show(
+        CoveToastEntry(message: '$title ${on ? 'on' : 'off'}'),
+      );
+    }
+
+    Widget row(ShareKind kind, String title, String line, {String? offLine}) =>
+        v3SwitchRow(
+          key: switchKey(kind),
+          title: title,
+          line: !sw.isOn(kind) && offLine != null ? offLine : line,
+          on: sw.isOn(kind),
+          onTap: () => flip(kind, title),
+        );
+
+    return V3SettingsPageShell(
+      pageKey: pageKey,
+      title: 'Privacy',
+      line: 'What ${hasName ? partner : 'your partner'} sees',
+      onSelectNavPlace: onSelectNavPlace,
+      children: [
+        // NO-FRAME (PROPOSED, V3.20g): the top line while a switch is off.
+        if (sw.anyOff) ...[
+          v3SettingsLine(V3ShareCopy.someStayHere, key: topLineKey),
+          const SizedBox(height: V3Space.md),
+        ],
+        row(
+          ShareKind.spends,
+          V3ShareCopy.spends,
+          V3ShareCopy.spendsLine,
+          offLine: V3ShareCopy.spendsOff,
+        ),
+        row(
+          ShareKind.savings,
+          V3ShareCopy.savings,
+          V3ShareCopy.savingsLine,
+          offLine: V3ShareCopy.savingsOff,
+        ),
+        row(ShareKind.mood, V3ShareCopy.mood, V3ShareCopy.moodLine),
+        row(ShareKind.habits, V3ShareCopy.habits, V3ShareCopy.habitsLine),
+        const SizedBox(height: V3Space.lg),
+        const V3Section(label: V3ShareCopy.papersLabel),
         V3Row(
           key: papersKey,
-          title: 'Documents',
-          subLine: "You pick who sees each paper.",
-          leadingIcon: _icon(V3IconKey.folder),
+          title: V3ShareCopy.papers,
+          subLine: V3ShareCopy.papersLine,
           trailing: _chevron(),
-          showSeparator: false,
-          semanticLabel: 'Documents. You pick who sees each paper.',
+          semanticLabel: '${V3ShareCopy.papers}. ${V3ShareCopy.papersLine}',
           excludeSemanticsWhenLabeled: true,
           onTap: () => unawaited(
             V3DocumentsPage.push(context, onSelectNavPlace: onSelectNavPlace),
           ),
         ),
+        if (hasName) v3SettingsFoot(V3ShareCopy.sameSwitches(partner)),
+        const SizedBox(height: V3Space.lg),
       ],
     );
   }

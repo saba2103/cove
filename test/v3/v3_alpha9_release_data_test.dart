@@ -475,10 +475,10 @@ void main() {
     // empty, every file where it was.
     await tester.runAsync(() async {
       for (final p in [saba, ancy]) {
-        expect(_userVersion(p.path), 23);
+        expect(_userVersion(p.path), 24);
         final after = _rawDump(p.path);
         expect(after.keys.toSet().difference(dumpsBefore[p.userId]!.keys.toSet()),
-            {'local_file_transfers'});
+            {'local_file_transfers', 'local_unshared_entries'});
         expect(after['local_file_transfers'], isEmpty);
         for (final t in dumpsBefore[p.userId]!.keys) {
           expect(after[t], dumpsBefore[p.userId]![t], reason: '${p.userId} $t');
