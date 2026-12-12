@@ -109,6 +109,12 @@ enum V3IconKey {
 
   /// Bills (`icon2/receipt` 692:11219, a receipt with a torn foot; V3.13f).
   receipt,
+
+  /// Back up now (`icon2/upload`, 24 grid, 1.5 stroke; change 58, V3.20f).
+  upload,
+
+  /// Restore (`icon2/restore`, 24 grid, 1.5 stroke; change 58, V3.20f).
+  restore,
   user,
   wallet,
 
@@ -236,6 +242,8 @@ abstract final class V3Icons {
         V3IconKey.tasks: const V3IconSpec.svg('tasks.svg'),
         V3IconKey.trash: const V3IconSpec.svg('trash.svg'),
         V3IconKey.receipt: const V3IconSpec.svg('receipt.svg'),
+        V3IconKey.upload: const V3IconSpec.svg('upload.svg'),
+        V3IconKey.restore: const V3IconSpec.svg('restore.svg'),
         V3IconKey.user: const V3IconSpec.svg('user.svg'),
         V3IconKey.wallet: const V3IconSpec.svg('wallet.svg'),
         V3IconKey.warning: const V3IconSpec.svg('warning.svg'),

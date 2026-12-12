@@ -1,25 +1,36 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/shape/cove_shape.dart';
 import '../../../features/backup/drive_backup_controller.dart';
 import '../../../features/backup/drive_backup_section.dart';
 import '../../../features/backup/drive_backup_sheets.dart';
 import '../../../features/notifications/notification_controller.dart';
 import '../../../features/notifications/notification_models.dart';
 import '../../../features/notifications/quiet_hours.dart';
-import '../../../features/reminders/reminders_screen.dart';
+import '../../../features/notifications/reminder_switches.dart';
+import '../../add/v3_inline_mono_text.dart';
+import '../../documents/documents_providers.dart'
+    show syncPaperRemindersFromWidget;
 import '../../documents/v3_documents_common.dart';
 import '../../documents/v3_documents_page.dart';
 import '../../home/v3_home_data.dart';
+import '../../pickers/v3_time_picker.dart';
+import '../../savings/saving_reminder_sync.dart';
+import '../../savings/saving_reminders.dart';
+import '../../time/habits/habit_reminders.dart';
+import '../../time/routines/routine_reminder_sync.dart';
+import '../mood/mood_reminder.dart';
 import '../../shell/v3_nav.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
-import '../../time/sheets/time_sheet_widgets.dart' show V3TimeSwitch;
+import '../../time/sheets/time_sheet_widgets.dart'
+    show V3TimeSheetActions, V3TimeSwitch;
 import '../../widgets/v3_widgets.dart';
 
 // The pages behind Profile and settings rows that have no frame (`V3.8i`).
@@ -221,16 +232,105 @@ class V3PrivacyPage extends ConsumerWidget {
   }
 }
 
-// --- Reminders: quiet hours ---------------------------------------------------
+// --- Shared rows (V3.20f) ----------------------------------------------------
 
-/// NO-FRAME: Reminders page (Profile and settings › Reminders): quiet hours
-/// and the check-in reminders.
+TextStyle get _lineProse => V3Text.secondary.copyWith(color: V3Colors.graphite);
+TextStyle get _lineMono => V3Text.monoRow.copyWith(
+  fontWeight: FontWeight.w400,
+  color: V3Colors.graphite,
+);
+
+/// A grey line with its digits in mono.
+Widget v3SettingsLine(String text, {Key? key, TextStyle? style}) =>
+    V3InlineMonoText(
+      key: key,
+      text: text,
+      proseStyle: style ?? _lineProse,
+      monoStyle: _lineMono,
+    );
+
+/// The quiet line under a settings page ("Nothing buzzes in quiet hours…").
+Widget v3SettingsFoot(String text, {Key? key}) => Padding(
+  padding: const EdgeInsets.only(top: V3Space.md),
+  child: v3SettingsLine(text, key: key),
+);
+
+/// A row with a switch: the title, its line, the switch. Read as one switch
+/// with its state; the switch itself is decorative.
+Widget v3SwitchRow({
+  required Key key,
+  required String title,
+  String? line,
+  required bool on,
+  required VoidCallback? onTap,
+}) => Semantics(
+  key: key,
+  container: true,
+  toggled: on,
+  enabled: onTap != null,
+  label: line == null ? title : '$title. $line',
+  onTap: onTap,
+  excludeSemantics: true,
+  child: V3Row(
+    title: title,
+    subLineWidget: line == null ? null : v3SettingsLine(line),
+    trailing: V3TimeSwitch(on: on),
+    showSeparator: false,
+    onTap: onTap,
+  ),
+);
+
+/// A row with a value and a chevron ("From · 10 PM ›").
+Widget v3ValueRow({
+  required Key key,
+  required String title,
+  required String value,
+  bool last = false,
+  required VoidCallback onTap,
+}) => V3Row(
+  key: key,
+  title: title,
+  trailing: Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [v3SettingsLine(value), _chevron()],
+  ),
+  showSeparator: !last,
+  semanticLabel: '$title, $value',
+  excludeSemanticsWhenLabeled: true,
+  onTap: onTap,
+);
+
+/// After a switch on Notifications or Reminders: every local reminder goes
+/// through the switches and quiet hours again (bills on the next app open).
+void v3ResyncReminders(WidgetRef ref) {
+  try {
+    ref.read(notificationServiceProvider).forgetScheduledReminders();
+  } catch (_) {}
+  unawaited(syncActiveHomeRoutineReminders(ref));
+  unawaited(syncActiveHomeSavingReminders(ref));
+  unawaited(syncActiveHomeHabitReminders(ref));
+  unawaited(syncMoodReminderFromWidget(ref));
+  unawaited(syncPaperRemindersFromWidget(ref));
+}
+
+// --- Reminders (Figma 692:47195) ------------------------------------------------
+
+/// Reminders (Profile › Cove › Reminders; Figma `692:47195`): quiet hours
+/// From and Till (the Time picker), then the four check-ins and the line.
 class V3RemindersPage extends ConsumerWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_reminders_page');
   static const ValueKey<String> quietKey = ValueKey('v3_reminders_quiet');
   static const ValueKey<String> fromKey = ValueKey('v3_reminders_from');
   static const ValueKey<String> toKey = ValueKey('v3_reminders_to');
-  static const ValueKey<String> checkInKey = ValueKey('v3_reminders_check_in');
+  static const ValueKey<String> moodKey = ValueKey('v3_reminders_mood');
+  static const ValueKey<String> billsKey = ValueKey('v3_reminders_bills');
+  static const ValueKey<String> sipsKey = ValueKey('v3_reminders_sips');
+  static const ValueKey<String> plansKey = ValueKey('v3_reminders_plans');
+  static const ValueKey<String> footKey = ValueKey('v3_reminders_foot');
+
+  static const String foot =
+      'Nothing buzzes in quiet hours, except a bill due that day.';
+
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
   const V3RemindersPage({super.key, this.onSelectNavPlace});
@@ -241,177 +341,232 @@ class V3RemindersPage extends ConsumerWidget {
     QuietHours q, {
     required bool start,
   }) async {
-    final m = start ? q.startMinutes : q.endMinutes;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+    final picked = await showV3TimePicker(
+      context,
+      minutes: start ? q.startMinutes : q.endMinutes,
+      label: start ? 'Quiet from' : 'Quiet till',
     );
     if (picked == null) return;
-    final next = picked.hour * 60 + picked.minute;
-    await ref
-        .read(quietHoursProvider.notifier)
-        .set(
-          start ? q.copyWith(startMinutes: next) : q.copyWith(endMinutes: next),
-        );
+    // Picking a time turns quiet hours on.
+    final next = start
+        ? q.copyWith(on: true, startMinutes: picked)
+        : q.copyWith(on: true, endMinutes: picked);
+    await ref.read(quietHoursProvider.notifier).set(next);
+    v3ResyncReminders(ref);
     if (context.mounted) {
-      V3ToastHost.maybeOf(context)?.show(
-        CoveToastEntry(message: quietHoursLine(ref.read(quietHoursProvider))),
-      );
+      V3ToastHost.maybeOf(
+        context,
+      )?.show(CoveToastEntry(message: quietHoursLine(next)));
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final q = ref.watch(quietHoursProvider);
-    final p = _partnerOr(ref, 'your partner');
-    void toggle() {
+    final sw = ref.watch(reminderSwitchesProvider);
+    final mood = ref.watch(v3MoodReminderProvider).value;
+    final sips = ref.watch(savingReminderPreferencesProvider).sipEnabled;
+
+    void toast(String m) =>
+        V3ToastHost.maybeOf(context)?.show(CoveToastEntry(message: m));
+
+    // NO-FRAME: the frame shows no off switch for quiet hours; the switch
+    // stays so they can be turned off (they start off on a new phone).
+    void toggleQuiet() {
       final next = q.copyWith(on: !q.on);
       unawaited(ref.read(quietHoursProvider.notifier).set(next));
-      V3ToastHost.maybeOf(
-        context,
-      )?.show(CoveToastEntry(message: quietHoursLine(next)));
+      v3ResyncReminders(ref);
+      toast(quietHoursLine(next));
     }
+
+    void setSwitches(ReminderSwitches next, String title, bool on) {
+      unawaited(
+        ref.read(reminderSwitchesProvider.notifier).set(next).then((_) {
+          v3ResyncReminders(ref);
+        }),
+      );
+      toast('$title ${on ? 'on' : 'off'}');
+    }
+
+    final moodLine =
+        '${quietHoursTimeLabel(mood ?? kMoodReminderDefaultMinutes)}, '
+        'a gentle nudge';
 
     return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'Reminders',
+      line: quietHoursLine(q),
+      lineChild: v3SettingsLine(quietHoursLine(q)),
       onSelectNavPlace: onSelectNavPlace,
       children: [
         const V3Section(label: 'Quiet hours'),
-        V3Row(
+        v3SwitchRow(
           key: quietKey,
           title: 'Quiet hours',
-          subLine: "$p's activity waits in Activity, without a sound",
-          trailing: V3TimeSwitch(on: q.on),
-          showSeparator: q.on,
-          semanticLabel: 'Quiet hours, ${q.on ? 'on' : 'off'}',
-          excludeSemanticsWhenLabeled: true,
-          onTap: toggle,
+          on: q.on,
+          onTap: toggleQuiet,
         ),
-        if (q.on) ...[
-          V3Row(
-            key: fromKey,
-            title: 'From',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  quietHoursTimeLabel(q.startMinutes),
-                  style: V3Text.monoRow.copyWith(color: V3Colors.graphite),
-                ),
-                _chevron(),
-              ],
-            ),
-            semanticLabel: 'From ${quietHoursTimeLabel(q.startMinutes)}',
-            excludeSemanticsWhenLabeled: true,
-            onTap: () => unawaited(_pickTime(context, ref, q, start: true)),
-          ),
-          V3Row(
-            key: toKey,
-            title: 'To',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  quietHoursTimeLabel(q.endMinutes),
-                  style: V3Text.monoRow.copyWith(color: V3Colors.graphite),
-                ),
-                _chevron(),
-              ],
-            ),
-            showSeparator: false,
-            semanticLabel: 'To ${quietHoursTimeLabel(q.endMinutes)}',
-            excludeSemanticsWhenLabeled: true,
-            onTap: () => unawaited(_pickTime(context, ref, q, start: false)),
-          ),
-        ],
+        v3ValueRow(
+          key: fromKey,
+          title: 'From',
+          value: quietHoursTimeLabel(q.startMinutes),
+          onTap: () => unawaited(_pickTime(context, ref, q, start: true)),
+        ),
+        v3ValueRow(
+          key: toKey,
+          title: 'Till',
+          value: quietHoursTimeLabel(q.endMinutes),
+          last: true,
+          onTap: () => unawaited(_pickTime(context, ref, q, start: false)),
+        ),
         const SizedBox(height: V3Space.lg),
         const V3Section(label: 'Check-ins'),
-        V3Row(
-          key: checkInKey,
-          title: 'Check-in reminders',
-          subLine: 'Warm daily nudges to log and stay in sync',
-          leadingIcon: _icon(V3IconKey.bell),
-          trailing: _chevron(),
-          showSeparator: false,
-          semanticLabel: 'Check-in reminders',
-          onTap: () => unawaited(
-            Navigator.of(context).push<void>(
-              CupertinoPageRoute<void>(builder: (_) => const RemindersScreen()),
-            ),
-          ),
+        v3SwitchRow(
+          key: moodKey,
+          title: 'Evening mood',
+          line: moodLine,
+          on: mood != null,
+          onTap: () {
+            final on = mood == null;
+            unawaited(
+              ref
+                  .read(v3MoodReminderProvider.notifier)
+                  .set(on ? kMoodReminderDefaultMinutes : null),
+            );
+            toast('Evening mood ${on ? 'on' : 'off'}');
+          },
         ),
+        v3SwitchRow(
+          key: billsKey,
+          title: 'Bills',
+          line: 'Two days before',
+          on: sw.bills,
+          onTap: () =>
+              setSwitches(sw.copyWith(bills: !sw.bills), 'Bills', !sw.bills),
+        ),
+        v3SwitchRow(
+          key: sipsKey,
+          title: 'SIPs',
+          line: 'On the day',
+          on: sips,
+          onTap: () {
+            unawaited(
+              ref
+                  .read(savingReminderPreferencesProvider.notifier)
+                  .setSipEnabled(!sips)
+                  .then((_) => v3ResyncReminders(ref)),
+            );
+            toast('SIPs ${!sips ? 'on' : 'off'}');
+          },
+        ),
+        v3SwitchRow(
+          key: plansKey,
+          title: 'Plans',
+          line: 'One hour before',
+          on: sw.plans,
+          onTap: () =>
+              setSwitches(sw.copyWith(plans: !sw.plans), 'Plans', !sw.plans),
+        ),
+        v3SettingsFoot(foot, key: footKey),
+        const SizedBox(height: V3Space.lg),
       ],
     );
   }
 }
 
-// --- Notifications: per area ---------------------------------------------------
+// --- Notifications (Figma 692:47252) ---------------------------------------------
 
-/// NO-FRAME: Notifications page (Profile and settings › More settings): the
-/// v2 per-area switches, in v3 words.
+/// The five areas on Notifications.
+enum V3NotifArea { money, plans, routines, habits, documents }
+
+/// Notifications (Profile › More settings; Figma `692:47252`): five areas,
+/// each on or off, and asks that always come through.
+///
+/// Money holds spends and bills (the `expenses` and `subscriptions` mutes),
+/// Plans the calendar mute, Habits the habits mute; Routines and Documents
+/// hold back their local reminders ([ReminderSwitches]).
 class V3NotificationsPage extends ConsumerWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_notifications_page');
-  static ValueKey<String> toggleKey(NotificationModule m) =>
-      ValueKey('v3_notifications_${m.name}');
-
-  /// The five areas, in v2's order.
-  static const List<NotificationModule> areas = [
-    NotificationModule.lists,
-    NotificationModule.expenses,
-    NotificationModule.subscriptions,
-    NotificationModule.habits,
-    NotificationModule.calendar,
-  ];
+  static const ValueKey<String> footKey = ValueKey('v3_notifications_foot');
+  static ValueKey<String> toggleKey(V3NotifArea a) =>
+      ValueKey('v3_notifications_${a.name}');
 
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
 
   const V3NotificationsPage({super.key, this.onSelectNavPlace});
 
-  static (String, String) copyFor(NotificationModule m, String p) =>
-      switch (m) {
-        NotificationModule.lists => (
-          'To-do lists',
-          '$p adds or checks off a to-do',
-        ),
-        NotificationModule.expenses => ('Spends', 'A spend $p adds'),
-        NotificationModule.subscriptions => (
-          'Bills and EMIs',
-          'A new or renewed bill or EMI',
-        ),
-        NotificationModule.habits => ('Habits', "$p's check-ins"),
-        _ => ('Calendar', 'Plans $p adds or changes'),
-      };
+  static (String, String) copyFor(V3NotifArea a) => switch (a) {
+    V3NotifArea.money => ('Money', 'Spends, bills, budgets'),
+    V3NotifArea.plans => ('Plans', 'New plans, moves, clashes'),
+    V3NotifArea.routines => ('Routines', 'Your jobs for the day'),
+    V3NotifArea.habits => ('Habits', 'Streaks and rest days'),
+    V3NotifArea.documents => ('Documents', 'Papers about to run out'),
+  };
+
+  /// "Asks from Ancy always come through." (no partner: PROPOSED).
+  static String footFor(String? partner) =>
+      'Asks from ${partner ?? 'your partner'} always come through.';
+
+  static bool isOn(
+    V3NotifArea a,
+    NotificationPreferences p,
+    ReminderSwitches s,
+  ) => switch (a) {
+    V3NotifArea.money => !p.muteExpenses && !p.muteSubscriptions,
+    V3NotifArea.plans => !p.muteCalendar,
+    V3NotifArea.routines => s.routines,
+    V3NotifArea.habits => !p.muteHabits,
+    V3NotifArea.documents => s.documents,
+  };
+
+  /// How many of the five are on (More settings' row).
+  static int onCount(NotificationPreferences p, ReminderSwitches s) =>
+      V3NotifArea.values.where((a) => isOn(a, p, s)).length;
+
+  Future<void> _set(WidgetRef ref, V3NotifArea a, bool on) async {
+    final prefs = ref.read(notificationPreferencesProvider.notifier);
+    final sw = ref.read(reminderSwitchesProvider);
+    final switches = ref.read(reminderSwitchesProvider.notifier);
+    switch (a) {
+      case V3NotifArea.money:
+        await prefs.setModuleMuted(NotificationModule.expenses, !on);
+        await prefs.setModuleMuted(NotificationModule.subscriptions, !on);
+      case V3NotifArea.plans:
+        await prefs.setModuleMuted(NotificationModule.calendar, !on);
+      case V3NotifArea.habits:
+        await prefs.setModuleMuted(NotificationModule.habits, !on);
+      case V3NotifArea.routines:
+        await switches.set(sw.copyWith(routines: on));
+      case V3NotifArea.documents:
+        await switches.set(sw.copyWith(documents: on));
+    }
+    v3ResyncReminders(ref);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(notificationPreferencesProvider);
-    final p = _partnerOr(ref, 'Your partner');
+    final sw = ref.watch(reminderSwitchesProvider);
+    final name = ref.watch(v3HomeHeaderProvider).partner?.name.trim();
+    final partner = (name == null || name.isEmpty) ? null : name;
     return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'Notifications',
+      line: 'Five areas',
       onSelectNavPlace: onSelectNavPlace,
       children: [
-        for (var i = 0; i < areas.length; i++)
+        for (final a in V3NotifArea.values)
           Builder(
             builder: (context) {
-              final m = areas[i];
-              final (title, line) = copyFor(m, p);
-              final on = !prefs.isMuted(m);
-              return V3Row(
-                key: toggleKey(m),
+              final (title, line) = copyFor(a);
+              final on = isOn(a, prefs, sw);
+              return v3SwitchRow(
+                key: toggleKey(a),
                 title: title,
-                subLine: line,
-                trailing: V3TimeSwitch(on: on),
-                showSeparator: i < areas.length - 1,
-                semanticLabel: '$title, ${on ? 'on' : 'off'}. $line',
-                excludeSemanticsWhenLabeled: true,
+                line: line,
+                on: on,
                 onTap: () {
-                  unawaited(
-                    ref
-                        .read(notificationPreferencesProvider.notifier)
-                        .toggleModule(m),
-                  );
+                  unawaited(_set(ref, a, !on));
                   V3ToastHost.maybeOf(context)?.show(
                     CoveToastEntry(message: '$title ${on ? 'off' : 'on'}'),
                   );
@@ -419,30 +574,57 @@ class V3NotificationsPage extends ConsumerWidget {
               );
             },
           ),
+        v3SettingsFoot(footFor(partner), key: footKey),
+        const SizedBox(height: V3Space.lg),
       ],
     );
   }
 }
 
-// --- Backup and restore ---------------------------------------------------------
+// --- Backup and restore (Figma 692:47298) ------------------------------------------
 
-/// NO-FRAME: Backup and restore (Profile and settings › Your data): the v2
-/// Drive backup, passphrase and restore, in v3 rows.
+/// "Today, 2:14 AM", "Yesterday, 2:14 AM", else "12 Dec, 2:14 AM".
+String v3BackupWhen(DateTime at, DateTime now) {
+  final day = DateTime(at.year, at.month, at.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = today.difference(day).inDays;
+  final time = DateFormat('h:mm a').format(at);
+  if (diff == 0) return 'Today, $time';
+  if (diff == 1) return 'Yesterday, $time';
+  return '${DateFormat('d MMM').format(at)}, $time';
+}
+
+/// Backup and restore (Profile › More settings; Figma `692:47298`): when it
+/// last backed up and where, Back up every night, Back up now and Restore.
 class V3BackupPage extends ConsumerWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_backup_page');
+  static const ValueKey<String> cardKey = ValueKey('v3_backup_card');
+  static const ValueKey<String> nightlyKey = ValueKey('v3_backup_nightly');
+  static const ValueKey<String> restoreKey = ValueKey('v3_backup_restore');
+  static const ValueKey<String> backUpNowKey = ValueKey('v3_backup_now');
   static const ValueKey<String> driveKey = ValueKey('v3_backup_drive');
   static const ValueKey<String> passphraseKey = ValueKey(
     'v3_backup_passphrase',
   );
-  static const ValueKey<String> lastKey = ValueKey('v3_backup_last');
-  static const ValueKey<String> windowKey = ValueKey('v3_backup_window');
-  static const ValueKey<String> restoreKey = ValueKey('v3_backup_restore');
-  static const ValueKey<String> backUpNowKey = ValueKey('v3_backup_now');
+
+  static const String webLine = 'Available in the Cove Android app';
+  static const String foot =
+      "Restoring replaces what's on this phone with the backup.";
 
   final ValueChanged<V3NavPlace>? onSelectNavPlace;
   final DriveBackupState? initialState;
 
-  const V3BackupPage({super.key, this.onSelectNavPlace, this.initialState});
+  /// Back up now and Restore; tests pass fakes so no real Drive is touched.
+  final Future<void> Function(BuildContext context, WidgetRef ref)? onBackUp;
+  final Future<void> Function(BuildContext context)? onRestore;
+
+  const V3BackupPage({
+    super.key,
+    this.onSelectNavPlace,
+    this.initialState,
+    this.onBackUp,
+    this.onRestore,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -452,51 +634,146 @@ class V3BackupPage extends ConsumerWidget {
       return V3SettingsPageShell(
         pageKey: pageKey,
         title: 'Backup and restore',
-        line: 'Available in the Cove Android app',
+        line: webLine,
         onSelectNavPlace: onSelectNavPlace,
         children: const [],
       );
     }
     final notifier = ref.read(driveBackupProvider.notifier);
     final busy = state.isBusy;
-    final connecting = state.activity == DriveBackupActivity.connecting;
     final backingUp = state.activity == DriveBackupActivity.backingUp;
-    final last = state.lastBackupAt == null
-        ? 'No backups yet'
-        : [
-            DateFormat('d MMM, h:mm a').format(state.lastBackupAt!),
-            if (state.lastBackupSizeBytes != null)
-              formatBackupSize(state.lastBackupSizeBytes!),
-          ].join(' · ');
-    final window = state.autoEnabled
-        ? 'Nightly at ${state.autoTime.format(context)}'
-        : 'Off · back up by hand';
-    final driveAction = connecting
-        ? 'Connecting…'
-        : (state.isConnected ? 'Disconnect' : 'Connect');
+    final me = ref.watch(v3HomeHeaderProvider).viewer.name.trim();
+    final last = state.lastBackupAt;
+    final now = clock.now();
+
+    final caps = V3Text.widgetCaps.copyWith(color: V3Colors.goodText);
+    final card = Container(
+      key: cardKey,
+      padding: const EdgeInsets.all(V3Space.md),
+      decoration: CoveShape.decoration(
+        V3Radius.card,
+        color: V3Colors.paper,
+        smoothing: V3Radius.smoothing,
+      ),
+      child: Semantics(
+        container: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (last != null)
+              Row(
+                children: [
+                  V3Icons.of(
+                    V3IconKey.check,
+                    size: V3Space.md,
+                    color: V3Colors.goodText,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: V3Space.xs),
+                  Flexible(child: Text('BACKED UP', style: caps)),
+                ],
+              ),
+            if (last != null) const SizedBox(height: V3Space.xs),
+            v3SettingsLine(
+              // NO-FRAME (PROPOSED): before the first backup.
+              last == null ? 'No backups yet' : v3BackupWhen(last, now),
+              style: V3Text.rowTitle.copyWith(color: V3Colors.ink),
+            ),
+            const SizedBox(height: V3Space.xxs),
+            Text(
+              state.isConnected
+                  ? "To ${me.isEmpty ? 'your' : "$me's"} Google Drive. "
+                        'Only Cove can read it.'
+                  // NO-FRAME (PROPOSED): Drive not linked yet.
+                  : 'Google Drive is not connected yet.',
+              style: _lineProse,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Widget button({
+      required Key key,
+      required String label,
+      required V3IconKey icon,
+      required VoidCallback? onPressed,
+    }) => V3Button.secondary(
+      key: key,
+      label: label,
+      expand: true,
+      leading: V3Icons.of(
+        icon,
+        size: V3Space.pageMargin,
+        color: V3Colors.ink,
+        excludeFromSemantics: true,
+      ),
+      onPressed: onPressed,
+    );
 
     return V3SettingsPageShell(
       pageKey: pageKey,
       title: 'Backup and restore',
-      line: 'End-to-end encrypted',
+      line: 'Google Drive',
       onSelectNavPlace: onSelectNavPlace,
       children: [
+        card,
+        const SizedBox(height: V3Space.md),
+        v3SwitchRow(
+          key: nightlyKey,
+          title: 'Back up every night',
+          line: 'While your phone charges',
+          on: state.autoEnabled,
+          onTap: busy
+              ? null
+              : () => unawaited(notifier.setAutoEnabled(!state.autoEnabled)),
+        ),
+        const SizedBox(height: V3Space.lg),
+        // Side by side; stacked when the text is large.
+        V3TimeSheetActions(
+          first: button(
+            key: backUpNowKey,
+            label: backingUp ? 'Backing up…' : 'Back up now',
+            icon: V3IconKey.upload,
+            onPressed: busy
+                ? null
+                : () => unawaited(
+                    (onBackUp ?? DriveBackupSection.runBackupFlow)(
+                      context,
+                      ref,
+                    ),
+                  ),
+          ),
+          second: button(
+            key: restoreKey,
+            label: 'Restore',
+            icon: V3IconKey.restore,
+            onPressed: busy
+                ? null
+                : () => unawaited(
+                    (onRestore ?? DriveBackupSection.runRestoreFlow)(context),
+                  ),
+          ),
+        ),
+        v3SettingsFoot(foot),
+        const SizedBox(height: V3Space.lg),
+        // NO-FRAME: the Drive account and the recovery passphrase, which the
+        // frame leaves out; without them nothing can be backed up.
         V3Row(
           key: driveKey,
           title: 'Google Drive',
           subLine: state.isConnected
               ? (state.accountEmail ?? 'Connected')
               : 'Not connected',
-          leadingIcon: _icon(V3IconKey.savings),
           trailing: Text(
-            driveAction,
+            state.activity == DriveBackupActivity.connecting
+                ? 'Connecting…'
+                : (state.isConnected ? 'Disconnect' : 'Connect'),
             style: V3Text.secondary.copyWith(
               fontWeight: FontWeight.w600,
               color: state.isConnected ? V3Colors.graphite : V3Colors.ink,
             ),
           ),
-          semanticLabel: 'Google Drive. $driveAction',
-          excludeSemanticsWhenLabeled: true,
           onTap: busy
               ? null
               : () => unawaited(
@@ -511,55 +788,11 @@ class V3BackupPage extends ConsumerWidget {
           subLine: state.hasPassphrase
               ? 'Set · needed to restore on a new phone'
               : 'Not set',
-          leadingIcon: _icon(V3IconKey.lock),
-          trailing: _chevron(),
-          onTap: busy
-              ? null
-              : () => unawaited(BackupPassphraseSheet.show(context)),
-        ),
-        V3Row(
-          key: lastKey,
-          title: 'Last backup',
-          subLine: last,
-          leadingIcon: _icon(V3IconKey.clock),
-        ),
-        V3Row(
-          key: windowKey,
-          title: 'Backup window',
-          subLine: window,
-          leadingIcon: _icon(V3IconKey.repeat),
-          trailing: _chevron(),
-          onTap: busy
-              ? null
-              : () async {
-                  if (!state.autoEnabled) await notifier.setAutoEnabled(true);
-                  if (!context.mounted) return;
-                  final picked = await showTimePicker(
-                    context: context,
-                    initialTime: state.autoTime,
-                  );
-                  if (picked != null) await notifier.setAutoTime(picked);
-                },
-        ),
-        V3Row(
-          key: restoreKey,
-          title: 'Restore',
-          subLine: 'From an encrypted Drive backup',
-          leadingIcon: _icon(V3IconKey.download),
           trailing: _chevron(),
           showSeparator: false,
           onTap: busy
               ? null
-              : () => unawaited(DriveBackupSection.runRestoreFlow(context)),
-        ),
-        const SizedBox(height: V3Space.lg),
-        V3Button.secondary(
-          key: backUpNowKey,
-          label: backingUp ? 'Backing up…' : 'Back up now',
-          expand: true,
-          onPressed: busy
-              ? null
-              : () => unawaited(DriveBackupSection.runBackupFlow(context, ref)),
+              : () => unawaited(BackupPassphraseSheet.show(context)),
         ),
       ],
     );

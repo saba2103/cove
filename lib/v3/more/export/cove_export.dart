@@ -21,6 +21,26 @@ import '../../income/income_data.dart'
 
 enum ExportRange { thisMonth, thisYear, everything }
 
+/// What goes in (Figma `692:47382`): each kind and the CSV files it writes.
+enum ExportKind {
+  spends([ExportFiles.spends]),
+  bills([ExportFiles.bills, ExportFiles.billPayments]),
+  savings([ExportFiles.savings]),
+  plans([ExportFiles.plans]),
+  papers([ExportFiles.papers]);
+
+  final List<String> files;
+  const ExportKind(this.files);
+}
+
+/// The file an export makes: one CSV, or a zip when more than one file.
+class ExportFile {
+  final String name;
+  final Uint8List bytes;
+  final String mime;
+  const ExportFile(this.name, this.bytes, this.mime);
+}
+
 /// The person stopped the export.
 class ExportCancelledException implements Exception {
   const ExportCancelledException();
@@ -149,11 +169,12 @@ class CoveExportBuilder {
   /// Every CSV file for [range], by file name.
   Future<Map<String, String>> csvFiles(
     ExportRange range, {
+    Set<ExportKind>? kinds,
     void Function(int done, int total)? onStep,
     bool Function()? isCancelled,
   }) async {
     final b = exportBounds(range, now);
-    final steps = <String, Future<String> Function()>{
+    final allSteps = <String, Future<String> Function()>{
       ExportFiles.spends: () => _spends(b),
       ExportFiles.bills: _bills,
       ExportFiles.billPayments: () => _billPayments(b),
@@ -162,6 +183,11 @@ class CoveExportBuilder {
       ExportFiles.todos: () => _todos(b),
       ExportFiles.plans: () => _plans(b),
       ExportFiles.papers: _papers,
+    };
+    final wanted = kinds?.expand((k) => k.files).toSet();
+    final steps = {
+      for (final e in allSteps.entries)
+        if (wanted == null || wanted.contains(e.key)) e.key: e.value,
     };
     final out = <String, String>{};
     var done = 0;
@@ -174,8 +200,8 @@ class CoveExportBuilder {
   }
 
   /// Data rows across every file for [range]; 0 means nothing to export.
-  Future<int> rowCount(ExportRange range) async {
-    final files = await csvFiles(range);
+  Future<int> rowCount(ExportRange range, {Set<ExportKind>? kinds}) async {
+    final files = await csvFiles(range, kinds: kinds);
     return files.values.fold<int>(0, (n, csv) => n + csvRowCount(csv));
   }
 
@@ -223,6 +249,54 @@ class CoveExportBuilder {
     _stopIf(isCancelled);
     onProgress?.call(total, total);
     return zip;
+  }
+
+  /// The file for [kinds] over [range] (`V3.20f`): one kind with one CSV is
+  /// that CSV ("cove-oct-2026.csv"); anything more, or papers with their
+  /// files, is a zip with a README. Null when there is nothing in it.
+  Future<ExportFile?> make(
+    ExportRange range,
+    Set<ExportKind> kinds, {
+    bool includePaperFiles = false,
+    void Function(int done, int total)? onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    final withFiles = includePaperFiles && kinds.contains(ExportKind.papers);
+    final total = kinds.expand((k) => k.files).length + (withFiles ? 1 : 0) + 1;
+    final csv = await csvFiles(
+      range,
+      kinds: kinds,
+      onStep: (d, _) => onProgress?.call(d, total),
+      isCancelled: isCancelled,
+    );
+    final rows = csv.values.fold<int>(0, (n, c) => n + csvRowCount(c));
+    if (rows == 0) return null;
+    final base = exportBaseName(now);
+    if (csv.length == 1 && !withFiles) {
+      _stopIf(isCancelled);
+      onProgress?.call(total, total);
+      return ExportFile(
+        '$base.csv',
+        Uint8List.fromList(utf8.encode(csv.values.single)),
+        'text/csv',
+      );
+    }
+    final entries = <(String, Uint8List)>[
+      (
+        ExportFiles.readme,
+        utf8.encode(readme(range, withPaperFiles: withFiles)),
+      ),
+      for (final e in csv.entries) (e.key, utf8.encode(e.value)),
+    ];
+    if (withFiles) {
+      _stopIf(isCancelled);
+      entries.addAll(await _paperFiles(isCancelled));
+    }
+    _stopIf(isCancelled);
+    final zip = await pack(entries);
+    _stopIf(isCancelled);
+    onProgress?.call(total, total);
+    return ExportFile('$base.zip', zip, 'application/zip');
   }
 
   // --- the tables ------------------------------------------------------------
@@ -604,6 +678,15 @@ Uint8List packZip(List<(String, Uint8List)> entries) {
     archive.addFile(ArchiveFile.bytes(name, bytes));
   }
   return ZipEncoder().encodeBytes(archive);
+}
+
+/// `cove-oct-2026`: the month the file was made.
+String exportBaseName(DateTime now) {
+  const m = [
+    'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+    'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+  ];
+  return 'cove-${m[now.month - 1]}-${now.year}';
 }
 
 /// `cove-export-2026-12-04.zip`.

@@ -13,6 +13,7 @@ import 'package:cove/features/profile/profile_screen.dart';
 import 'package:cove/features/profile/user_profile_controller.dart';
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/more/profile/v3_old_cove_switch.dart';
+import 'package:cove/v3/more/profile/v3_about_page.dart';
 import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_sheets.dart';
@@ -221,7 +222,8 @@ bool _flag(WidgetTester tester, Type on) => ProviderScope.containerOf(
   tester.element(find.byType(on).first),
 ).read(v3ShellProvider);
 
-/// V3.20e: About Cove is in Profile › More settings.
+/// V3.20e: About Cove is in Profile › More settings; V3.20f: the version
+/// tag with the hidden seven taps is on About › What's new.
 Future<void> _tapAbout(WidgetTester tester) async {
   final more = find.byKey(V3ProfilePage.rowKey(V3ProfileRow.moreSettings));
   await tester.ensureVisible(more);
@@ -232,6 +234,10 @@ Future<void> _tapAbout(WidgetTester tester) async {
   await tester.ensureVisible(about);
   await tester.pumpAndSettle();
   await tester.tap(about);
+  await tester.pumpAndSettle();
+  // V3.20f: About shows the way back as a row too (change 56).
+  expect(find.byKey(V3AboutPage.oldCoveKey), findsOneWidget);
+  await tester.tap(find.byKey(V3AboutPage.rowKey(V3AboutRow.whatsNew)));
   await tester.pumpAndSettle();
 }
 
@@ -248,7 +254,7 @@ void main() {
   tearDown(V3ShellFlagNotifier.resetTestState);
 
   group('the switch', () {
-    testWidgets('hidden: no row and no words on Profile or About', (
+    testWidgets('no words on Profile or What\'s new; the tag is hidden', (
       tester,
     ) async {
       await _pumpProfile(tester);

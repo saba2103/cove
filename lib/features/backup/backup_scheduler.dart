@@ -70,6 +70,8 @@ class WorkmanagerBackupScheduler implements BackupScheduler {
       constraints: Constraints(
         networkType: wifiOnly ? NetworkType.unmetered : NetworkType.connected,
         requiresBatteryNotLow: true,
+        // V3.20f: "Back up every night · While your phone charges".
+        requiresCharging: true,
       ),
       existingWorkPolicy: reset ? ExistingPeriodicWorkPolicy.replace : ExistingPeriodicWorkPolicy.keep,
       backoffPolicy: BackoffPolicy.exponential,

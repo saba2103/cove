@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,32 +8,16 @@ import '../../../features/profile/user_profile_controller.dart';
 import '../../../sync/providers/active_home_provider.dart';
 import '../../../sync/providers/cove_sync_providers.dart';
 import '../../documents/documents_providers.dart';
+import '../../documents/paper_share.dart';
 import '../../documents/paper_lock.dart';
 import '../../home/home_headline.dart' show homeClockNowProvider, HomeNowWidgetRef;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
-import '../../time/sheets/time_sheet_widgets.dart'
-    show V3TimeSheetActions, V3TimeSwitch;
+import '../../time/sheets/time_sheet_widgets.dart' show V3TimeSheetActions;
 import '../../widgets/v3_widgets.dart';
+import '../../add/v3_inline_mono_text.dart';
+import '../../pickers/v3_choice_pickers.dart' show V3PickerTallRow;
 import 'cove_export.dart';
-
-/// Hands the zip to the system save sheet, where the person picks the place.
-/// True when it was saved. Tests replace it.
-typedef ExportSaver = Future<bool> Function(String fileName, Uint8List bytes);
-
-Future<bool> saveWithSystemSheet(String fileName, Uint8List bytes) async {
-  final path = await FilePicker.platform.saveFile(
-    fileName: fileName,
-    type: FileType.custom,
-    allowedExtensions: const ['zip'],
-    bytes: bytes,
-  );
-  return path != null;
-}
-
-final v3ExportSaverProvider = Provider<ExportSaver>(
-  (ref) => saveWithSystemSheet,
-);
 
 /// The builder for the active home (tests override the packer through it).
 final v3ExportBuilderProvider = Provider<CoveExportBuilder?>((ref) {
@@ -61,59 +43,109 @@ final v3ExportBuilderProvider = Provider<CoveExportBuilder?>((ref) {
   );
 });
 
-/// The five states of the sheet past the form (`V3.8j` item 4).
-enum ExportStage { form, working, ready, failed, cancelled }
+/// The states of the sheet (`V3.8j`; frames `692:47382`, `692:47418`,
+/// `692:47434`, `692:47448`).
+enum ExportStage { form, working, ready, failed, empty, cancelled }
 
-/// Lines for Export. NO-FRAME: every line here is new; flagged in the report.
+/// Lines for Export, from the frames unless marked.
 abstract final class ExportCopy {
   static const title = 'Export';
-  static const goesIn = 'WHAT GOES IN';
-  static const goesInLine =
-      'Spends, bills and EMIs, income, savings, to-dos, plans, and a list of papers.';
-  static const neverIn = 'NEVER IN IT';
-  static const neverInLine = 'Mood.';
-  static const dates = 'DATES';
+  static const label = 'EXPORT';
+  static const goesIn = 'What goes in?';
+  static const spends = 'Spends';
+  static const bills = 'Bills';
+  static const savings = 'Savings';
+  static const plans = 'Plans';
+  static const papers = 'Papers';
+  static const dates = 'Dates';
+  static const as = 'AS';
+  static const csv = 'CSV';
+  static const papersLine = 'Papers export as a ZIP with their files.';
+  static const export = 'Export';
+  static const ready = 'Your file is ready';
+  static const file = 'File';
+  static const share = 'Share';
+  static const done = 'Done';
+  static const failed = 'Couldn’t make the file';
+  static const failedLine =
+      'Something went wrong on our side. Nothing was shared.';
+  static const tryAgain = 'Try again';
+  static const close = 'Close';
+  static const empty = 'Nothing in these dates';
+  static const emptyLine = 'Pick wider dates, or other things to put in.';
+  static const changeDates = 'Change dates';
+
+  // NO-FRAME: kept from V3.8j.
+  static const filesWarning =
+      'The file is then not encrypted. Anyone who has it can open your papers.';
+  static const working = 'Making the file';
+  static const stop = 'Stop';
+  static const cancelled = 'Stopped. Nothing was saved.';
   static const thisMonth = 'This month';
   static const thisYear = 'This year';
   static const everything = 'Everything';
-  static const files = 'Include the paper files';
-  static const filesWarning =
-      'The file is then not encrypted. Anyone who has it can open your papers.';
-  static const plainLine =
-      'Plain CSV files in a .zip. Cove sends it nowhere; you pick where it goes.';
-  static const nothing = 'Nothing to export for these dates.';
-  static const make = 'Make the file';
-  static const working = 'Making the file';
-  static const stop = 'Stop';
-  static const ready = 'The file is ready.';
-  static const save = 'Save the file';
-  static const saved = 'Saved';
-  static const failed = 'Could not make the file. Nothing was saved.';
-  static const tryAgain = 'Try again';
-  static const cancelled = 'Stopped. Nothing was saved.';
-  static const close = 'Close';
+
+  static String kind(ExportKind k) => switch (k) {
+    ExportKind.spends => spends,
+    ExportKind.bills => bills,
+    ExportKind.savings => savings,
+    ExportKind.plans => plans,
+    ExportKind.papers => papers,
+  };
 }
 
-/// Export (Profile and settings › Your data › Export), a pop-up (V3.14a;
-/// frames `692:47382`, `692:47418`, `692:47434`, `692:47448`; words stay
-/// NO-FRAME as listed on [ExportCopy]): what goes in, what never does,
-/// the dates, the paper files switch behind the phone's lock, and the five
-/// states (nothing to export, working, ready, failed, cancelled).
+const List<String> _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// The Dates row: "1 Dec 2026 to today", "1 Jan 2026 to today", "Everything".
+String exportRangeLine(ExportRange r, DateTime now) => switch (r) {
+  ExportRange.thisMonth => '1 ${_months[now.month - 1]} ${now.year} to today',
+  ExportRange.thisYear => '1 Jan ${now.year} to today',
+  ExportRange.everything => ExportCopy.everything,
+};
+
+/// "cove-oct-2026.csv · 48 KB".
+String exportFileLine(ExportFile f) =>
+    '${f.name} · ${(f.bytes.length / 1024).ceil()} KB';
+
+/// Export (Profile › Your data › Export), a pop-up (V3.14a): what goes in,
+/// the dates, CSV, Export, then ready (Share), failed (Try again) or empty
+/// (Change dates). The file goes to the share sheet as a temporary copy in
+/// the app's own cache, deleted when the share sheet closes; nothing about
+/// it is logged.
 class V3ExportSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_export');
-  static const ValueKey<String> filesKey = ValueKey('v3_export_files');
+  static const ValueKey<String> datesKey = ValueKey('v3_export_dates');
+  static const ValueKey<String> csvKey = ValueKey('v3_export_csv');
   static const ValueKey<String> makeKey = ValueKey('v3_export_make');
   static const ValueKey<String> stopKey = ValueKey('v3_export_stop');
-  static const ValueKey<String> saveKey = ValueKey('v3_export_save');
+  static const ValueKey<String> shareKey = ValueKey('v3_export_share');
+  static const ValueKey<String> closeKey = ValueKey('v3_export_close');
+  static const ValueKey<String> fileKey = ValueKey('v3_export_file');
   static const ValueKey<String> progressKey = ValueKey('v3_export_progress');
+  static ValueKey<String> kindKey(ExportKind k) =>
+      ValueKey('v3_export_kind_${k.name}');
   static ValueKey<String> rangeKey(ExportRange r) =>
       ValueKey('v3_export_range_${r.name}');
 
-  /// The toast host of the page that opened the sheet (the sheet's route
-  /// may sit above it).
+  /// Papers: picking it opens the phone's lock for the files.
+  static final ValueKey<String> filesKey = kindKey(ExportKind.papers);
+
+  /// The toast host of the page that opened the sheet.
   final V3ToastHostState? toasts;
 
-  const V3ExportSheet({super.key, this.toasts});
+  /// Opens in this state (goldens).
+  final ExportStage? initialStage;
+  final ExportFile? initialFile;
+
+  const V3ExportSheet({
+    super.key,
+    this.toasts,
+    this.initialStage,
+    this.initialFile,
+  });
 
   static Future<void> show(BuildContext context) {
     final toasts = V3ToastHost.maybeOf(context);
@@ -130,13 +162,16 @@ class V3ExportSheet extends ConsumerStatefulWidget {
 
 class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   ExportRange _range = ExportRange.thisMonth;
-  bool _files = false;
-  ExportStage _stage = ExportStage.form;
-  int? _rows;
+  final Set<ExportKind> _kinds = {
+    ExportKind.spends,
+    ExportKind.bills,
+    ExportKind.savings,
+  };
+  late ExportStage _stage = widget.initialStage ?? ExportStage.form;
   int _done = 0;
   int _total = 1;
   bool _cancel = false;
-  Uint8List? _zip;
+  late ExportFile? _file = widget.initialFile;
   late final PaperLockController _lock;
 
   /// True when this sheet opened the phone's lock (for the paper files).
@@ -146,13 +181,13 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   void initState() {
     super.initState();
     _lock = ref.read(paperLockProvider.notifier);
-    unawaited(_count());
   }
 
   @override
   void dispose() {
     // Closing (the dim, back) stops a file being made.
     _cancel = true;
+    _file = null;
     // V3.8l item 6: an unlock made here for the paper files ends with the
     // sheet, so Documents asks again (as leaving Documents does).
     if (_unlockedHere) {
@@ -163,53 +198,77 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
     super.dispose();
   }
 
-  Future<void> _count() async {
-    final builder = ref.read(v3ExportBuilderProvider);
-    final range = _range;
-    int rows;
-    try {
-      rows = builder == null ? 0 : await builder.rowCount(range);
-    } catch (_) {
-      rows = 0;
-    }
-    if (mounted && range == _range) setState(() => _rows = rows);
-  }
+  bool get _filesOn =>
+      _kinds.contains(ExportKind.papers) &&
+      ref.read(paperLockProvider) == PaperLockState.unlocked;
 
-  void _pickRange(ExportRange r) {
-    if (r == _range) return;
-    setState(() {
-      _range = r;
-      _rows = null;
-    });
-    unawaited(_count());
-  }
-
-  Future<void> _toggleFiles() async {
-    if (_files) {
-      setState(() => _files = false);
+  Future<void> _toggle(ExportKind k) async {
+    if (_kinds.contains(k)) {
+      setState(() => _kinds.remove(k));
       return;
     }
-    final wasUnlocked = ref.read(paperLockProvider) == PaperLockState.unlocked;
-    final ok = await _lock.unlock();
-    if (ok && !wasUnlocked) _unlockedHere = true;
-    if (mounted && ok) setState(() => _files = true);
+    if (k == ExportKind.papers) {
+      final lock = ref.read(paperLockProvider);
+      // Papers' files need the phone's lock; where there is none (web, or no
+      // screen lock) only the list of papers goes in.
+      if (lock == PaperLockState.locked) {
+        final ok = await _lock.unlock();
+        if (!ok) return;
+        _unlockedHere = true;
+      }
+    }
+    if (mounted) setState(() => _kinds.add(k));
+  }
+
+  Future<void> _pickRange() async {
+    final now = ref.homeNow();
+    final r = await V3Picker.show<ExportRange>(
+      context,
+      builder: (c) => V3Picker(
+        // NO-FRAME: the frame shows only the Dates row.
+        label: ExportCopy.dates,
+        chooser: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final e in ExportRange.values)
+              V3PickerTallRow(
+                key: V3ExportSheet.rangeKey(e),
+                name: switch (e) {
+                  ExportRange.thisMonth => ExportCopy.thisMonth,
+                  ExportRange.thisYear => ExportCopy.thisYear,
+                  ExportRange.everything => ExportCopy.everything,
+                },
+                right: e == ExportRange.everything
+                    ? null
+                    : exportRangeLine(e, now),
+                semantics: exportRangeLine(e, now),
+                picked: e == _range,
+                first: e == ExportRange.values.first,
+                onTap: () => Navigator.of(c).pop(V3Picked<ExportRange>(e)),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (r != null && mounted) setState(() => _range = r.value);
   }
 
   Future<void> _make() async {
     final builder = ref.read(v3ExportBuilderProvider);
-    if (builder == null) return;
-    final withFiles =
-        _files && ref.read(paperLockProvider) == PaperLockState.unlocked;
+    if (builder == null || _kinds.isEmpty) return;
+    final withFiles = _filesOn;
     setState(() {
       _stage = ExportStage.working;
       _cancel = false;
       _done = 0;
       _total = 1;
-      _zip = null;
+      _file = null;
     });
     try {
-      final zip = await builder.build(
+      final file = await builder.make(
         _range,
+        Set.of(_kinds),
         includePaperFiles: withFiles,
         isCancelled: () => _cancel,
         onProgress: (d, t) {
@@ -222,53 +281,121 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       );
       if (!mounted) return;
       setState(() {
-        _zip = zip;
-        _stage = _cancel ? ExportStage.cancelled : ExportStage.ready;
+        _file = file;
+        _stage = _cancel
+            ? ExportStage.cancelled
+            : (file == null ? ExportStage.empty : ExportStage.ready);
       });
     } on ExportCancelledException {
       if (mounted) setState(() => _stage = ExportStage.cancelled);
+    } catch (_) {
+      // Nothing about the file or the records reaches a log.
+      if (mounted) setState(() => _stage = ExportStage.failed);
+    }
+  }
+
+  Future<void> _share() async {
+    final f = _file;
+    if (f == null) return;
+    try {
+      await ref
+          .read(v3PaperShareProvider)
+          .share([
+            PaperShareFile(f.bytes, name: f.name, mime: f.mime),
+          ], title: f.name);
     } catch (_) {
       if (mounted) setState(() => _stage = ExportStage.failed);
     }
   }
 
-  Future<void> _save() async {
-    final zip = _zip;
-    if (zip == null) return;
-    final now = ref.homeNow();
-    bool saved;
-    try {
-      saved = await ref.read(v3ExportSaverProvider)(exportFileName(now), zip);
-    } catch (_) {
-      saved = false;
-    }
-    if (!mounted || !saved) return;
-    final toasts = widget.toasts ?? V3ToastHost.maybeOf(context);
-    Navigator.of(context).pop();
-    toasts?.show(CoveToastEntry(message: ExportCopy.saved));
-  }
+  void _close() => Navigator.of(context).pop();
 
   @override
   Widget build(BuildContext context) {
-    final lock = ref.watch(paperLockProvider);
     final caps = V3Text.widgetCaps.copyWith(color: V3Colors.graphite);
-    final body = V3Text.secondary.copyWith(color: V3Colors.ink);
-    final quiet = V3Text.small.copyWith(color: V3Colors.graphite);
-    final busy = _stage == ExportStage.working;
+    final quiet = V3Text.secondary.copyWith(color: V3Colors.graphite);
 
-    Widget label(String text) => Padding(
-      padding: const EdgeInsets.only(top: V3Space.lg, bottom: V3Space.sm),
-      child: Semantics(header: true, child: Text(text, style: caps)),
+    Widget heading(String text, {String? line}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(ExportCopy.label, style: caps),
+        const SizedBox(height: V3Space.xs),
+        Semantics(
+          header: true,
+          child: Text(
+            text,
+            style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
+          ),
+        ),
+        if (line != null) ...[
+          const SizedBox(height: V3Space.xs),
+          Text(line, style: quiet),
+        ],
+      ],
     );
 
-    final rangeLabels = {
-      ExportRange.thisMonth: ExportCopy.thisMonth,
-      ExportRange.thisYear: ExportCopy.thisYear,
-      ExportRange.everything: ExportCopy.everything,
+    final List<Widget> children = switch (_stage) {
+      ExportStage.form => _form(heading, caps, quiet),
+      ExportStage.working => _working(heading),
+      ExportStage.ready => [
+        heading(ExportCopy.ready),
+        const SizedBox(height: V3Space.sm),
+        V3Row(
+          key: V3ExportSheet.fileKey,
+          title: ExportCopy.file,
+          trailing: V3InlineMonoText(
+            text: _file == null ? '' : exportFileLine(_file!),
+            textAlign: TextAlign.end,
+            proseStyle: quiet,
+            monoStyle: V3Text.monoRow.copyWith(
+              fontWeight: FontWeight.w400,
+              color: V3Colors.graphite,
+            ),
+          ),
+          semanticLabel:
+              '${ExportCopy.file}, ${_file == null ? '' : exportFileLine(_file!)}',
+          excludeSemanticsWhenLabeled: true,
+        ),
+        const SizedBox(height: V3Space.pageMargin),
+        _two(
+          ExportCopy.share,
+          V3ExportSheet.shareKey,
+          () => unawaited(_share()),
+          ExportCopy.done,
+        ),
+      ],
+      ExportStage.failed => [
+        heading(ExportCopy.failed, line: ExportCopy.failedLine),
+        const SizedBox(height: V3Space.pageMargin),
+        _two(
+          ExportCopy.tryAgain,
+          V3ExportSheet.makeKey,
+          () => unawaited(_make()),
+          ExportCopy.close,
+        ),
+      ],
+      ExportStage.empty => [
+        heading(ExportCopy.empty, line: ExportCopy.emptyLine),
+        const SizedBox(height: V3Space.pageMargin),
+        _two(
+          ExportCopy.changeDates,
+          V3ExportSheet.datesKey,
+          () => setState(() => _stage = ExportStage.form),
+          ExportCopy.close,
+        ),
+      ],
+      ExportStage.cancelled => [
+        heading(ExportCopy.cancelled),
+        const SizedBox(height: V3Space.pageMargin),
+        _two(
+          ExportCopy.export,
+          V3ExportSheet.makeKey,
+          () => unawaited(_make()),
+          ExportCopy.close,
+        ),
+      ],
     };
-
-    final showFiles = lock != PaperLockState.web;
-    final filesOn = _files && lock == PaperLockState.unlocked;
 
     return V3Popup(
       key: V3ExportSheet.sheetKey,
@@ -276,151 +403,149 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              ExportCopy.title,
-              style: V3Text.sheetTitle.copyWith(color: V3Colors.ink),
-            ),
-          ),
-          label(ExportCopy.goesIn),
-          Text(ExportCopy.goesInLine, style: body),
-          label(ExportCopy.neverIn),
-          Text(ExportCopy.neverInLine, style: body),
-          label(ExportCopy.dates),
-          Wrap(
-            spacing: V3Space.sm,
-            runSpacing: V3Space.sm,
-            children: [
-              for (final e in rangeLabels.entries)
-                V3Chip(
-                  key: V3ExportSheet.rangeKey(e.key),
-                  label: e.value,
-                  selected: _range == e.key,
-                  onSelected: busy ? null : (_) => _pickRange(e.key),
-                ),
-            ],
-          ),
-          if (showFiles) ...[
-            const SizedBox(height: V3Space.md),
-            V3Row(
-              key: V3ExportSheet.filesKey,
-              title: ExportCopy.files,
-              subLine: lock == PaperLockState.noScreenLock
-                  ? PaperLockCopy.noScreenLock
-                  : PaperLockCopy.reason,
-              trailing: V3TimeSwitch(on: filesOn),
-              showSeparator: false,
-              semanticLabel: '${ExportCopy.files}, ${filesOn ? 'on' : 'off'}',
-              excludeSemanticsWhenLabeled: true,
-              onTap: busy || lock == PaperLockState.noScreenLock
-                  ? null
-                  : () => unawaited(_toggleFiles()),
-            ),
-            if (filesOn)
-              Text(
-                ExportCopy.filesWarning,
-                style: quiet.copyWith(color: V3Colors.burnt),
-              ),
-          ],
-          const SizedBox(height: V3Space.md),
-          Text(ExportCopy.plainLine, style: quiet),
-          const SizedBox(height: V3Space.pageMargin),
-          ..._stagePart(body),
-        ],
+        children: children,
       ),
     );
   }
 
-  List<Widget> _stagePart(TextStyle body) {
-    final mono = V3Text.monoSmall.copyWith(color: V3Colors.ink);
-    switch (_stage) {
-      case ExportStage.working:
-        return [
-          Semantics(
-            liveRegion: true,
-            label: '${ExportCopy.working}, $_done of $_total',
-            excludeSemantics: true,
-            child: Text.rich(
-              key: V3ExportSheet.progressKey,
-              TextSpan(
-                style: body,
-                children: [
-                  const TextSpan(text: '${ExportCopy.working} · '),
-                  TextSpan(text: '$_done', style: mono),
-                  const TextSpan(text: ' of '),
-                  TextSpan(text: '$_total', style: mono),
-                ],
+  Widget _two(String yes, Key yesKey, VoidCallback onYes, String no) =>
+      V3TimeSheetActions(
+        first: V3Button.primary(
+          key: yesKey,
+          label: yes,
+          size: V3ButtonSize.compact,
+          expand: true,
+          onPressed: onYes,
+        ),
+        second: V3Button.secondary(
+          key: V3ExportSheet.closeKey,
+          label: no,
+          size: V3ButtonSize.compact,
+          expand: true,
+          onPressed: _close,
+        ),
+      );
+
+  List<Widget> _form(
+    Widget Function(String, {String? line}) heading,
+    TextStyle caps,
+    TextStyle quiet,
+  ) {
+    final now = ref.watch(homeClockNowProvider);
+    final lock = ref.watch(paperLockProvider);
+    final filesOn =
+        _kinds.contains(ExportKind.papers) && lock == PaperLockState.unlocked;
+    final range = exportRangeLine(_range, now);
+    return [
+      heading(ExportCopy.goesIn),
+      const SizedBox(height: V3Space.md),
+      Wrap(
+        spacing: V3Space.sm,
+        runSpacing: V3Space.sm,
+        children: [
+          for (final k in ExportKind.values)
+            V3Chip(
+              key: V3ExportSheet.kindKey(k),
+              label: ExportCopy.kind(k),
+              selected: _kinds.contains(k),
+              onSelected: (_) => unawaited(_toggle(k)),
+            ),
+        ],
+      ),
+      const SizedBox(height: V3Space.sm),
+      V3Row(
+        key: V3ExportSheet.datesKey,
+        title: ExportCopy.dates,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: V3InlineMonoText(
+                text: range,
+                textAlign: TextAlign.end,
+                proseStyle: quiet,
+                monoStyle: V3Text.monoRow.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: V3Colors.graphite,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: V3Space.md),
-          V3Button.secondary(
-            key: V3ExportSheet.stopKey,
-            label: ExportCopy.stop,
-            size: V3ButtonSize.compact,
-            expand: true,
-            onPressed: () => setState(() => _cancel = true),
-          ),
-        ];
-      case ExportStage.ready:
-        final kb = ((_zip?.length ?? 0) / 1024).ceil();
-        return [
-          Text.rich(
-            TextSpan(
-              style: body,
-              children: [
-                const TextSpan(text: '${ExportCopy.ready} '),
-                TextSpan(text: '$kb', style: mono),
-                const TextSpan(text: ' KB.'),
-              ],
+            V3Icons.of(
+              V3IconKey.chevronRight,
+              size: V3Size.chevron,
+              color: V3Colors.graphite,
+              excludeFromSemantics: true,
             ),
-          ),
-          const SizedBox(height: V3Space.md),
-          V3Button.primary(
-            key: V3ExportSheet.saveKey,
-            label: ExportCopy.save,
-            size: V3ButtonSize.compact,
-            expand: true,
-            onPressed: () => unawaited(_save()),
-          ),
-        ];
-      case ExportStage.failed:
-      case ExportStage.cancelled:
-        return [
-          Text(
-            _stage == ExportStage.failed
-                ? ExportCopy.failed
-                : ExportCopy.cancelled,
-            style: body,
-          ),
-          const SizedBox(height: V3Space.md),
-          _makeButton(
-            _stage == ExportStage.failed
-                ? ExportCopy.tryAgain
-                : ExportCopy.make,
-          ),
-        ];
-      case ExportStage.form:
-        final nothing = _rows == 0;
-        return [
-          if (nothing) ...[
-            Text(ExportCopy.nothing, style: body),
-            const SizedBox(height: V3Space.md),
           ],
-          V3TimeSheetActions(
-            first: _makeButton(ExportCopy.make, enabled: (_rows ?? 0) > 0),
-          ),
-        ];
-    }
+        ),
+        semanticLabel: '${ExportCopy.dates}, $range',
+        excludeSemanticsWhenLabeled: true,
+        onTap: () => unawaited(_pickRange()),
+      ),
+      const SizedBox(height: V3Space.md),
+      Text(ExportCopy.as, style: caps),
+      const SizedBox(height: V3Space.sm),
+      // PDF is in the frame; Cove has no PDF writer yet, so only CSV shows.
+      Align(
+        alignment: Alignment.centerLeft,
+        child: V3Chip(
+          key: V3ExportSheet.csvKey,
+          label: ExportCopy.csv,
+          selected: true,
+          onSelected: (_) {},
+        ),
+      ),
+      const SizedBox(height: V3Space.sm),
+      Text(ExportCopy.papersLine, style: quiet),
+      if (filesOn) ...[
+        const SizedBox(height: V3Space.xs),
+        Text(
+          ExportCopy.filesWarning,
+          style: V3Text.small.copyWith(color: V3Colors.burnt),
+        ),
+      ],
+      const SizedBox(height: V3Space.pageMargin),
+      V3Button.primary(
+        key: V3ExportSheet.makeKey,
+        label: ExportCopy.export,
+        size: V3ButtonSize.compact,
+        expand: true,
+        onPressed: _kinds.isEmpty ? null : () => unawaited(_make()),
+      ),
+    ];
   }
 
-  Widget _makeButton(String text, {bool enabled = true}) => V3Button.primary(
-    key: V3ExportSheet.makeKey,
-    label: text,
-    size: V3ButtonSize.compact,
-    expand: true,
-    onPressed: enabled ? () => unawaited(_make()) : null,
-  );
+  List<Widget> _working(Widget Function(String, {String? line}) heading) {
+    final body = V3Text.secondary.copyWith(color: V3Colors.ink);
+    final mono = V3Text.monoSmall.copyWith(color: V3Colors.ink);
+    return [
+      heading(ExportCopy.goesIn),
+      const SizedBox(height: V3Space.md),
+      Semantics(
+        liveRegion: true,
+        label: '${ExportCopy.working}, $_done of $_total',
+        excludeSemantics: true,
+        child: Text.rich(
+          key: V3ExportSheet.progressKey,
+          TextSpan(
+            style: body,
+            children: [
+              const TextSpan(text: '${ExportCopy.working} · '),
+              TextSpan(text: '$_done', style: mono),
+              const TextSpan(text: ' of '),
+              TextSpan(text: '$_total', style: mono),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: V3Space.md),
+      V3Button.secondary(
+        key: V3ExportSheet.stopKey,
+        label: ExportCopy.stop,
+        size: V3ButtonSize.compact,
+        expand: true,
+        onPressed: () => setState(() => _cancel = true),
+      ),
+    ];
+  }
 }

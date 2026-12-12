@@ -25,6 +25,7 @@ import 'notification_batcher.dart';
 import 'notification_copy.dart';
 import 'notification_models.dart';
 import 'quiet_hours.dart';
+import 'reminder_switches.dart';
 
 /// Reason logged when the §4 fallback notification is shown (`design/specs/15-notifications.md` §4).
 enum FallbackReason {
@@ -630,6 +631,20 @@ class NotificationPipeline {
         ((copy.eventId.isNotEmpty ? copy.eventId.hashCode : copy.title.hashCode) &
             0x7fffffff);
 
+    // V3.20f: the Routines, Documents, Bills and Plans switches, and "Nothing
+    // buzzes in quiet hours, except a bill due that day." A held-back
+    // reminder also loses any copy scheduled before the switch went off.
+    final switches = await ReminderSwitches.load(sharedPreferences);
+    final quiet = await QuietHours.load(sharedPreferences);
+    final quietNow = quiet.isQuietAt(scheduledAt) &&
+        copy.eventType != ReminderSwitches.billDueTodayEvent;
+    if (!switches.allows(copy.eventType) || quietNow) {
+      try {
+        await sink.cancel(id: notificationId, tag: tag);
+      } catch (_) {}
+      return null;
+    }
+
     final tapPayload = CoveNotificationPayload(
       homeId: copy.homeId,
       module: copy.groupKey,
@@ -695,14 +710,17 @@ class NotificationPipeline {
     final module = (data['module'] as String?) != null
         ? NotificationModule.fromString(data['module'] as String)
         : CoveNotificationPayload.moduleForEventType(eventType);
+    // V3.20f: "Asks from <name> always come through": no area switch and
+    // no quiet hours hold back an ask or its answer.
+    final isAsk = isAlwaysThroughEventType(eventType);
     final prefs = await _readNotificationPreferences();
-    if (prefs.isMuted(module)) {
+    if (!isAsk && prefs.isMuted(module)) {
       return const PipelineResult(kind: PipelineOutcomeKind.muted);
     }
 
     // Quiet hours (`V3.8i`): a silent wake, like a muted module.
     final quiet = await QuietHours.load(sharedPreferences);
-    if (quiet.isQuietAt(clock.now())) {
+    if (!isAsk && quiet.isQuietAt(clock.now())) {
       return const PipelineResult(kind: PipelineOutcomeKind.muted);
     }
 
@@ -765,7 +783,8 @@ class NotificationPipeline {
 
     // Check mute preferences again in case composeNotification resolved a more specific groupKey.
     final prefs = await _readNotificationPreferences();
-    if (prefs.isMuted(copy.groupKey)) {
+    if (!isAlwaysThroughEventType(copy.eventType) &&
+        prefs.isMuted(copy.groupKey)) {
       return const PipelineResult(kind: PipelineOutcomeKind.muted);
     }
 

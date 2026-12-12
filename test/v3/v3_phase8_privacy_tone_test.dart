@@ -883,8 +883,10 @@ void main() {
       ).readAsStringSync();
       expect(
         sheet,
+        // V3.20f: picking Papers is what asks for the files.
         contains(
-          '_files && ref.read(paperLockProvider) == PaperLockState.unlocked',
+          '_kinds.contains(ExportKind.papers) &&\n'
+          '      ref.read(paperLockProvider) == PaperLockState.unlocked',
         ),
       );
     });

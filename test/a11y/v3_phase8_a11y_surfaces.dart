@@ -338,7 +338,8 @@ class _ExportBuilder extends CoveExportBuilder {
         now: _exportNow,
       );
   @override
-  Future<int> rowCount(ExportRange range) async => rows;
+  Future<int> rowCount(ExportRange range, {Set<ExportKind>? kinds}) async =>
+      rows;
   @override
   Future<Uint8List> build(
     ExportRange range, {

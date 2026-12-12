@@ -1,4 +1,6 @@
 import 'package:clock/clock.dart';
+import 'package:cove/core/widgets/cove_sync_tick.dart';
+import 'package:cove/features/activity/activity_models.dart';
 import 'package:cove/features/backup/drive_backup_controller.dart';
 import 'package:cove/features/notifications/notification_controller.dart';
 import 'package:cove/features/notifications/notification_models.dart';
@@ -9,6 +11,8 @@ import 'package:cove/sync/providers/active_home_provider.dart';
 import 'package:cove/v3/home/v3_home_data.dart';
 import 'package:cove/v3/more/more_page_providers.dart';
 import 'package:cove/v3/more/profile/v3_profile_page.dart';
+import 'package:cove/v3/more/profile/v3_about_page.dart';
+import 'package:cove/v3/more/profile/v3_activity_page.dart';
 import 'package:cove/v3/more/profile/v3_more_settings_page.dart';
 import 'package:cove/v3/more/profile/v3_profile_pages.dart';
 import 'package:cove/v3/more/profile/v3_profile_sheets.dart';
@@ -39,8 +43,11 @@ class ProfileTestNotifPrefs extends NotificationPreferencesNotifier {
   NotificationPreferences build() => initial;
 
   @override
-  Future<void> toggleModule(NotificationModule module) async {
-    final muted = !state.isMuted(module);
+  Future<void> toggleModule(NotificationModule module) =>
+      setModuleMuted(module, !state.isMuted(module));
+
+  @override
+  Future<void> setModuleMuted(NotificationModule module, bool muted) async {
     state = switch (module) {
       NotificationModule.lists => state.copyWith(muteLists: muted),
       NotificationModule.expenses => state.copyWith(muteExpenses: muted),
@@ -111,6 +118,7 @@ List<Override> profileOverrides({
     accountEmail: 'saba@example.com',
     hasPassphrase: true,
   ),
+  DriveBackupController Function()? backupController,
 }) => [
   v3HomeHeaderProvider.overrideWithValue(
     V3HomeHeaderData(
@@ -133,9 +141,69 @@ List<Override> profileOverrides({
     () => ProfileTestNotifPrefs(notif),
   ),
   currencyPreferenceProvider.overrideWith(_Inr.new),
-  driveBackupProvider.overrideWith(() => ProfileTestBackup(backup)),
+  driveBackupProvider.overrideWith(
+    backupController ?? () => ProfileTestBackup(backup),
+  ),
   v3MoreShowUnshippedProvider.overrideWithValue(showUnshipped),
   if (user != null) userProfileProvider.overrideWith(user),
+];
+
+FormattedActivityItem _act(
+  String id,
+  DateTime at,
+  String actor,
+  String type,
+  Map<String, dynamic> payload, {
+  String action = '',
+}) => FormattedActivityItem(
+  id: id,
+  homeId: 'home_profile',
+  actorId: actor == 'You' ? 'user_saba' : 'user_ancy',
+  actorName: actor,
+  actionText: action,
+  eventType: type,
+  module: ActivityModule.all,
+  icon: Icons.circle,
+  timestamp: at,
+  timeAgo: '',
+  syncStatus: CoveSyncStatus.syncedToPartner,
+  isPrivate: false,
+  isLocalActor: actor == 'You',
+  rawPayload: payload,
+);
+
+/// Activity as the frame (692:47105) shows it, on the frame's day.
+List<FormattedActivityItem> profileActivityFixture() => [
+  _act('a1', DateTime(2026, 10, 21, 10, 28), 'Ancy', 'expense_logged', {
+    'title': 'Toit',
+    'category': 'Eating out',
+    'amount': 2491,
+    'currency': 'INR',
+  }),
+  _act(
+    'a2',
+    DateTime(2026, 10, 21, 9, 12),
+    'You',
+    'commitment_payment_updated',
+    {},
+    action: 'ticked Rent paid',
+  ),
+  _act(
+    'a3',
+    DateTime(2026, 10, 21, 8, 40),
+    'Ancy',
+    'calendar_event_updated',
+    {},
+    action: 'moved Movie night',
+  ),
+  _act(
+    'a4',
+    DateTime(2026, 10, 20, 18, 5),
+    'You',
+    'expense_logged',
+    {'title': 'Car service', 'category': 'Fuel', 'amount': 4200},
+  ),
+  _act('a5', DateTime(2026, 10, 20, 11), 'Ancy', 'device_paired', {}),
 ];
 
 /// A birthday for the Edit profile goldens (placeholder, 14 Mar).
@@ -170,7 +238,18 @@ void main() {
         notif: const NotificationPreferences(muteCalendar: true),
       ),
     ),
-    'v3_profile_backup': (const V3BackupPage(), profileOverrides),
+    'v3_profile_backup': (
+      const V3BackupPage(),
+      () => profileOverrides(
+        backup: DriveBackupState(
+          isLoaded: true,
+          isConnected: true,
+          accountEmail: 'saba@example.com',
+          hasPassphrase: true,
+          lastBackupAt: DateTime(2026, 10, 21, 2, 14),
+        ),
+      ),
+    ),
     // 692:13442 (V3.20e), with and without a partner.
     'v3_profile_edit': (
       const V3EditProfileSheet(
@@ -186,8 +265,30 @@ void main() {
       ),
       () => profileOverrides(partner: null, user: ProfileTestUser.new),
     ),
-    // NO-FRAME until V3.20f: the rows V3.20e moved off Profile.
+    // V3.20f: More settings 692:47062, Activity 692:47105, About 692:47332,
+    // Reminders 692:47195, Notifications 692:47252, Backup 692:47298.
     'v3_more_settings': (const V3MoreSettingsPage(), profileOverrides),
+    'v3_activity': (
+      const V3ActivityPage(),
+      () => [
+        ...profileOverrides(),
+        v3ActivityItemsProvider.overrideWith(
+          (ref) => Stream.value(profileActivityFixture()),
+        ),
+      ],
+    ),
+    'v3_activity_empty': (
+      const V3ActivityPage(),
+      () => [
+        ...profileOverrides(),
+        v3ActivityItemsProvider.overrideWith(
+          (ref) => Stream.value(const <FormattedActivityItem>[]),
+        ),
+      ],
+    ),
+    'v3_about': (const V3AboutPage(), profileOverrides),
+    // NO-FRAME: Terms and privacy policy.
+    'v3_terms': (const V3TermsPage(), profileOverrides),
   };
   // The whole page in one image, to set beside the frame (rule 10).
   testWidgets('v3_profile_full', (tester) async {

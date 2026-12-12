@@ -11,6 +11,7 @@ import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/sync/key_management/home_key_store.dart';
 import 'package:cove/v3/documents/paper_file_store.dart';
 import 'package:cove/v3/documents/paper_lock.dart';
+import 'package:cove/v3/documents/paper_share.dart';
 import 'package:cove/v3/home/home_headline.dart' show homeClockNowProvider;
 import 'package:cove/v3/more/export/cove_export.dart';
 import 'package:cove/v3/more/export/v3_export_sheet.dart';
@@ -678,8 +679,8 @@ void main() {
     );
   });
 
-  group('the sheet: five states and the lock', () {
-    Future<_Fake> pumpSheet(
+  group('the sheet: the four frame states and the lock (V3.20f)', () {
+    Future<(_Fake, _Share)> pumpSheet(
       WidgetTester tester, {
       int rows = 12,
       bool lockPasses = true,
@@ -687,6 +688,7 @@ void main() {
     }) async {
       await loadV3GoldenAssets(tester);
       final fake = _Fake(rows);
+      final share = _Share();
       final lock = _Lock(lockPasses);
       await tester.binding.setSurfaceSize(const Size(393, 1000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -694,10 +696,7 @@ void main() {
         ProviderScope(
           overrides: [
             v3ExportBuilderProvider.overrideWithValue(fake),
-            v3ExportSaverProvider.overrideWithValue((name, bytes) async {
-              fake.saved = (name, bytes);
-              return true;
-            }),
+            v3PaperShareProvider.overrideWithValue(share),
             deviceLockProvider.overrideWithValue(lock),
             paperLockIsWebProvider.overrideWithValue(web),
             homeClockNowProvider.overrideWithValue(_now),
@@ -722,7 +721,7 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      return fake;
+      return (fake, share);
     }
 
     Future<void> tapKey(WidgetTester tester, Key key) async {
@@ -734,25 +733,67 @@ void main() {
     V3Button button(WidgetTester tester, Key key) =>
         tester.widget<V3Button>(find.byKey(key));
 
-    testWidgets('says what goes in and what never does', (tester) async {
+    testWidgets('what goes in: five kinds, dates, as CSV, Export', (
+      tester,
+    ) async {
       await pumpSheet(tester);
       // V3.14a: a centred pop-up, not a bottom sheet.
       expect(find.byType(V3Popup), findsOneWidget);
       expect(find.byType(V3Sheet), findsNothing);
-      expect(find.text(ExportCopy.goesInLine), findsOneWidget);
-      expect(find.text(ExportCopy.neverInLine), findsOneWidget);
-      expect(find.text(ExportCopy.files), findsOneWidget);
+      expect(find.text(ExportCopy.label), findsOneWidget);
+      expect(find.text(ExportCopy.goesIn), findsOneWidget);
+      for (final k in ExportKind.values) {
+        expect(find.byKey(V3ExportSheet.kindKey(k)), findsOneWidget);
+      }
+      expect(
+        find.textContaining('1 Dec 2026 to today', findRichText: true),
+        findsOneWidget,
+      );
+      expect(find.text(ExportCopy.as), findsOneWidget);
+      expect(find.byKey(V3ExportSheet.csvKey), findsOneWidget);
+      expect(find.text('PDF'), findsNothing);
+      expect(find.text(ExportCopy.papersLine), findsOneWidget);
+      expect(button(tester, V3ExportSheet.makeKey).label, ExportCopy.export);
       expect(button(tester, V3ExportSheet.makeKey).onPressed, isNotNull);
     });
 
-    testWidgets('nothing to export', (tester) async {
-      await pumpSheet(tester, rows: 0);
-      expect(find.text(ExportCopy.nothing), findsOneWidget);
+    testWidgets('the default kinds reach the builder; none turns Export off', (
+      tester,
+    ) async {
+      final (fake, _) = await pumpSheet(tester);
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(fake.lastKinds, {
+        ExportKind.spends,
+        ExportKind.bills,
+        ExportKind.savings,
+      });
+    });
+
+    testWidgets('no kind picked: Export is off', (tester) async {
+      await pumpSheet(tester);
+      for (final k in [
+        ExportKind.spends,
+        ExportKind.bills,
+        ExportKind.savings,
+      ]) {
+        await tapKey(tester, V3ExportSheet.kindKey(k));
+      }
       expect(button(tester, V3ExportSheet.makeKey).onPressed, isNull);
     });
 
+    testWidgets('empty: Nothing in these dates, then Change dates', (
+      tester,
+    ) async {
+      await pumpSheet(tester, rows: 0);
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(find.text(ExportCopy.empty), findsOneWidget);
+      expect(find.text(ExportCopy.emptyLine), findsOneWidget);
+      await tapKey(tester, V3ExportSheet.datesKey);
+      expect(find.text(ExportCopy.goesIn), findsOneWidget);
+    });
+
     testWidgets('working, then cancelled', (tester) async {
-      final fake = await pumpSheet(tester);
+      final (fake, share) = await pumpSheet(tester);
       fake.gate = Completer<void>();
       await tapKey(tester, V3ExportSheet.makeKey);
       expect(find.byKey(V3ExportSheet.progressKey), findsOneWidget);
@@ -760,23 +801,22 @@ void main() {
       fake.gate!.complete();
       await tester.pumpAndSettle();
       expect(find.text(ExportCopy.cancelled), findsOneWidget);
-      expect(fake.saved, isNull);
+      expect(share.shared, isNull);
     });
 
-    testWidgets('ready, then the save sheet; closes with a toast', (
-      tester,
-    ) async {
-      final fake = await pumpSheet(tester);
+    testWidgets('ready: the file and its size, then Share', (tester) async {
+      final (_, share) = await pumpSheet(tester);
       await tapKey(tester, V3ExportSheet.makeKey);
+      expect(find.text(ExportCopy.ready), findsOneWidget);
       expect(
-        find.textContaining(ExportCopy.ready, findRichText: true),
+        find.textContaining('cove-dec-2026.csv · 2 KB', findRichText: true),
         findsOneWidget,
       );
-      await tapKey(tester, V3ExportSheet.saveKey);
-      expect(fake.saved!.$1, 'cove-export-2026-12-04.zip');
-      expect(fake.saved!.$2, fake.zip);
+      await tapKey(tester, V3ExportSheet.shareKey);
+      expect(share.shared!.name, 'cove-dec-2026.csv');
+      expect(share.shared!.mime, 'text/csv');
+      await tapKey(tester, V3ExportSheet.closeKey);
       expect(find.byKey(V3ExportSheet.sheetKey), findsNothing);
-      expect(find.text(ExportCopy.saved), findsOneWidget);
     });
 
     testWidgets('a tap on the dim closes it (V3.14a)', (tester) async {
@@ -787,44 +827,70 @@ void main() {
     });
 
     testWidgets('failed, then try again', (tester) async {
-      final fake = await pumpSheet(tester);
+      final (fake, _) = await pumpSheet(tester);
       fake.fail = true;
       await tapKey(tester, V3ExportSheet.makeKey);
       expect(find.text(ExportCopy.failed), findsOneWidget);
+      expect(find.text(ExportCopy.failedLine), findsOneWidget);
       expect(find.text(ExportCopy.tryAgain), findsOneWidget);
       fake.fail = false;
       await tapKey(tester, V3ExportSheet.makeKey);
-      expect(find.byKey(V3ExportSheet.saveKey), findsOneWidget);
+      expect(find.byKey(V3ExportSheet.shareKey), findsOneWidget);
     });
 
     testWidgets('the date range reaches the builder', (tester) async {
-      final fake = await pumpSheet(tester);
+      final (fake, _) = await pumpSheet(tester);
+      await tapKey(tester, V3ExportSheet.datesKey);
       await tapKey(tester, V3ExportSheet.rangeKey(ExportRange.everything));
       await tapKey(tester, V3ExportSheet.makeKey);
       expect(fake.lastRange, ExportRange.everything);
     });
 
-    testWidgets('paper files need the phone\'s lock; the warning shows', (
+    testWidgets('papers need the phone\'s lock; the warning shows', (
       tester,
     ) async {
-      final fake = await pumpSheet(tester);
+      final (fake, _) = await pumpSheet(tester);
       await tapKey(tester, V3ExportSheet.filesKey);
       expect(find.text(ExportCopy.filesWarning), findsOneWidget);
       await tapKey(tester, V3ExportSheet.makeKey);
       expect(fake.lastFiles, isTrue);
+      expect(fake.lastKinds, contains(ExportKind.papers));
     });
 
-    testWidgets('a failed lock keeps the paper files out', (tester) async {
-      final fake = await pumpSheet(tester, lockPasses: false);
+    testWidgets('a failed lock keeps papers out', (tester) async {
+      final (fake, _) = await pumpSheet(tester, lockPasses: false);
       await tapKey(tester, V3ExportSheet.filesKey);
       expect(find.text(ExportCopy.filesWarning), findsNothing);
       await tapKey(tester, V3ExportSheet.makeKey);
       expect(fake.lastFiles, isFalse);
+      expect(fake.lastKinds, isNot(contains(ExportKind.papers)));
     });
 
-    testWidgets('no paper files switch on the web', (tester) async {
-      await pumpSheet(tester, web: true);
-      expect(find.byKey(V3ExportSheet.filesKey), findsNothing);
+    testWidgets('on the web papers go in as a list, never with files', (
+      tester,
+    ) async {
+      final (fake, _) = await pumpSheet(tester, web: true);
+      await tapKey(tester, V3ExportSheet.filesKey);
+      expect(find.text(ExportCopy.filesWarning), findsNothing);
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(fake.lastKinds, contains(ExportKind.papers));
+      expect(fake.lastFiles, isFalse);
+    });
+  });
+
+  group('make (V3.20f)', () {
+    test('one kind with one CSV is that CSV; more is a zip', () async {
+      final phone = await _phone();
+      final b = phone.builder();
+      final one = await b.make(ExportRange.everything, {ExportKind.spends});
+      expect(one!.name, 'cove-dec-2026.csv');
+      expect(one.mime, 'text/csv');
+      final many = await b.make(ExportRange.everything, {
+        ExportKind.spends,
+        ExportKind.savings,
+      });
+      expect(many!.name, 'cove-dec-2026.zip');
+      expect(many.mime, 'application/zip');
     });
   });
 }
@@ -838,36 +904,48 @@ class _Lock implements DeviceLock {
   Future<bool> authenticate(String reason) async => passes;
 }
 
+class _Share implements PaperShare {
+  PaperShareFile? shared;
+  @override
+  Future<void> share(List<PaperShareFile> files, {required String title}) async {
+    shared = files.single;
+  }
+}
+
 /// A builder that never reads a database.
 class _Fake extends CoveExportBuilder {
   final int rows;
   bool fail = false;
   Completer<void>? gate;
   ExportRange? lastRange;
+  Set<ExportKind>? lastKinds;
   bool? lastFiles;
-  (String, Uint8List)? saved;
-  final Uint8List zip = Uint8List.fromList(List.generate(2048, (i) => i % 256));
+  final Uint8List csv = Uint8List.fromList(List.generate(2048, (i) => 97));
 
   _Fake(this.rows)
     : super(db: _NoDb.instance, homeId: _home, viewerId: _you, now: _now);
 
   @override
-  Future<int> rowCount(ExportRange range) async => rows;
+  Future<int> rowCount(ExportRange range, {Set<ExportKind>? kinds}) async =>
+      rows;
 
   @override
-  Future<Uint8List> build(
-    ExportRange range, {
+  Future<ExportFile?> make(
+    ExportRange range,
+    Set<ExportKind> kinds, {
     bool includePaperFiles = false,
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,
   }) async {
     lastRange = range;
+    lastKinds = kinds;
     lastFiles = includePaperFiles;
     onProgress?.call(3, 10);
     await gate?.future;
     if (isCancelled?.call() ?? false) throw const ExportCancelledException();
     if (fail) throw StateError('disk full');
-    return zip;
+    if (rows == 0) return null;
+    return ExportFile('cove-dec-2026.csv', csv, 'text/csv');
   }
 }
 

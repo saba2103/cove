@@ -42,6 +42,25 @@ void main() {
       );
     });
 
+    test('fails when the build number constant disagrees with pubspec', () {
+      expect(
+        checkVersion(
+          pubspec: pubspec,
+          models: "$models\nconst int kCoveCurrentBuildNumber = 13;",
+          about: about,
+        ),
+        contains('kCoveCurrentBuildNumber says 13'),
+      );
+      expect(
+        checkVersion(
+          pubspec: pubspec,
+          models: "$models\nconst int kCoveCurrentBuildNumber = 14;",
+          about: about,
+        ),
+        isNull,
+      );
+    });
+
     test('fails when About shows another label', () {
       expect(
         checkVersion(pubspec: pubspec, models: models, about: "Text('Cove v3 (14)')"),

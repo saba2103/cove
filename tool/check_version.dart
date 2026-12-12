@@ -35,6 +35,12 @@ String? checkVersion({
     return 'pubspec says $semver, kCoveCurrentAppVersion says ${k.group(1)}';
   }
 
+  // V3.20f: the build number About Cove shows ("Version v3.1-alpha.11 (25)").
+  final b = RegExp(r'kCoveCurrentBuildNumber\s*=\s*(\d+)').firstMatch(models);
+  if (b != null && build != null && b.group(1) != build) {
+    return 'pubspec says build $build, kCoveCurrentBuildNumber says ${b.group(1)}';
+  }
+
   final display = displayVersion(semver);
   final expectedAbout = build != null ? 'Cove $display ($build)' : 'Cove $display';
   if (!about.contains(expectedAbout)) {

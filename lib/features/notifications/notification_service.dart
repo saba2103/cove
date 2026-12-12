@@ -1249,6 +1249,16 @@ class NotificationService {
 
   bool _routineRemindersSynced = false;
 
+  /// Forgets which routine, bill and SIP reminders were scheduled, so the
+  /// next sync passes each one through the switches and quiet hours again
+  /// (`V3.20f`: a switch on Notifications or Reminders changed).
+  void forgetScheduledReminders() {
+    _scheduledRoutineReminders.clear();
+    _routineRemindersSynced = false;
+    _scheduledCommitmentReminders.clear();
+    _scheduledSavingReminders.clear();
+  }
+
   final Map<String, ({DateTime scheduledAt, String body})>
   _scheduledHabitReminders = <String, ({DateTime scheduledAt, String body})>{};
   bool _habitRemindersSynced = false;

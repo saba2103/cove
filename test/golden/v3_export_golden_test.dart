@@ -27,7 +27,8 @@ class _Builder extends CoveExportBuilder {
         now: _now,
       );
   @override
-  Future<int> rowCount(ExportRange range) async => rows;
+  Future<int> rowCount(ExportRange range, {Set<ExportKind>? kinds}) async =>
+      rows;
   @override
   Future<Uint8List> build(
     ExportRange range, {
@@ -46,30 +47,45 @@ class _Locked extends PaperLockController {
   PaperLockState build() => PaperLockState.locked;
 }
 
-/// The Export pop-up (`V3.8j`, V3.14a).
+/// The Export pop-up (`V3.8j`, V3.14a) in the four states of its frames
+/// (`692:47382`, `692:47418`, `692:47434`, `692:47448`; V3.20f).
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
   const widths = [Size(393, 852), Size(320, 700)];
-  for (final e in {'v3_export': 12, 'v3_export_nothing': 0}.entries) {
+  final file = ExportFile(
+    'cove-dec-2026.csv',
+    Uint8List(48 * 1024),
+    'text/csv',
+  );
+  final cases = <String, (ExportStage, ExportFile?)>{
+    'v3_export': (ExportStage.form, null),
+    'v3_export_ready': (ExportStage.ready, file),
+    'v3_export_failed': (ExportStage.failed, null),
+    'v3_export_empty': (ExportStage.empty, null),
+  };
+  for (final e in cases.entries) {
     testWidgets(e.key, (tester) async {
       await v3ScreenGoldenMatrix(
         tester,
         e.key,
         timeSheetBackdrop(
           // V3.14a: a centred pop-up, 20 from each side.
-          const Center(
+          Center(
             child: Padding(
-              padding: EdgeInsets.all(V3Space.pageMargin),
-              child: V3ExportSheet(),
+              padding: const EdgeInsets.all(V3Space.pageMargin),
+              child: V3ExportSheet(
+                initialStage: e.value.$1,
+                initialFile: e.value.$2,
+              ),
             ),
           ),
         ),
         widths: widths,
         overrides: [
-          v3ExportBuilderProvider.overrideWithValue(_Builder(e.value)),
+          v3ExportBuilderProvider.overrideWithValue(_Builder(12)),
           paperLockIsWebProvider.overrideWithValue(false),
           paperLockProvider.overrideWith(_Locked.new),
           homeClockNowProvider.overrideWithValue(_now),

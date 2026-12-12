@@ -598,6 +598,33 @@ class HomeController {
       sealedPayload: sealedPayloadBase64,
       actorUserId: inviterId,
     );
+    await _recordDevicePaired(request, payload.homeId);
+  }
+
+  /// V3.20f: Activity's "Ancy paired a new phone". Written only into this
+  /// phone's Activity (never an event, never sent to the relay); the name is
+  /// the joiner's, so pairing another of your own phones reads "You paired".
+  Future<void> _recordDevicePaired(
+    PairingRequestRecord request,
+    String homeId,
+  ) async {
+    try {
+      await _db.recordActivityEvent(
+        LocalActivityEventsCompanion.insert(
+          id: 'device_paired_${request.id}',
+          homeId: homeId,
+          actorId: request.joinerId,
+          eventType: 'device_paired',
+          payloadJson: jsonEncode(<String, Object?>{
+            'actor_name': request.joinerName.trim(),
+          }),
+          createdAt: clock.now(),
+          syncStatus: const drift.Value('savedLocally'),
+        ),
+      );
+    } catch (_) {
+      // Activity is a nicety; the pairing has already succeeded.
+    }
   }
 
   /// Declines [request] on the inviter's phone (**Not them**):

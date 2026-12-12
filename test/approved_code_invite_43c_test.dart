@@ -411,6 +411,15 @@ void main() {
             shownPublicKey: shownPublicKeyOnA,
           );
 
+          // V3.20f: A's Activity gets "<B> paired a new phone", on A only.
+          final paired = await (clientA.db.select(clientA.db.localActivityEvents)
+                ..where((t) => t.eventType.equals('device_paired')))
+              .get();
+          expect(paired, hasLength(1));
+          expect(paired.single.actorId, requestOnA.joinerId);
+          expect(paired.single.syncStatus, 'savedLocally');
+          expect(paired.single.payloadJson, isNot(contains(code)));
+
           // Code is single-use once approved: another join request is rejected
           await expectLater(
             () => clientB.homeController.submitPairingJoinRequest(code),

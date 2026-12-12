@@ -329,7 +329,7 @@ void main() {
 
       await _tapRow(tester, V3ProfileRow.reminders);
       expect(find.byKey(V3RemindersPage.pageKey), findsOneWidget);
-      expect(find.byKey(V3RemindersPage.checkInKey), findsOneWidget);
+      expect(find.byKey(V3RemindersPage.moodKey), findsOneWidget);
       await back();
 
       await _tapRow(tester, V3ProfileRow.privacy);
@@ -341,7 +341,7 @@ void main() {
       await back();
 
       await _tapSetting(tester, V3MoreSettingsRow.notifications);
-      for (final m in V3NotificationsPage.areas) {
+      for (final m in V3NotifArea.values) {
         expect(find.byKey(V3NotificationsPage.toggleKey(m)), findsOneWidget);
       }
       await back();
@@ -361,8 +361,8 @@ void main() {
       for (final k in [
         V3BackupPage.driveKey,
         V3BackupPage.passphraseKey,
-        V3BackupPage.lastKey,
-        V3BackupPage.windowKey,
+        V3BackupPage.cardKey,
+        V3BackupPage.nightlyKey,
         V3BackupPage.restoreKey,
         V3BackupPage.backUpNowKey,
       ]) {
@@ -511,7 +511,8 @@ void main() {
       await tester.tap(find.byKey(V3RemindersPage.quietKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3RemindersPage.fromKey), findsOneWidget);
-      expect(find.text('Quiet from 10 PM to 7 AM'), findsOneWidget);
+      // The page's line and the toast.
+      expect(find.text('Quiet from 10 PM to 7 AM'), findsNWidgets(2));
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('cove_quiet_hours_on_v1'), isTrue);
     });
@@ -674,10 +675,10 @@ void main() {
     testWidgets('a notification switch flips and toasts', (tester) async {
       await _pump(tester, profileOverrides(), home: const V3NotificationsPage());
       await tester.tap(
-        find.byKey(V3NotificationsPage.toggleKey(NotificationModule.expenses)),
+        find.byKey(V3NotificationsPage.toggleKey(V3NotifArea.money)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Spends off'), findsOneWidget);
+      expect(find.text('Money off'), findsOneWidget);
     });
   });
 

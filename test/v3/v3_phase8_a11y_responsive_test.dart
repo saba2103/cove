@@ -742,13 +742,14 @@ void main() {
       );
       await _pumpSurface(tester, byId('v3_export_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [
+        // V3.20f: the frame's order (692:47382).
+        _is('EXPORT'),
+        _is('What goes in?'),
+        _is('Spends'),
+        _is('Papers'),
+        _starts('Dates'),
+        _is('CSV'),
         _is('Export'),
-        _is('WHAT GOES IN'),
-        _is('NEVER IN IT'),
-        _is('Mood.'),
-        _is('This month'),
-        _starts('Include the paper files'),
-        _is('Make the file'),
       ]);
       await _pumpSurface(
         tester,
