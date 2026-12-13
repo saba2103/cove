@@ -771,6 +771,7 @@ class _ExportFake extends CoveExportBuilder {
   Future<ExportFile?> make(
     ExportRange range,
     Set<ExportKind> kinds, {
+    ExportFormat format = ExportFormat.csv,
     bool includePaperFiles = false,
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,

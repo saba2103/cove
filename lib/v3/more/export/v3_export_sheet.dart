@@ -60,6 +60,8 @@ abstract final class ExportCopy {
   static const dates = 'Dates';
   static const as = 'AS';
   static const csv = 'CSV';
+  // The prototype's second chip (`wave9.js`); the frame shows CSV only.
+  static const pdf = 'PDF';
   static const papersLine = 'Documents export as a ZIP with their files.';
   static const export = 'Export';
   static const ready = 'Your file is ready';
@@ -119,6 +121,7 @@ class V3ExportSheet extends ConsumerStatefulWidget {
   static const ValueKey<String> sheetKey = ValueKey('v3_export');
   static const ValueKey<String> datesKey = ValueKey('v3_export_dates');
   static const ValueKey<String> csvKey = ValueKey('v3_export_csv');
+  static const ValueKey<String> pdfKey = ValueKey('v3_export_pdf');
   static const ValueKey<String> makeKey = ValueKey('v3_export_make');
   static const ValueKey<String> stopKey = ValueKey('v3_export_stop');
   static const ValueKey<String> shareKey = ValueKey('v3_export_share');
@@ -139,12 +142,14 @@ class V3ExportSheet extends ConsumerStatefulWidget {
   /// Opens in this state (goldens).
   final ExportStage? initialStage;
   final ExportFile? initialFile;
+  final ExportFormat initialFormat;
 
   const V3ExportSheet({
     super.key,
     this.toasts,
     this.initialStage,
     this.initialFile,
+    this.initialFormat = ExportFormat.csv,
   });
 
   static Future<void> show(BuildContext context) {
@@ -162,6 +167,7 @@ class V3ExportSheet extends ConsumerStatefulWidget {
 
 class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   ExportRange _range = ExportRange.thisMonth;
+  late ExportFormat _format = widget.initialFormat;
   final Set<ExportKind> _kinds = {
     ExportKind.spends,
     ExportKind.bills,
@@ -199,6 +205,7 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   }
 
   bool get _filesOn =>
+      _format == ExportFormat.csv &&
       _kinds.contains(ExportKind.papers) &&
       ref.read(paperLockProvider) == PaperLockState.unlocked;
 
@@ -207,7 +214,7 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       setState(() => _kinds.remove(k));
       return;
     }
-    if (k == ExportKind.papers) {
+    if (k == ExportKind.papers && _format == ExportFormat.csv) {
       final lock = ref.read(paperLockProvider);
       // Papers' files need the phone's lock; where there is none (web, or no
       // screen lock) only the list of papers goes in.
@@ -218,6 +225,26 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       }
     }
     if (mounted) setState(() => _kinds.add(k));
+  }
+
+  /// Back to CSV with Documents in: their files need the lock, as when
+  /// Documents is picked (a PDF never asks; it lists them only).
+  Future<void> _toCsv() async {
+    if (_format == ExportFormat.csv) return;
+    setState(() => _format = ExportFormat.csv);
+    if (_kinds.contains(ExportKind.papers) &&
+        ref.read(paperLockProvider) == PaperLockState.locked) {
+      final ok = await _lock.unlock();
+      if (!mounted) return;
+      // As picking it: a failed lock keeps Documents out.
+      setState(() {
+        if (ok) {
+          _unlockedHere = true;
+        } else {
+          _kinds.remove(ExportKind.papers);
+        }
+      });
+    }
   }
 
   Future<void> _pickRange() async {
@@ -269,6 +296,7 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       final file = await builder.make(
         _range,
         Set.of(_kinds),
+        format: _format,
         includePaperFiles: withFiles,
         isCancelled: () => _cancel,
         onProgress: (d, t) {
@@ -433,8 +461,11 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
   ) {
     final now = ref.watch(homeClockNowProvider);
     final lock = ref.watch(paperLockProvider);
+    final csv = _format == ExportFormat.csv;
     final filesOn =
-        _kinds.contains(ExportKind.papers) && lock == PaperLockState.unlocked;
+        csv &&
+        _kinds.contains(ExportKind.papers) &&
+        lock == PaperLockState.unlocked;
     final range = exportRangeLine(_range, now);
     return [
       heading(ExportCopy.goesIn),
@@ -485,18 +516,31 @@ class _V3ExportSheetState extends ConsumerState<V3ExportSheet> {
       const SizedBox(height: V3Space.md),
       Text(ExportCopy.as, style: caps),
       const SizedBox(height: V3Space.sm),
-      // PDF is in the frame; Cove has no PDF writer yet, so only CSV shows.
-      Align(
-        alignment: Alignment.centerLeft,
-        child: V3Chip(
-          key: V3ExportSheet.csvKey,
-          label: ExportCopy.csv,
-          selected: true,
-          onSelected: (_) {},
-        ),
+      // NO-FRAME: PDF (V3.21h, PROPOSED 9). The frame shows the CSV chip
+      // only; the prototype (`wave9.js`) has CSV and PDF side by side.
+      Wrap(
+        spacing: V3Space.sm,
+        runSpacing: V3Space.sm,
+        children: [
+          V3Chip(
+            key: V3ExportSheet.csvKey,
+            label: ExportCopy.csv,
+            selected: csv,
+            onSelected: (_) => unawaited(_toCsv()),
+          ),
+          V3Chip(
+            key: V3ExportSheet.pdfKey,
+            label: ExportCopy.pdf,
+            selected: !csv,
+            onSelected: (_) => setState(() => _format = ExportFormat.pdf),
+          ),
+        ],
       ),
-      const SizedBox(height: V3Space.sm),
-      Text(ExportCopy.papersLine, style: quiet),
+      // The ZIP line is about CSV; a PDF lists documents, never files.
+      if (csv) ...[
+        const SizedBox(height: V3Space.sm),
+        Text(ExportCopy.papersLine, style: quiet),
+      ],
       if (filesOn) ...[
         const SizedBox(height: V3Space.xs),
         Text(

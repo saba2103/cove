@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/profile/delete_data_dialog.dart'
     show wipeThisPhoneData;
@@ -22,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../golden/golden_harness.dart' show loadV3GoldenAssets;
@@ -751,7 +753,12 @@ void main() {
       );
       expect(find.text(ExportCopy.as), findsOneWidget);
       expect(find.byKey(V3ExportSheet.csvKey), findsOneWidget);
-      expect(find.text('PDF'), findsNothing);
+      // V3.21h: PDF beside CSV; CSV is the default.
+      expect(find.byKey(V3ExportSheet.pdfKey), findsOneWidget);
+      expect(tester.widget<V3Chip>(find.byKey(V3ExportSheet.csvKey)).selected,
+          isTrue);
+      expect(tester.widget<V3Chip>(find.byKey(V3ExportSheet.pdfKey)).selected,
+          isFalse);
       expect(find.text(ExportCopy.papersLine), findsOneWidget);
       expect(button(tester, V3ExportSheet.makeKey).label, ExportCopy.export);
       expect(button(tester, V3ExportSheet.makeKey).onPressed, isNotNull);
@@ -876,6 +883,410 @@ void main() {
       expect(fake.lastKinds, contains(ExportKind.papers));
       expect(fake.lastFiles, isFalse);
     });
+
+    testWidgets('V3.21h: CSV by default; PDF reaches the builder', (
+      tester,
+    ) async {
+      final (fake, _) = await pumpSheet(tester);
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(fake.lastFormat, ExportFormat.csv);
+      await tapKey(tester, V3ExportSheet.closeKey);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, V3ExportSheet.pdfKey);
+      expect(tester.widget<V3Chip>(find.byKey(V3ExportSheet.pdfKey)).selected,
+          isTrue);
+      // The ZIP line is about CSV only.
+      expect(find.text(ExportCopy.papersLine), findsNothing);
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(fake.lastFormat, ExportFormat.pdf);
+    });
+
+    testWidgets('V3.21h: a PDF lists documents without the lock or files', (
+      tester,
+    ) async {
+      final (fake, _) = await pumpSheet(tester, lockPasses: false);
+      await tapKey(tester, V3ExportSheet.pdfKey);
+      await tapKey(tester, V3ExportSheet.filesKey);
+      expect(find.text(ExportCopy.filesWarning), findsNothing);
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(fake.lastKinds, contains(ExportKind.papers));
+      expect(fake.lastFiles, isFalse);
+      expect(fake.lastFormat, ExportFormat.pdf);
+    });
+
+    testWidgets('V3.21h: back to CSV with Documents asks the lock again', (
+      tester,
+    ) async {
+      final (fake, _) = await pumpSheet(tester, lockPasses: false);
+      await tapKey(tester, V3ExportSheet.pdfKey);
+      await tapKey(tester, V3ExportSheet.filesKey);
+      await tapKey(tester, V3ExportSheet.csvKey);
+      // The lock failed: Documents is out, as when it is picked.
+      await tapKey(tester, V3ExportSheet.makeKey);
+      expect(fake.lastKinds, isNot(contains(ExportKind.papers)));
+      expect(fake.lastFormat, ExportFormat.csv);
+    });
+
+    for (final w in [393.0, 320.0]) {
+      testWidgets('V3.21h: 200% text at ${w.toInt()} wide, PDF picked', (
+        tester,
+      ) async {
+        await loadV3GoldenAssets(tester);
+        await tester.binding.setSurfaceSize(Size(w, 1400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              v3ExportBuilderProvider.overrideWithValue(_Fake(3)),
+              paperLockIsWebProvider.overrideWithValue(false),
+              homeClockNowProvider.overrideWithValue(_now),
+            ],
+            child: MaterialApp(
+              theme: CoveTheme.lightTheme,
+              home: MediaQuery(
+                data: MediaQueryData(
+                  size: Size(w, 1400),
+                  textScaler: const TextScaler.linear(2),
+                ),
+                child: const Scaffold(
+                  body: SingleChildScrollView(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: V3ExportSheet(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(V3ExportSheet.pdfKey));
+        await tester.tap(find.byKey(V3ExportSheet.pdfKey));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final chip = tester.getRect(find.byKey(V3ExportSheet.pdfKey));
+        expect(chip.right, lessThanOrEqualTo(w));
+        expect(chip.height, greaterThanOrEqualTo(44));
+      });
+    }
+  });
+
+  group('PDF (V3.21h)', () {
+    setUpAll(pdfrxInitialize);
+
+    /// Pages and text of [bytes], read back with pdfrx.
+    Future<(int, String)> readPdf(Uint8List bytes) async {
+      expect(utf8.decode(bytes.sublist(0, 5)), '%PDF-');
+      final doc = await PdfDocument.openData(bytes);
+      try {
+        final text = StringBuffer();
+        for (final p in doc.pages) {
+          text.writeln((await p.loadText())?.fullText ?? '');
+        }
+        // The reader breaks lines where it likes; compare words only.
+        return (
+          doc.pages.length,
+          text.toString().replaceAll(RegExp(r'\s+'), ' '),
+        );
+      } finally {
+        await doc.dispose();
+      }
+    }
+
+    Future<Uint8List> fileOf(
+      CoveExportBuilder b,
+      ExportRange r,
+      Set<ExportKind> k,
+    ) async =>
+        (await b.make(r, k, format: ExportFormat.pdf))!.bytes;
+
+    test('CSV output is unchanged byte for byte (V3.21g hashes)', () async {
+      final b = (await _phone()).builder();
+      final want = {
+        ExportRange.thisMonth: {
+          'spends.csv': 'be0e7ef24f7be5a018e6052a37cc859938299fb85c612862c5b75c591078bae3',
+          'income.csv': 'c93a2d3ead5a9a5ad12d60b43b355d8b75daae21499af2778f84aed7861b917f',
+        },
+        ExportRange.thisYear: {
+          'spends.csv': 'b2519b4ec991143473d9eb5c592d5efd46af985e74fe5de0bfd452b574805c8a',
+          'income.csv': 'f093243a57079fa000eb99c0c7e5dc4e3cc30dba36e5c07da529b3f51c624201',
+        },
+        ExportRange.everything: {
+          'spends.csv': '0bc337448ed1a43ae4a5c943327633b75b717f233e9242c37c15bf7936cbd748',
+          'income.csv': 'f093243a57079fa000eb99c0c7e5dc4e3cc30dba36e5c07da529b3f51c624201',
+        },
+      };
+      const same = {
+        'bills_and_emis.csv': 'fd26cac1053420abfe144a56d18d0d2d92d01adb3a11c79b5a9675046050ed83',
+        'bill_payments.csv': '013618bdeae90ab28c291bffd3c010464a6d3a0cde6513afba994c5767d04c05',
+        'savings.csv': 'd1b6cf6c44c32fda26b12e170c852013d0b7da4aadeb154f232283fc72863424',
+        'todos.csv': 'd6d76c05850be7ad94a17053bb0f63b4a64b9500177ce0f8c6d5a45f8ee19a6e',
+        'plans.csv': 'da20dca346e9256f60442184c47900e68d9db22772b443b7c9cbf143d0f1d21e',
+        'papers.csv': 'e3d0da0455356f5d08216c1f07efc150ca9766ba529e4e9c55a10145151a34b1',
+      };
+      for (final r in ExportRange.values) {
+        final files = await b.csvFiles(r);
+        expect(files.keys, ExportFiles.all);
+        for (final e in {...same, ...want[r]!}.entries) {
+          expect(
+            sha256.convert(utf8.encode(files[e.key]!)).toString(),
+            e.value,
+            reason: '${r.name} ${e.key}',
+          );
+        }
+        // One kind as CSV is that CSV, unchanged.
+        final one = await b.make(r, {ExportKind.spends});
+        expect(utf8.decode(one!.bytes), files[ExportFiles.spends]);
+        expect(one.mime, 'text/csv');
+      }
+    });
+
+    test('each kind and range: a valid PDF with its heading', () async {
+      final b = (await _phone()).builder();
+      const heading = {
+        ExportKind.spends: 'Spends',
+        ExportKind.bills: 'Bills',
+        ExportKind.savings: 'Savings',
+        ExportKind.plans: 'Plans',
+        ExportKind.papers: 'Documents',
+      };
+      for (final r in ExportRange.values) {
+        for (final k in ExportKind.values) {
+          final f = await b.make(r, {k}, format: ExportFormat.pdf);
+          expect(f, isNotNull, reason: '${r.name} ${k.name}');
+          expect(f!.name, 'cove-dec-2026.pdf');
+          expect(f.mime, 'application/pdf');
+          final (pages, text) = await readPdf(f.bytes);
+          expect(pages, 1, reason: '${r.name} ${k.name}');
+          expect(text, contains(heading[k]));
+          expect(text, contains('Page 1 of 1'));
+          expect(
+            text,
+            contains(switch (r) {
+              ExportRange.thisMonth => '1 Dec 2026 to 4 Dec 2026',
+              ExportRange.thisYear => '1 Jan 2026 to 4 Dec 2026',
+              ExportRange.everything => 'Everything',
+            }),
+          );
+        }
+      }
+    });
+
+    test('the content: app amounts, dates, documents as a list, no mood, '
+        'nothing private of the other person', () async {
+      final b = (await _phone()).builder();
+      final (_, text) = await readPdf(
+        await fileOf(b, ExportRange.everything, ExportKind.values.toSet()),
+      );
+      expect(text, contains('₹1,250.50'));
+      expect(text, contains('₹15,000'));
+      expect(text, contains('2 Dec 2026'));
+      expect(text, contains('Eating out'));
+      expect(text, contains('Bill payments'));
+      expect(text, contains('Passport'));
+      expect(text, contains('Car insurance'));
+      expect(text, contains('Insurance'));
+      expect(text, isNot(contains('Ancy private')));
+      expect(text, isNot(contains(_moodLine)));
+      expect(text, isNot(contains(_goodThing)));
+      // A transfer is not a spend, as in the CSV.
+      expect(text, isNot(contains('To savings')));
+      // Only this month: last year's spend stays out.
+      final (_, month) = await readPdf(
+        await fileOf(b, ExportRange.thisMonth, {ExportKind.spends}),
+      );
+      expect(month, contains('Dinner'));
+      expect(month, isNot(contains('Groceries')));
+      expect(month, isNot(contains('Old')));
+    });
+
+    test('nothing in the range makes no file', () async {
+      final phone = await _phone();
+      await phone.db.delete(phone.db.localSavingEntries).go();
+      expect(
+        await phone.builder().make(
+          ExportRange.thisMonth,
+          {ExportKind.savings},
+          format: ExportFormat.pdf,
+        ),
+        isNull,
+      );
+    });
+
+    test('a long list paginates; a long title wraps; rows stay whole', () async {
+      final phone = await _phone();
+      final long = 'A very long spend title ' * 12;
+      for (var i = 0; i < 300; i++) {
+        await phone.db
+            .into(phone.db.localExpenses)
+            .insert(
+              LocalExpensesCompanion.insert(
+                id: 'x$i',
+                homeId: _home,
+                title: i == 7 ? long : 'Spend $i',
+                amount: 100.0 + i,
+                paidBy: _you,
+                expenseDate: DateTime(2026, 12, 1 + i % 4),
+                createdAt: _now,
+              ),
+            );
+      }
+      final (pages, text) = await readPdf(
+        await fileOf(phone.builder(), ExportRange.thisMonth, {
+          ExportKind.spends,
+        }),
+      );
+      expect(pages, greaterThan(4));
+      expect(text, contains('Page 1 of $pages'));
+      expect(text, contains('Page $pages of $pages'));
+      // Every row is there once, so none was split or lost.
+      for (var i = 0; i < 300; i += 37) {
+        if (i == 7) continue;
+        expect(RegExp('Spend $i\\b').allMatches(text).length, 1, reason: '$i');
+      }
+      // The header repeats on each page.
+      expect(RegExp('Paid by').allMatches(text).length, pages);
+    });
+
+    test('Hindi, Tamil and emoji names do not crash; missing letters are ?',
+        () async {
+      final phone = await _phone();
+      for (final (id, t) in [
+        ('h1', 'दिवाली की खरीदारी'),
+        ('h2', 'சாப்பாடு'),
+        ('h3', 'Cake 🎂 for Ancy'),
+        ('h4', 'Café, naïve, ₹ and −'),
+      ]) {
+        await phone.db
+            .into(phone.db.localExpenses)
+            .insert(
+              LocalExpensesCompanion.insert(
+                id: id,
+                homeId: _home,
+                title: t,
+                amount: -300,
+                paidBy: _you,
+                expenseDate: DateTime(2026, 12, 3),
+                createdAt: _now,
+              ),
+            );
+      }
+      final (pages, text) = await readPdf(
+        await fileOf(phone.builder(), ExportRange.thisMonth, {
+          ExportKind.spends,
+        }),
+      );
+      expect(pages, 1);
+      // One ? per code point the fonts lack (vowel signs count too).
+      expect(text, contains('?????? ?? ???????'));
+      expect(text, contains(' ???????? Saba'));
+      expect(text, contains('Cake ? for Ancy'));
+      expect(text, contains('Café, naïve, ₹ and −'));
+      // A negative amount: the true minus, as the app writes it.
+      expect(text, contains('−₹300'));
+    });
+
+    test('cancel: before the PDF, and while it is being written', () async {
+      final phone = await _phone();
+      var calls = 0;
+      await expectLater(
+        phone.builder().make(
+          ExportRange.everything,
+          ExportKind.values.toSet(),
+          format: ExportFormat.pdf,
+          isCancelled: () => ++calls > 2,
+        ),
+        throwsA(isA<ExportCancelledException>()),
+      );
+      // A big job in the isolate, stopped after it starts.
+      final fonts = await loadExportPdfFonts();
+      final job = ExportPdfJob(
+        title: 'Export',
+        lines: const [],
+        fonts: fonts,
+        pageLine: ExportPdfCopy.page,
+        emptyLine: ExportPdfCopy.empty,
+        tables: [
+          ExportPdfTable(
+            heading: 'Spends',
+            header: const ['Title', 'Amount'],
+            flex: const [3, 1],
+            rows: [
+              for (var i = 0; i < 20000; i++) ['Spend $i', '₹$i'],
+            ],
+          ),
+        ],
+      );
+      var stop = false;
+      final sw = Stopwatch()..start();
+      final run = renderExportPdfInBackground(job, isCancelled: () => stop);
+      Timer(const Duration(milliseconds: 300), () => stop = true);
+      await expectLater(run, throwsA(isA<ExportCancelledException>()));
+      expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+
+    test('a failure inside the isolate comes back as an error, no records',
+        () async {
+      final job = ExportPdfJob(
+        title: 'Export',
+        lines: const [],
+        fonts: ExportPdfFonts(
+          words: Uint8List(8),
+          wordsBold: Uint8List(8),
+          mono: Uint8List(8),
+        ),
+        pageLine: ExportPdfCopy.page,
+        emptyLine: ExportPdfCopy.empty,
+        tables: const [],
+      );
+      await expectLater(
+        renderExportPdfInBackground(job),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('a year of data finishes in time, off the main isolate', () async {
+      final phone = await _phone();
+      await phone.db.batch((bt) {
+        for (var d = 0; d < 336; d++) {
+          for (var n = 0; n < 6; n++) {
+            bt.insert(
+              phone.db.localExpenses,
+              LocalExpensesCompanion.insert(
+                id: 'y${d}_$n',
+                homeId: _home,
+                title: 'Spend $d $n',
+                amount: 50.0 + n * 10 + d,
+                paidBy: n.isEven ? _you : _ancy,
+                expenseDate: DateTime(2026, 1, 1).add(Duration(days: d)),
+                createdAt: _now,
+                category: const Value('groceries'),
+              ),
+            );
+          }
+        }
+      });
+      // The main isolate keeps ticking while the PDF is written.
+      var ticks = 0;
+      final t = Timer.periodic(
+        const Duration(milliseconds: 16),
+        (_) => ticks++,
+      );
+      final sw = Stopwatch()..start();
+      final f = await phone.builder().make(
+        ExportRange.thisYear,
+        {ExportKind.spends, ExportKind.bills, ExportKind.savings},
+        format: ExportFormat.pdf,
+      );
+      sw.stop();
+      t.cancel();
+      final (pages, _) = await readPdf(f!.bytes);
+      expect(pages, greaterThan(40));
+      expect(sw.elapsed, lessThan(const Duration(seconds: 20)));
+      expect(ticks, greaterThan(sw.elapsedMilliseconds ~/ 16 ~/ 3));
+    });
   });
 
   group('make (V3.20f)', () {
@@ -918,6 +1329,7 @@ class _Fake extends CoveExportBuilder {
   bool fail = false;
   Completer<void>? gate;
   ExportRange? lastRange;
+  ExportFormat? lastFormat;
   Set<ExportKind>? lastKinds;
   bool? lastFiles;
   final Uint8List csv = Uint8List.fromList(List.generate(2048, (i) => 97));
@@ -933,11 +1345,13 @@ class _Fake extends CoveExportBuilder {
   Future<ExportFile?> make(
     ExportRange range,
     Set<ExportKind> kinds, {
+    ExportFormat format = ExportFormat.csv,
     bool includePaperFiles = false,
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,
   }) async {
     lastRange = range;
+    lastFormat = format;
     lastKinds = kinds;
     lastFiles = includePaperFiles;
     onProgress?.call(3, 10);

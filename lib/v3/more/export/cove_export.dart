@@ -3,6 +3,9 @@ import 'dart:isolate';
 
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
+import '../../../core/utils/cove_currency_formatter.dart';
 
 import '../../../features/subscriptions/subscription_controller.dart'
     show isSavingsCommitment;
@@ -14,12 +17,19 @@ import '../../documents/paper_file_store.dart';
 import '../../documents/papers_repository.dart' show paperVisibleTo;
 import '../../income/income_data.dart'
     show formatIncomeMonthKey, resolveIncomeStatusForCreditMonth;
+import '../../spends/spend_maths.dart' show resolveV3SpendCategory;
+import 'cove_export_pdf.dart';
 
-// Export (`V3.8j`): one .zip of plain CSV files. Mood is never read here.
-// Nothing in this file sends anything anywhere; the sheet hands the bytes to
-// the system save sheet.
+export 'cove_export_pdf.dart';
+
+// Export (`V3.8j`): one .zip of plain CSV files, or one PDF (`V3.21h`).
+// Mood is never read here. Nothing in this file sends anything anywhere; the
+// sheet hands the bytes to the system save sheet.
 
 enum ExportRange { thisMonth, thisYear, everything }
+
+/// CSV (the default, unchanged) or PDF (`V3.21h`).
+enum ExportFormat { csv, pdf }
 
 /// What goes in (Figma `692:47382`): each kind and the CSV files it writes.
 enum ExportKind {
@@ -81,6 +91,28 @@ String csvField(Object? v) {
   final s = v?.toString() ?? '';
   if (s.contains(RegExp(r'[",\r\n]'))) return '"${s.replaceAll('"', '""')}"';
   return s;
+}
+
+/// An amount cell: rupees with no symbol in a CSV ([exportAmount]), the
+/// app's format in a PDF.
+class ExportMoney {
+  final num? value;
+  const ExportMoney(this.value);
+
+  @override
+  String toString() => exportAmount(value);
+}
+
+/// One file's header and rows, before it is written as CSV or PDF.
+class ExportTable {
+  final List<String> header;
+
+  /// Lazy, as the query's rows are read: the CSV is written in one pass
+  /// with no copy (the V3.8l stall budget).
+  final Iterable<List<Object?>> rows;
+  const ExportTable(this.header, this.rows);
+
+  String get csv => csvOf(header, rows);
 }
 
 /// A CSV file: the header row, then [rows]; CRLF line ends.
@@ -145,6 +177,17 @@ class CoveExportBuilder {
   /// Packs the zip; the default runs in a background isolate.
   final Future<Uint8List> Function(List<(String, Uint8List)> entries) pack;
 
+  /// The PDF's fonts (`V3.21h`); the default reads the app's own.
+  final Future<ExportPdfFonts> Function() pdfFonts;
+
+  /// Writes the PDF; the default runs in a background isolate that a cancel
+  /// ends at once.
+  final Future<Uint8List> Function(
+    ExportPdfJob job, {
+    bool Function()? isCancelled,
+  })
+  renderPdf;
+
   CoveExportBuilder({
     required this.db,
     required this.homeId,
@@ -153,6 +196,8 @@ class CoveExportBuilder {
     this.names = const {},
     this.files,
     this.pack = packZipInBackground,
+    this.pdfFonts = loadExportPdfFonts,
+    this.renderPdf = renderExportPdfInBackground,
   });
 
   String _who(String? id) => id == null ? '' : (names[id] ?? id);
@@ -172,9 +217,27 @@ class CoveExportBuilder {
     Set<ExportKind>? kinds,
     void Function(int done, int total)? onStep,
     bool Function()? isCancelled,
-  }) async {
+  }) => _read(range, kinds, onStep, isCancelled, (_, t) => t.csv);
+
+  /// Every table for [range], by CSV file name.
+  Future<Map<String, ExportTable>> tables(
+    ExportRange range, {
+    Set<ExportKind>? kinds,
+    void Function(int done, int total)? onStep,
+    bool Function()? isCancelled,
+  }) => _read(range, kinds, onStep, isCancelled, (_, t) => t);
+
+  /// Reads each table and turns it into [T] at once, one table per step, so
+  /// the UI isolate is never held for more than one table (V3.8l budget).
+  Future<Map<String, T>> _read<T>(
+    ExportRange range,
+    Set<ExportKind>? kinds,
+    void Function(int done, int total)? onStep,
+    bool Function()? isCancelled,
+    T Function(String file, ExportTable table) to,
+  ) async {
     final b = exportBounds(range, now);
-    final allSteps = <String, Future<String> Function()>{
+    final allSteps = <String, Future<ExportTable> Function()>{
       ExportFiles.spends: () => _spends(b),
       ExportFiles.bills: _bills,
       ExportFiles.billPayments: () => _billPayments(b),
@@ -189,11 +252,11 @@ class CoveExportBuilder {
       for (final e in allSteps.entries)
         if (wanted == null || wanted.contains(e.key)) e.key: e.value,
     };
-    final out = <String, String>{};
+    final out = <String, T>{};
     var done = 0;
     for (final e in steps.entries) {
       _stopIf(isCancelled);
-      out[e.key] = await e.value();
+      out[e.key] = to(e.key, await e.value());
       onStep?.call(++done, steps.length);
     }
     return out;
@@ -254,13 +317,24 @@ class CoveExportBuilder {
   /// The file for [kinds] over [range] (`V3.20f`): one kind with one CSV is
   /// that CSV ("cove-oct-2026.csv"); anything more, or papers with their
   /// files, is a zip with a README. Null when there is nothing in it.
+  /// [format] PDF (`V3.21h`) makes one PDF with a table per kind, never
+  /// the paper files.
   Future<ExportFile?> make(
     ExportRange range,
     Set<ExportKind> kinds, {
+    ExportFormat format = ExportFormat.csv,
     bool includePaperFiles = false,
     void Function(int done, int total)? onProgress,
     bool Function()? isCancelled,
   }) async {
+    if (format == ExportFormat.pdf) {
+      return _makePdf(
+        range,
+        kinds,
+        onProgress: onProgress,
+        isCancelled: isCancelled,
+      );
+    }
     final withFiles = includePaperFiles && kinds.contains(ExportKind.papers);
     final total = kinds.expand((k) => k.files).length + (withFiles ? 1 : 0) + 1;
     final csv = await csvFiles(
@@ -299,9 +373,49 @@ class CoveExportBuilder {
     return ExportFile('$base.zip', zip, 'application/zip');
   }
 
+  Future<ExportFile?> _makePdf(
+    ExportRange range,
+    Set<ExportKind> kinds, {
+    void Function(int done, int total)? onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    final total = kinds.expand((k) => k.files).length + 1;
+    final t = await _read(
+      range,
+      kinds,
+      (d, _) => onProgress?.call(d, total),
+      isCancelled,
+      (file, table) => switch (_pdfColumns[file]) {
+        final cols? => exportPdfTable(ExportPdfCopy.heading(file), cols, table),
+        null => null,
+      },
+    );
+    final pdfTables = t.values.nonNulls.toList();
+    final rows = pdfTables.fold<int>(0, (n, x) => n + x.rows.length);
+    if (rows == 0) return null;
+    _stopIf(isCancelled);
+    final job = ExportPdfJob(
+      title: ExportPdfCopy.title,
+      lines: [exportPdfRangeLine(range, now), ExportPdfCopy.made(now)],
+      tables: pdfTables,
+      fonts: await pdfFonts(),
+      pageLine: ExportPdfCopy.page,
+      emptyLine: ExportPdfCopy.empty,
+    );
+    _stopIf(isCancelled);
+    final bytes = await renderPdf(job, isCancelled: isCancelled);
+    _stopIf(isCancelled);
+    onProgress?.call(total, total);
+    return ExportFile(
+      '${exportBaseName(now)}.pdf',
+      bytes,
+      ExportPdfCopy.mime,
+    );
+  }
+
   // --- the tables ------------------------------------------------------------
 
-  Future<String> _spends(({DateTime from, DateTime to})? b) async {
+  Future<ExportTable> _spends(({DateTime from, DateTime to})? b) async {
     final rows =
         await (db.select(db.localExpenses)
               ..where(
@@ -309,7 +423,7 @@ class CoveExportBuilder {
               )
               ..orderBy([(t) => OrderingTerm.asc(t.expenseDate)]))
             .get();
-    return csvOf(
+    return ExportTable(
       ['date', 'title', 'category', 'amount', 'paid_by', 'paid_with'],
       rows
           .where((e) => _inRange(e.expenseDate, b))
@@ -318,7 +432,7 @@ class CoveExportBuilder {
               exportDate(e.expenseDate),
               e.title,
               e.category,
-              exportAmount(e.amount),
+              ExportMoney(e.amount),
               _who(e.paidBy),
               e.paymentMethod,
             ],
@@ -335,9 +449,9 @@ class CoveExportBuilder {
     return rows.where((s) => !isSavingsCommitment(s)).toList();
   }
 
-  Future<String> _bills() async {
+  Future<ExportTable> _bills() async {
     final rows = await _commitments();
-    return csvOf(
+    return ExportTable(
       [
         'name',
         'kind',
@@ -355,7 +469,7 @@ class CoveExportBuilder {
         (s) => [
           s.name,
           s.kind ?? (s.isEmi ? 'loan' : 'bill'),
-          exportAmount(s.amount),
+          ExportMoney(s.amount),
           s.billingCycle,
           exportDate(s.nextBillingDate),
           s.dueDay,
@@ -372,12 +486,12 @@ class CoveExportBuilder {
     );
   }
 
-  Future<String> _billPayments(({DateTime from, DateTime to})? b) async {
+  Future<ExportTable> _billPayments(({DateTime from, DateTime to})? b) async {
     final subs = {for (final s in await _commitments()) s.id: s};
     final rows = await (db.select(
       db.localCommitmentPayments,
     )..orderBy([(t) => OrderingTerm.asc(t.dueOn)])).get();
-    return csvOf(
+    return ExportTable(
       ['due_on', 'name', 'state', 'paid_on', 'amount'],
       rows
           .where(
@@ -390,13 +504,13 @@ class CoveExportBuilder {
               subs[p.subscriptionId]!.name,
               p.state,
               p.paidOn,
-              exportAmount(p.amount ?? subs[p.subscriptionId]!.amount),
+              ExportMoney(p.amount ?? subs[p.subscriptionId]!.amount),
             ],
           ),
     );
   }
 
-  Future<String> _income(({DateTime from, DateTime to})? b) async {
+  Future<ExportTable> _income(({DateTime from, DateTime to})? b) async {
     final incomes = await (db.select(
       db.localIncomes,
     )..where((t) => t.homeId.equals(homeId))).get();
@@ -434,14 +548,14 @@ class CoveExportBuilder {
             inc.category,
             inc.source,
             _who(inc.whoUserId),
-            exportAmount(r.effectiveAmount),
+            ExportMoney(r.effectiveAmount),
           ]);
         }
         m = DateTime(m.year, m.month + 1);
       }
     }
     rows.sort((a, c) => (a[0] as String).compareTo(c[0] as String));
-    return csvOf([
+    return ExportTable([
       'date',
       'name',
       'kind',
@@ -452,7 +566,7 @@ class CoveExportBuilder {
     ], rows);
   }
 
-  Future<String> _savings(({DateTime from, DateTime to})? b) async {
+  Future<ExportTable> _savings(({DateTime from, DateTime to})? b) async {
     final kinds = {
       for (final k in await (db.select(
         db.localSavingKinds,
@@ -470,7 +584,7 @@ class CoveExportBuilder {
               ..where((t) => t.homeId.equals(homeId))
               ..orderBy([(t) => OrderingTerm.asc(t.onDate)]))
             .get();
-    return csvOf(
+    return ExportTable(
       [
         'date',
         'kind',
@@ -489,7 +603,7 @@ class CoveExportBuilder {
               e.onDate,
               kinds[e.kindKey] ?? e.kindKey,
               e.heldWith,
-              exportAmount(e.amount),
+              ExportMoney(e.amount),
               e.source,
               goals[e.goalRef],
               e.putInBy,
@@ -500,7 +614,7 @@ class CoveExportBuilder {
     );
   }
 
-  Future<String> _todos(({DateTime from, DateTime to})? b) async {
+  Future<ExportTable> _todos(({DateTime from, DateTime to})? b) async {
     final lists = {
       for (final l in await (db.select(
         db.localLists,
@@ -512,7 +626,7 @@ class CoveExportBuilder {
               ..where((t) => t.homeId.equals(homeId))
               ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
             .get();
-    return csvOf(
+    return ExportTable(
       [
         'list',
         'title',
@@ -544,13 +658,13 @@ class CoveExportBuilder {
     );
   }
 
-  Future<String> _plans(({DateTime from, DateTime to})? b) async {
+  Future<ExportTable> _plans(({DateTime from, DateTime to})? b) async {
     final rows =
         await (db.select(db.localCalendarEvents)
               ..where((t) => t.homeId.equals(homeId))
               ..orderBy([(t) => OrderingTerm.asc(t.startTime)]))
             .get();
-    return csvOf(
+    return ExportTable(
       [
         'date',
         'start',
@@ -597,10 +711,10 @@ class CoveExportBuilder {
   };
 
   /// The list of papers: name, folder, dates, who sees it. Never files.
-  Future<String> _papers() async {
+  Future<ExportTable> _papers() async {
     final folders = await _folderNames();
     final rows = await _visiblePapers();
-    return csvOf(
+    return ExportTable(
       ['name', 'folder', 'kind', 'ends_on', 'who_sees', 'added_on'],
       rows.map(
         (p) => [
@@ -661,6 +775,167 @@ class CoveExportBuilder {
     PaperFileLimits.png => 'png',
     _ => 'jpg',
   };
+}
+
+// --- PDF (`V3.21h`) ------------------------------------------------------------
+
+/// The PDF's words. NO-FRAME (PROPOSED 9): the headings are the Export
+/// sheet's kinds; the rest is the README's and the viewer's words.
+abstract final class ExportPdfCopy {
+  static const title = 'Export';
+  static const mime = 'application/pdf';
+  static const page = 'Page {n} of {total}';
+  static const empty = 'Nothing in these dates';
+  static const everything = 'Everything';
+  static String made(DateTime now) =>
+      'Made by Cove on ${exportPdfDate(now)}. Amounts are in rupees. '
+      'Mood is never in an export.';
+  static String heading(String file) => switch (file) {
+    ExportFiles.spends => 'Spends',
+    ExportFiles.bills => 'Bills',
+    ExportFiles.billPayments => 'Bill payments',
+    ExportFiles.savings => 'Savings',
+    ExportFiles.plans => 'Plans',
+    ExportFiles.papers => 'Documents',
+    _ => file,
+  };
+}
+
+const List<String> _pdfMonths = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// "4 Dec 2026".
+String exportPdfDate(DateTime d) =>
+    '${d.day} ${_pdfMonths[d.month - 1]} ${d.year}';
+
+/// The range on the first page: "1 Dec 2026 to 4 Dec 2026", "Everything".
+String exportPdfRangeLine(ExportRange r, DateTime now) {
+  final b = exportBounds(r, now);
+  if (b == null) return ExportPdfCopy.everything;
+  return '${exportPdfDate(b.from)} to ${exportPdfDate(now)}';
+}
+
+/// How a PDF cell is written.
+enum ExportPdfCell { words, tag, date, time, money, category }
+
+/// One PDF column: the CSV column it reads, its heading and its width.
+typedef ExportPdfColumn = (String csv, String label, ExportPdfCell cell, double flex);
+
+/// The columns each table shows in the PDF (PROPOSED 9: fewer than the CSV,
+/// so a row fits the page). Documents are names, dates and folders only.
+const Map<String, List<ExportPdfColumn>> _pdfColumns = {
+  ExportFiles.spends: [
+    ('date', 'Date', ExportPdfCell.date, 2.2),
+    ('title', 'Title', ExportPdfCell.words, 4),
+    ('category', 'Category', ExportPdfCell.category, 2),
+    ('paid_by', 'Paid by', ExportPdfCell.words, 1.8),
+    ('amount', 'Amount', ExportPdfCell.money, 2.2),
+  ],
+  ExportFiles.bills: [
+    ('name', 'Name', ExportPdfCell.words, 3.4),
+    ('kind', 'Kind', ExportPdfCell.tag, 1.3),
+    ('repeats', 'Repeats', ExportPdfCell.tag, 1.6),
+    ('next_due', 'Next due', ExportPdfCell.date, 2.2),
+    ('who_pays', 'Who pays', ExportPdfCell.words, 1.8),
+    ('status', 'Status', ExportPdfCell.tag, 1.4),
+    ('amount', 'Amount', ExportPdfCell.money, 2.2),
+  ],
+  ExportFiles.billPayments: [
+    ('due_on', 'Due on', ExportPdfCell.date, 2.2),
+    ('name', 'Name', ExportPdfCell.words, 4),
+    ('state', 'State', ExportPdfCell.tag, 1.6),
+    ('paid_on', 'Paid on', ExportPdfCell.date, 2.2),
+    ('amount', 'Amount', ExportPdfCell.money, 2.2),
+  ],
+  ExportFiles.savings: [
+    ('date', 'Date', ExportPdfCell.date, 2.2),
+    ('kind', 'Kind', ExportPdfCell.words, 2),
+    ('held_with', 'Held with', ExportPdfCell.words, 2.2),
+    ('goal', 'Goal', ExportPdfCell.words, 2.2),
+    ('put_in_by', 'Put in by', ExportPdfCell.words, 1.8),
+    ('amount', 'Amount', ExportPdfCell.money, 2.2),
+  ],
+  ExportFiles.plans: [
+    ('date', 'Date', ExportPdfCell.date, 2.2),
+    ('start', 'Start', ExportPdfCell.time, 1.2),
+    ('title', 'Title', ExportPdfCell.words, 4),
+    ('where', 'Where', ExportPdfCell.words, 2.4),
+    ('who', 'Who', ExportPdfCell.words, 1.6),
+  ],
+  ExportFiles.papers: [
+    ('name', 'Name', ExportPdfCell.words, 4),
+    ('folder', 'Folder', ExportPdfCell.words, 2.4),
+    ('ends_on', 'Ends on', ExportPdfCell.date, 2.2),
+    ('added_on', 'Added on', ExportPdfCell.date, 2.2),
+  ],
+};
+
+/// [t] as a PDF table: dates as "4 Dec 2026", amounts in the app's format
+/// (`formatCoveAmount`, ₹ and Indian grouping).
+ExportPdfTable exportPdfTable(
+  String heading,
+  List<ExportPdfColumn> cols,
+  ExportTable t,
+) {
+  final at = [for (final c in cols) t.header.indexOf(c.$1)];
+  String write(Object? v, ExportPdfCell cell) {
+    if (v == null) return '';
+    switch (cell) {
+      case ExportPdfCell.money:
+        final n = v is ExportMoney ? v.value : null;
+        return n == null ? '' : formatCoveAmount(n, symbol: '₹');
+      case ExportPdfCell.date:
+        final d = v is DateTime ? v : DateTime.tryParse(v.toString());
+        return d == null ? v.toString() : exportPdfDate(d);
+      case ExportPdfCell.category:
+        return resolveV3SpendCategory(v.toString())?.label ?? v.toString();
+      case ExportPdfCell.tag:
+        final s = v.toString().replaceAll('_', ' ');
+        return s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+      case ExportPdfCell.words:
+      case ExportPdfCell.time:
+        return v.toString();
+    }
+  }
+
+  return ExportPdfTable(
+    heading: heading,
+    header: [for (final c in cols) c.$2],
+    flex: [for (final c in cols) c.$4],
+    mono: {
+      for (var i = 0; i < cols.length; i++)
+        if (const {
+          ExportPdfCell.date,
+          ExportPdfCell.time,
+          ExportPdfCell.money,
+        }.contains(cols[i].$3))
+          i,
+    },
+    right: {
+      for (var i = 0; i < cols.length; i++)
+        if (cols[i].$3 == ExportPdfCell.money) i,
+    },
+    rows: [
+      for (final r in t.rows)
+        [
+          for (var i = 0; i < cols.length; i++)
+            at[i] < 0 || at[i] >= r.length ? '' : write(r[at[i]], cols[i].$3),
+        ],
+    ],
+  );
+}
+
+/// The app's fonts for the PDF: Urbanist and Space Mono Cove.
+Future<ExportPdfFonts> loadExportPdfFonts() async {
+  Future<Uint8List> read(String name) async =>
+      Uint8List.sublistView(await rootBundle.load('assets/fonts/$name.ttf'));
+  return ExportPdfFonts(
+    words: await read('Urbanist-Regular'),
+    wordsBold: await read('Urbanist-Bold'),
+    mono: await read('SpaceMonoCove-Regular'),
+  );
 }
 
 void _stopIf(bool Function()? isCancelled) {

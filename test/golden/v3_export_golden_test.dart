@@ -60,11 +60,19 @@ void main() {
     Uint8List(48 * 1024),
     'text/csv',
   );
-  final cases = <String, (ExportStage, ExportFile?)>{
-    'v3_export': (ExportStage.form, null),
-    'v3_export_ready': (ExportStage.ready, file),
-    'v3_export_failed': (ExportStage.failed, null),
-    'v3_export_empty': (ExportStage.empty, null),
+  final pdf = ExportFile(
+    'cove-dec-2026.pdf',
+    Uint8List(48 * 1024),
+    'application/pdf',
+  );
+  final cases = <String, (ExportStage, ExportFile?, ExportFormat)>{
+    'v3_export': (ExportStage.form, null, ExportFormat.csv),
+    'v3_export_ready': (ExportStage.ready, file, ExportFormat.csv),
+    'v3_export_failed': (ExportStage.failed, null, ExportFormat.csv),
+    'v3_export_empty': (ExportStage.empty, null, ExportFormat.csv),
+    // V3.21h, NO-FRAME: PDF picked, and its ready state.
+    'v3_export_pdf': (ExportStage.form, null, ExportFormat.pdf),
+    'v3_export_pdf_ready': (ExportStage.ready, pdf, ExportFormat.pdf),
   };
   for (final e in cases.entries) {
     testWidgets(e.key, (tester) async {
@@ -79,6 +87,7 @@ void main() {
               child: V3ExportSheet(
                 initialStage: e.value.$1,
                 initialFile: e.value.$2,
+                initialFormat: e.value.$3,
               ),
             ),
           ),
