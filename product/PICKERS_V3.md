@@ -79,3 +79,7 @@ Decisions:
   - Banks only. The kind reads Salary when a salary income lands there, else Savings (PROPOSED: Cove stores no account type, and has no joint accounts yet).
   - HOW IT GOES IN stays under it in the SIP form and Bring in. One-time saving keeps its Paid from chips.
 - **Two-word check** (change 67, PROPOSED 4): not built. Invite and join still ask for the two words.
+
+## Day and month only: the birthday (V3.21a)
+
+A birthday is a day and a month, so `V3IncomeDatePickerSheet(dayAndMonth: true)` shows no year anywhere: header "March", no weekday row and no weekday offset (the year is not the person's), days spoken "14 March". The arrows wrap December to January. Tapping the month name opens the twelve months, three across (PROPOSED 5, NO-FRAME; hint "Choose a month", PROPOSED). Picks carry the fixed leap year 2000 (`dayAndMonthYear`) so 29 Feb exists; it is never shown. Only the birthday uses this mode; every other caller keeps its year.

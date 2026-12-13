@@ -1286,6 +1286,17 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
   static ValueKey<String> shortcutKey(String label) =>
       ValueKey<String>('v3_income_cal_shortcut_$label');
 
+  /// The month name; in [dayAndMonth] mode a tap opens the twelve months.
+  static const ValueKey<String> monthHeaderKey =
+      ValueKey<String>('v3_income_date_picker_month_header');
+
+  static ValueKey<String> monthChoiceKey(int month) =>
+      ValueKey<String>('v3_income_date_picker_month_$month');
+
+  /// The fixed leap year a [dayAndMonth] pick carries, so 29 Feb exists.
+  /// It is never shown.
+  static const int dayAndMonthYear = 2000;
+
   final String title;
   final DateTime initialDate;
   final DateTime today;
@@ -1293,6 +1304,11 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
   final List<V3IncomeDateShortcut> shortcuts;
   final ValueChanged<DateTime> onDone;
   final VoidCallback onCancel;
+
+  /// Day and month only (the birthday, V3.21a): no year anywhere, no
+  /// weekdays, the month wraps December to January, the month name opens
+  /// the twelve months. The picked date is in [dayAndMonthYear].
+  final bool dayAndMonth;
 
   const V3IncomeDatePickerSheet({
     super.key,
@@ -1303,7 +1319,8 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
     this.shortcuts = const <V3IncomeDateShortcut>[],
     required this.onDone,
     required this.onCancel,
-  });
+    this.dayAndMonth = false,
+  }) : assert(!dayAndMonth || earliestAllowedDate == null);
 
   static Future<DateTime?> show({
     required BuildContext context,
@@ -1312,6 +1329,7 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
     required DateTime today,
     DateTime? earliestAllowedDate,
     List<V3IncomeDateShortcut> shortcuts = const <V3IncomeDateShortcut>[],
+    bool dayAndMonth = false,
   }) {
     return V3Popup.show<DateTime>(
       context: context,
@@ -1322,6 +1340,7 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
         today: today,
         earliestAllowedDate: earliestAllowedDate,
         shortcuts: shortcuts,
+        dayAndMonth: dayAndMonth,
         onDone: (picked) => Navigator.of(dialogContext).pop(picked),
         onCancel: () => Navigator.of(dialogContext).pop(),
       ),
@@ -1336,8 +1355,13 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
 class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
   late DateTime _selectedDate;
   late DateTime _visibleMonth;
+  bool _choosingMonth = false;
 
-  DateTime get _today => incomeCalendarDateUtc(widget.today);
+  DateTime _clean(DateTime d) => widget.dayAndMonth
+      ? DateTime.utc(V3IncomeDatePickerSheet.dayAndMonthYear, d.month, d.day)
+      : incomeCalendarDateUtc(d);
+
+  DateTime get _today => _clean(widget.today);
   DateTime? get _minAllowed => widget.earliestAllowedDate == null
       ? null
       : incomeCalendarDateUtc(widget.earliestAllowedDate!);
@@ -1345,7 +1369,7 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
   @override
   void initState() {
     super.initState();
-    var init = incomeCalendarDateUtc(widget.initialDate);
+    var init = _clean(widget.initialDate);
     if (_minAllowed != null && init.isBefore(_minAllowed!)) {
       init = _minAllowed!;
     }
@@ -1359,7 +1383,7 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
   }
 
   void _selectDate(DateTime day) {
-    final clean = incomeCalendarDateUtc(day);
+    final clean = _clean(day);
     if (!_isAllowed(clean)) return;
     setState(() {
       _selectedDate = clean;
@@ -1413,8 +1437,89 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
     );
   }
 
+  /// Moves the shown month by [delta]; day-and-month mode wraps in its year.
+  void _moveMonth(int delta) {
+    setState(() {
+      final m = _visibleMonth.month + delta;
+      _visibleMonth = widget.dayAndMonth
+          ? DateTime.utc(_visibleMonth.year, (m - 1) % 12 + 1, 1)
+          : DateTime.utc(_visibleMonth.year, m, 1);
+    });
+  }
+
+  void _toggleMonthChooser() =>
+      setState(() => _choosingMonth = !_choosingMonth);
+
+  // PROPOSED 5, NO-FRAME (V3.21a): the twelve months, drawn like the day
+  // cells, three across.
+  Widget _buildMonthCell(BuildContext context, int month) {
+    final isShown = month == _visibleMonth.month;
+    final shape = CoveShape.border(
+      V3Radius.calendarCell,
+      smoothing: V3Radius.smoothing,
+    );
+    void pick() => setState(() {
+          _visibleMonth = DateTime.utc(_visibleMonth.year, month, 1);
+          _choosingMonth = false;
+        });
+    return Semantics(
+      container: true,
+      button: true,
+      selected: isShown,
+      label: fullSpendMonthName(month),
+      onTap: pick,
+      excludeSemantics: true,
+      child: Material(
+        color: isShown ? V3Colors.ink : V3Colors.paper,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: V3IncomeDatePickerSheet.monthChoiceKey(month),
+          customBorder: shape,
+          onTap: pick,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: V3Size.minTapTarget,
+            ),
+            child: Center(
+              child: Text(
+                shortSpendMonthName(month),
+                style: V3Text.cardTitle
+                    .copyWith(
+                      fontWeight: isShown ? FontWeight.w700 : FontWeight.w500,
+                      color: isShown ? V3Colors.paper : V3Colors.ink,
+                    )
+                    .resolveBold(context),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMonthChooser(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var row = 0; row < 4; row++) ...[
+          if (row > 0) const SizedBox(height: V3Space.calendarGap),
+          Row(
+            children: [
+              for (var col = 0; col < 3; col++) ...[
+                if (col > 0) const SizedBox(width: V3Space.calendarGap),
+                Expanded(child: _buildMonthCell(context, row * 3 + col + 1)),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildDayCell(BuildContext context, DateTime day) {
-    final clean = incomeCalendarDateUtc(day);
+    final clean = _clean(day);
     final allowed = _isAllowed(clean);
     final isSelected = clean == _selectedDate;
     final isToday = clean == _today;
@@ -1435,10 +1540,12 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
       button: true,
       enabled: allowed,
       selected: isSelected,
-      label: formatIncomeShortWeekdayDate(
-        clean,
-        referenceYear: _today.year,
-      ),
+      label: widget.dayAndMonth
+          ? '${clean.day} ${fullSpendMonthName(clean.month)}'
+          : formatIncomeShortWeekdayDate(
+              clean,
+              referenceYear: _today.year,
+            ),
       onTap: allowed ? () => _selectDate(clean) : null,
       excludeSemantics: true,
       child: Opacity(
@@ -1480,7 +1587,9 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
       _visibleMonth.year,
       _visibleMonth.month,
     );
-    final leadingBlanks = _visibleMonth.weekday - 1; // Monday = 0
+    // Day-and-month mode has no weekdays: its year is not the person's.
+    final leadingBlanks =
+        widget.dayAndMonth ? 0 : _visibleMonth.weekday - 1; // Monday = 0
 
     final prevMonthEnd = DateTime.utc(
       _visibleMonth.year,
@@ -1489,8 +1598,19 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
     );
     final canGoPrev =
         _minAllowed == null || !prevMonthEnd.isBefore(_minAllowed!);
-    final monthHeader =
-        '${fullSpendMonthName(_visibleMonth.month)} ${_visibleMonth.year}';
+    final monthHeader = widget.dayAndMonth
+        ? fullSpendMonthName(_visibleMonth.month)
+        : '${fullSpendMonthName(_visibleMonth.month)} ${_visibleMonth.year}';
+    final headerText = V3InlineMonoText(
+      text: monthHeader,
+      proseStyle: V3Text.cardTitle.copyWith(color: V3Colors.ink),
+      monoStyle: V3Text.cardTitle.copyWith(
+        fontFamily: V3Text.monoFamily,
+        fontWeight: FontWeight.w500,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: V3Colors.ink,
+      ),
+    );
 
     final doneShape = CoveShape.border(
       V3Radius.button,
@@ -1527,47 +1647,68 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
           Row(
             children: [
               Expanded(
-                child: V3InlineMonoText(
-                  text: monthHeader,
-                  proseStyle: V3Text.cardTitle.copyWith(color: V3Colors.ink),
-                  monoStyle: V3Text.cardTitle.copyWith(
-                    fontFamily: V3Text.monoFamily,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: V3Colors.ink,
-                  ),
+                child: widget.dayAndMonth
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: Semantics(
+                          container: true,
+                          button: true,
+                          expanded: _choosingMonth,
+                          label: monthHeader,
+                          // PROPOSED 5, NO-FRAME hint (V3.21a).
+                          hint: 'Choose a month',
+                          onTap: _toggleMonthChooser,
+                          excludeSemantics: true,
+                          child: InkWell(
+                            key: V3IncomeDatePickerSheet.monthHeaderKey,
+                            onTap: _toggleMonthChooser,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: V3Size.minTapTarget,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(child: headerText),
+                                  V3Icons.of(
+                                    _choosingMonth
+                                        ? V3IconKey.chevronUp
+                                        : V3IconKey.chevronDown,
+                                    size: V3Size.addHeaderChevron,
+                                    color: V3Colors.ink,
+                                    excludeFromSemantics: true,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    : headerText,
+              ),
+              if (!_choosingMonth) ...[
+                _buildMonthNavButton(
+                  key: V3IncomeDatePickerSheet.prevMonthKey,
+                  label: 'Previous month',
+                  icon: V3IconKey.chevronLeft,
+                  enabled: canGoPrev,
+                  onTap: () => _moveMonth(-1),
                 ),
-              ),
-              _buildMonthNavButton(
-                key: V3IncomeDatePickerSheet.prevMonthKey,
-                label: 'Previous month',
-                icon: V3IconKey.chevronLeft,
-                enabled: canGoPrev,
-                onTap: () => setState(() {
-                  _visibleMonth = DateTime.utc(
-                    _visibleMonth.year,
-                    _visibleMonth.month - 1,
-                    1,
-                  );
-                }),
-              ),
-              _buildMonthNavButton(
-                key: V3IncomeDatePickerSheet.nextMonthKey,
-                label: 'Next month',
-                icon: V3IconKey.chevronRight,
-                enabled: true,
-                onTap: () => setState(() {
-                  _visibleMonth = DateTime.utc(
-                    _visibleMonth.year,
-                    _visibleMonth.month + 1,
-                    1,
-                  );
-                }),
-              ),
+                _buildMonthNavButton(
+                  key: V3IncomeDatePickerSheet.nextMonthKey,
+                  label: 'Next month',
+                  icon: V3IconKey.chevronRight,
+                  enabled: true,
+                  onTap: () => _moveMonth(1),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: V3Space.xs),
-          LayoutBuilder(
+          if (_choosingMonth)
+            _buildMonthChooser(context)
+          else
+            LayoutBuilder(
             builder: (context, constraints) {
               final textScale = MediaQuery.textScalerOf(context).scale(1.0);
               const minSevenColWidth =
@@ -1582,7 +1723,7 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!useCompactGrid) ...[
+                  if (!useCompactGrid && !widget.dayAndMonth) ...[
                     ExcludeSemantics(
                       child: Row(
                         children: [

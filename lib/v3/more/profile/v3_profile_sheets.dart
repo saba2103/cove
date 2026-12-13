@@ -112,7 +112,7 @@ class V3ProfileBirthday {
   static String _key(String userId) => 'cove_user_birthday_$userId';
 
   /// A leap year, so 29 Feb is kept.
-  static const int year = 2000;
+  static const int year = V3IncomeDatePickerSheet.dayAndMonthYear;
 
   static Future<DateTime?> read(String userId) async {
     final prefs = await SharedPreferences.getInstance();
@@ -309,8 +309,12 @@ class _V3EditProfileSheetState extends ConsumerState<V3EditProfileSheet> {
     final picked = await V3IncomeDatePickerSheet.show(
       context: context,
       title: 'Birthday',
-      initialDate: b == null ? now : DateTime(now.year, b.month, b.day),
+      // Day and month only (V3.21a); the leap year keeps 29 Feb.
+      initialDate: b == null
+          ? DateTime(V3ProfileBirthday.year, now.month, now.day)
+          : DateTime(V3ProfileBirthday.year, b.month, b.day),
       today: now,
+      dayAndMonth: true,
     );
     if (picked == null || !mounted) return;
     setState(

@@ -1,6 +1,7 @@
 // V3.20j item 4: Phase 20 tone, wording and logs (base 662af4fd, the
-// alpha.10 release; everything after it is Phase 20). Open-ended: the diff
-// runs from the base to the working tree until V3.20k pins it.
+// alpha.10 release; everything after it is Phase 20). Pinned in V3.21a:
+// the diff runs from the base to 289bd87a (release 3.1.0-alpha.11, the end
+// of Phase 20), so Phase 21 strings are read by the Phase 21 test.
 // (a) No string added in Phase 20 says "overdue", "kept" (except the exact
 //     allowed strings), "fixed costs", "went out", "came in", "The Nest",
 //     "Nest", "laptop" or "cove.app/pair"; no phone-number field is added;
@@ -16,6 +17,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = '662af4fd'; // release 3.1.0-alpha.10
+const _end = '289bd87a'; // release 3.1.0-alpha.11
 
 const _banned = <String>[
   'overdue',
@@ -69,6 +71,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -236,7 +239,7 @@ void main() {
 
     test('no file Phase 20 added logs anything', () {
       final r = Process.runSync('git', [
-        'diff', '--name-only', '--diff-filter=A', _base, '--', 'lib',
+        'diff', '--name-only', '--diff-filter=A', _base, _end, '--', 'lib',
       ]);
       final added = (r.stdout as String)
           .split('\n')

@@ -990,6 +990,7 @@ void main() {
       String? partner = 'Ancy',
       String? photo,
       List<DateTime?>? written,
+      Future<DateTime?> Function(String userId) read = profileTestBirthday,
     }) async {
       final saved = <String>[];
       await _pump(
@@ -1004,7 +1005,7 @@ void main() {
           ),
         ],
         home: V3EditProfileSheet(
-          readBirthday: profileTestBirthday,
+          readBirthday: read,
           writeBirthday: (_, d) async => written?.add(d),
         ),
         size: const Size(393, 1000),
@@ -1046,7 +1047,11 @@ void main() {
         await tester.tap(find.byKey(V3EditProfileSheet.birthdayKey));
         await tester.pumpAndSettle();
         await tester.tap(
-          find.byKey(V3IncomeDatePickerSheet.dayCellKey(DateTime(2026, 3, 9))),
+          find.byKey(
+            V3IncomeDatePickerSheet.dayCellKey(
+              DateTime(V3ProfileBirthday.year, 3, 9),
+            ),
+          ),
         );
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(V3IncomeDatePickerSheet.doneButtonKey));
@@ -1058,6 +1063,26 @@ void main() {
         expect(written, [DateTime(V3ProfileBirthday.year, 3, 9)]);
       });
     });
+
+    // V3.21a: a saved birthday reopens on its day and month, 29 Feb too,
+    // in a year with no 29 Feb, and no year shows.
+    for (final saved in [DateTime(2000, 3, 14), DateTime(2000, 2, 29)]) {
+      testWidgets('a saved ${saved.day}/${saved.month} reopens on its day '
+          'and month', (tester) async {
+        await withClock(Clock.fixed(DateTime(2026, 12, 13)), () async {
+          await pumpEdit(tester, read: (_) async => saved);
+          await tester.tap(find.byKey(V3EditProfileSheet.birthdayKey));
+          await tester.pumpAndSettle();
+          final cell = find.byKey(V3IncomeDatePickerSheet.dayCellKey(saved));
+          expect(cell, findsOneWidget);
+          expect(tester.getSemantics(cell), isSemantics(isSelected: true));
+          expect(find.textContaining(RegExp(r'\d{4}')), findsNothing);
+          await tester.tap(find.byKey(V3IncomeDatePickerSheet.doneButtonKey));
+          await tester.pumpAndSettle();
+          expect(find.text(V3ProfileBirthday.label(saved)), findsOneWidget);
+        });
+      });
+    }
 
     testWidgets('Save changes waits for a change', (tester) async {
       await pumpEdit(tester);

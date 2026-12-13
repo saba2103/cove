@@ -4,6 +4,19 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.12] — in progress
+
+### Changed
+- **Phase 21 (`V3.21a`): the birthday picker, day and month only (`Dec 13, 2026`)**:
+  - *Outcome*:
+    - **The birthday picker shows no year anywhere**: the header reads "March", not "March 2026"; no weekdays; days are spoken "14 March". The month moves with the arrows and **wraps from December to January and back**.
+    - **Tapping the month name opens the twelve months** (Jan to Dec, three across; PROPOSED 5, NO-FRAME); one tap shows that month.
+    - **29 February can be picked**, and a saved 29 February now reopens on 29 February (it opened on 1 March in a year without one).
+    - The Birthday row and Edit profile still read "14 Mar"; a saved birthday keeps its day and month. Every other date picker (income, loans closed) is unchanged and keeps its year.
+  - *Under the Hood*:
+    - `V3IncomeDatePickerSheet` gains `dayAndMonth` (and `show(dayAndMonth:)`), `monthHeaderKey`, `monthChoiceKey(m)` and `dayAndMonthYear` (2000, the fixed leap year a pick carries). `V3ProfileBirthday.year` now reads it; `V3EditProfileSheet._pickBirthday` opens the picker in that mode on the stored day and month.
+    - Tests: new `test/v3/v3_21a_birthday_picker_test.dart` (no four-digit year in any text or semantics label, also in the months; wrap both ways; 29 Feb; the month chooser; screen reader labels; 200 percent at 393 and 320; the year mode keeps "March 2026", weekdays and year roll-over). Edit profile: a saved 14 Mar and 29 Feb reopen selected. Goldens `v3_21a_birthday_picker` (393 and 320, 1x and 2x) and `v3_21a_birthday_picker_months` (393 and 320).
+
 ## [3.1.0-alpha.11] — 2026-12-13
 
 ### Release Summary — Cove 3.1.0-alpha.11 (`3.1.0-alpha.11+25`, display `v3.1-alpha.11`)
