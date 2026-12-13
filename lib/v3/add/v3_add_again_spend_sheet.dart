@@ -21,6 +21,7 @@ import '../widgets/v3_toast.dart';
 import 'v3_add_sheet_frame.dart';
 import 'v3_inline_mono_text.dart';
 import 'v3_same_spend_sheet.dart';
+import '../view/partner_words.dart';
 
 /// Formats the stored payment method of [rawMethod] for v3 Spend rows & sheets
 /// without inventing card digits (`'upi' -> 'UPI'`, `'cash' -> 'Cash'`,
@@ -67,7 +68,7 @@ String formatV3SpendWhoSegment(
   if (byViewer) return 'You';
   return header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
 }
 
 /// Formats `<Category> · <who> · <how>` (omitting `<how>` cleanly when blank)

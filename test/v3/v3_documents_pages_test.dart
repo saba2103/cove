@@ -445,9 +445,9 @@ void main() {
     _tw('counts are real and per person', (tester) async {
       final saba = await _Phone.create(tester);
       await _pump(tester, saba, const V3DocumentsPage(hasBottomNav: false));
-      // 19 papers in the fixture; Ancy's 2 private ones never count for Saba.
+      // 19 documents in the fixture; Ancy's 2 private ones never count for Saba.
       // Due (30 days or past): the laptop and the PUC.
-      expect(find.text('17 papers · 2 due'), findsOneWidget);
+      expect(find.text('17 documents · 2 due'), findsOneWidget);
       expect(find.byKey(V3DocumentsPage.folderRowKey('doc_folder:$_home:ids')), findsOneWidget);
       expect(find.byKey(V3DocStack.lockKey('doc_folder:$_home:ids')), findsOneWidget);
       expect(find.byKey(V3DocStack.lockKey('doc_folder:$_home:home')), findsNothing);
@@ -460,7 +460,7 @@ void main() {
       final ancy = await _Phone.create(tester, viewer: _ancy);
       await _pump(tester, ancy, const V3DocumentsPage(hasBottomNav: false));
       // Saba's 3 private papers never count for Ancy.
-      expect(find.text('16 papers · 2 due'), findsOneWidget);
+      expect(find.text('16 documents · 2 due'), findsOneWidget);
     });
 
     _tw('a folder opens its page; it is one button with its words', (tester) async {
@@ -473,7 +473,7 @@ void main() {
           matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.button == true),
         )),
         matchesSemantics(
-          label: 'Vehicle, 2 papers, next due 14 Oct',
+          label: 'Vehicle, 2 documents, next due 14 Oct',
           isButton: true,
           hasTapAction: true,
         ),
@@ -496,7 +496,7 @@ void main() {
       final phone = await _Phone.create(tester, fixture: V3MoreFixture.dayOne());
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
       expect(find.byKey(V3DocumentsPage.dayOneKey), findsOneWidget);
-      expect(find.text('Papers, safe and findable'), findsOneWidget);
+      expect(find.text('Documents, safe and findable'), findsOneWidget);
       await _tap(tester, find.byKey(V3DocumentsPage.dayOneAddKey));
       expect(find.byKey(V3AddPaperSheet.sheetKey), findsOneWidget);
       // V3.19d: the header's paper is icon1/document (change 65); still no
@@ -540,7 +540,7 @@ void main() {
     _tw('rows say who sees it and the date; Add a paper picks the folder', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
-      expect(find.text('3 papers'), findsOneWidget);
+      expect(find.text('3 documents'), findsOneWidget);
       expect(find.text('Both of you · Renews 22 Nov 2026'), findsOneWidget);
       expect(find.text('Just you · Ends 30 Jun 2051'), findsOneWidget);
       // The folder's lock shows by its count (a "Just you" paper in it).
@@ -553,7 +553,7 @@ void main() {
 
     // V3.19b: the open folder is one sheet on the Documents page (its body
     // grows around the rows), so its rows are built with it.
-    _tw('a folder of 100 papers opens and scrolls to the end', (tester) async {
+    _tw('a folder of 100 documents opens and scrolls to the end', (tester) async {
       final phone = await _Phone.create(tester, fixture: V3MoreFixture.dayOne());
       await tester.runAsync(() async {
         final t = DateTime.utc(2026, 1, 1);
@@ -574,7 +574,7 @@ void main() {
       });
       await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
       // The header's count and the folder's.
-      expect(find.text('100 papers'), findsNWidgets(2));
+      expect(find.text('100 documents'), findsNWidgets(2));
       await tester.scrollUntilVisible(find.byKey(V3FolderPage.addKey), 600, scrollable: find.byType(Scrollable).first);
       expect(find.byKey(V3FolderPage.paperRowKey('p99')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1089,11 +1089,11 @@ void main() {
     final states = <String, (DateTime, V3MoreFixture Function(), String)>{
       // V3.19a: the due dates moved onto the folder tabs; each day checks
       // the header's count (car insurance, 22 Nov, enters the 30 days on 23 Oct).
-      'Today': (V3MoreFixture.now, V3MoreFixture.today, '17 papers · 2 due'),
-      'Day one': (V3MoreFixture.now, V3MoreFixture.dayOne, 'Papers, safe and findable'),
-      'Missed a payment': (DateTime(2026, 10, 5, 9), V3MoreFixture.today, '17 papers · 2 due'),
-      'Over budget': (DateTime(2026, 10, 25, 9), V3MoreFixture.today, '17 papers · 3 due'),
-      'Month end': (DateTime(2026, 10, 31, 9), V3MoreFixture.today, '17 papers · 3 due'),
+      'Today': (V3MoreFixture.now, V3MoreFixture.today, '17 documents · 2 due'),
+      'Day one': (V3MoreFixture.now, V3MoreFixture.dayOne, 'Documents, safe and findable'),
+      'Missed a payment': (DateTime(2026, 10, 5, 9), V3MoreFixture.today, '17 documents · 2 due'),
+      'Over budget': (DateTime(2026, 10, 25, 9), V3MoreFixture.today, '17 documents · 3 due'),
+      'Month end': (DateTime(2026, 10, 31, 9), V3MoreFixture.today, '17 documents · 3 due'),
     };
     for (final e in states.entries) {
       _tw('five states: ${e.key}', (tester) async {
@@ -1150,10 +1150,10 @@ void main() {
 
       walk(tester.getSemantics(find.byKey(V3DocumentsPage.pageKey)));
       int at(String s) => order.indexWhere((l) => l.contains(s));
-      expect(at('Documents'), lessThan(at('IDs, 4 papers')));
-      expect(at('IDs, 4 papers'), lessThan(at('Insurance, 3 papers')));
-      expect(at('Insurance, 3 papers'), lessThan(at('Warranties, 2 papers, next due 1 May')));
-      expect(at('Warranties, 2 papers'), lessThan(at(kDocumentsFootLine)));
+      expect(at('Documents'), lessThan(at('IDs, 4 documents')));
+      expect(at('IDs, 4 documents'), lessThan(at('Insurance, 3 documents')));
+      expect(at('Insurance, 3 documents'), lessThan(at('Warranties, 2 documents, next due 1 May')));
+      expect(at('Warranties, 2 documents'), lessThan(at(kDocumentsFootLine)));
       handle.dispose();
     });
   });
@@ -1290,7 +1290,7 @@ void main() {
       final phone = await _Phone.create(tester);
       phone.lock.passes = false;
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
-      expect(find.text('Your papers are locked'), findsOneWidget);
+      expect(find.text('Your documents are locked'), findsOneWidget);
       expect(find.text('Unlock with your phone’s lock to see them.'), findsOneWidget);
       expect(find.text('Locked'), findsOneWidget);
       expect(find.byKey(V3DocumentsPage.plusKey), findsNothing);
@@ -1298,14 +1298,14 @@ void main() {
       final semantics = tester.ensureSemantics();
       expect(
         tester.getSemantics(find.byKey(V3DocumentsLockGate.messageKey)).label,
-        'Your papers are locked. Unlock with your phone’s lock to see them.',
+        'Your documents are locked. Unlock with your phone’s lock to see them.',
       );
       semantics.dispose();
 
       phone.lock.passes = true;
       await _tap(tester, find.byKey(V3DocumentsLockGate.unlockKey));
       expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
-      expect(find.text('Your papers are locked'), findsNothing);
+      expect(find.text('Your documents are locked'), findsNothing);
     });
 
     _tw('No screen lock: Open settings, then back with a lock set it asks and opens', (tester) async {
@@ -1321,7 +1321,7 @@ void main() {
       expect(find.text('Set a screen lock first'), findsOneWidget);
       expect(
         find.text(
-          'Your phone has no lock, so anyone holding it could open your papers. '
+          'Your phone has no lock, so anyone holding it could open your documents. '
           'Set one in your phone’s settings, then come back.',
         ),
         findsOneWidget,
@@ -1360,7 +1360,7 @@ void main() {
       await _settle(tester);
       expect(find.text('Renamed to Pet papers'), findsOneWidget);
       expect((await tester.runAsync(() => phone.db.getDocFolders(_home)))!.last.name, 'Pet papers');
-      expect(find.text('Drag to reorder. A folder with papers asks where they go before it’s deleted.'), findsOneWidget);
+      expect(find.text('Drag to reorder. A folder with documents asks where they go before it’s deleted.'), findsOneWidget);
 
       await _tap(tester, find.byKey(V3EditFoldersPage.binKey(pets)));
       expect(find.text('DELETE THIS FOLDER?'), findsOneWidget);

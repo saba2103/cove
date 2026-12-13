@@ -150,9 +150,11 @@ void main() {
   });
 
   test('(a) "kept" is allowed only as the exact strings', () {
+    // V3.21g: the page now says "<name> said no."; this diff is pinned to
+    // the alpha.11 release, so the Phase 20 line stays allowed here only.
     final src =
         File('lib/v3/more/profile/v3_delete_ask_pages.dart').readAsStringSync();
-    expect(src, contains("'\$name kept it all'"));
+    expect(src, isNot(contains('kept it all')));
     final kept = [
       for (final (file, line) in _addedLines())
         for (final s in _literalsOnLine(line))
@@ -280,6 +282,11 @@ void main() {
     final bare = <String>[];
     for (final MapEntry(key: w, value: source) in _wording.entries) {
       if (!source.startsWith('PROPOSED')) continue;
+      // V3.21g replaced these two (Saba, 13 Dec 2026).
+      if (const {'kept it all', 'Too many tries. Try again in a minute.'}
+          .contains(w)) {
+        continue;
+      }
       final files = _filesWith(w);
       expect(files, isNotEmpty, reason: 'still in lib: $w');
       if (!files.any((f) => File(f).readAsStringSync().contains('NO-FRAME'))) {

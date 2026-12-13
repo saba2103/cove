@@ -208,7 +208,7 @@ void main() {
       expect(_lineOf(tester, V3MoreDoor.mood), 'Checked in');
       expect(
         _lineOf(tester, V3MoreDoor.documents),
-        startsWith('${more.papers.length} papers · '),
+        startsWith('${more.papers.length} documents · '),
       );
       final overview = accounts.accounts.where((a) => a.closedAt == null);
       final cards = overview.where((a) => a.kind == 'card').length;
@@ -339,7 +339,7 @@ void main() {
       );
       expect(
         _lineOf(tester, V3MoreDoor.documents),
-        'Set a screen lock on this phone to keep papers safe.',
+        'Set a screen lock on this phone to keep documents safe.',
       );
       await _pump(
         tester,

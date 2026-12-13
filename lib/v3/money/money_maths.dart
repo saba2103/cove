@@ -8,6 +8,7 @@ import '../charts/v3_split_bars.dart';
 import '../income/income_data.dart';
 import '../spends/spend_maths.dart';
 import '../theme/v3_tokens.dart';
+import '../view/partner_words.dart';
 
 /// Converts [amount] to integer paise using half-up rounding (`0.5 -> 1`) so
 /// sums, differences, and comparisons never suffer IEEE-754 floating-point drift.
@@ -468,7 +469,7 @@ MonthIncomeFigures computeMonthIncomeFigures({
   String? currentUserId,
   String? partnerUserId,
   String viewerLabel = 'You',
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   String? viewerProfileName,
   String? partnerProfileName,
   bool hasPartner = true,
@@ -477,7 +478,7 @@ MonthIncomeFigures computeMonthIncomeFigures({
   final monthName = fullSpendMonthName(parsed.month);
   final monthShort = shortSpendMonthName(parsed.month);
   final cleanPartnerLabel =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
   var landedTotalPaise = 0;
   var expectedTotalPaise = 0;
@@ -930,7 +931,7 @@ PaydaySummary computePayday({
   Iterable<LocalIncomeReceipt> receipts = const <LocalIncomeReceipt>[],
   String? currentUserId,
   String? partnerUserId,
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   String? viewerProfileName,
   String? partnerProfileName,
   bool hasPartner = true,
@@ -938,7 +939,7 @@ PaydaySummary computePayday({
   final todayUtc = DateTime.utc(today.year, today.month, today.day);
   final todayKey = formatIncomeDateKey(todayUtc);
   final cleanPartner =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
   final salaryCandidates = <({
     LocalIncome income,

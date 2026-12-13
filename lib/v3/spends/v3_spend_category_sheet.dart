@@ -21,6 +21,7 @@ import 'spend_providers.dart';
 import 'v3_budget_setup_sheet.dart';
 import 'v3_category_form.dart';
 import 'v3_spend_sheet.dart';
+import '../view/partner_words.dart';
 
 /// A spend category as a tall item sheet (V3.14c; Figma `692:16264` "Cove ·
 /// Spends · Category · Eating out (over its budget) · sheet", prototype
@@ -226,13 +227,15 @@ class _V3SpendCategoryViewState extends ConsumerState<V3SpendCategoryView> {
         ref.watch(v3PickOthersInCategoryProvider(widget.categoryLabel));
     final header = ref.watch(v3HomeHeaderProvider);
     final partnerName = header.partner?.name.trim() ?? '';
-    final partnerLabel = partnerName.isEmpty ? 'Partner' : partnerName;
+    final partnerLabel = partnerName.isEmpty ? kYourPartner : partnerName;
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final accountsById = ref.watch(v3AccountsByIdMapProvider);
     final countLabel =
         '${detail.spendCount} ${detail.spendCount == 1 ? 'spend' : 'spends'}';
-    final whose = lens.forViewer! ? 'your' : "$partnerLabel's";
+    final whose = lens.forViewer!
+        ? 'your'
+        : "${partnerMidSentence(partnerLabel)}'s";
 
     return Column(
       key: V3SpendCategorySheet.pageKey,

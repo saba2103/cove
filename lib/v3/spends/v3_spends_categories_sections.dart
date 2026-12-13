@@ -22,6 +22,7 @@ import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_category_form.dart';
 import 'v3_spends_all_tab.dart';
+import '../view/partner_words.dart';
 
 /// Body of the `Categories` sub-tab on the v3 Spends page (`V3.2g` item 1;
 /// Figma `486:16228`, `486:14549`, and `03-prototype/src/spends.js` `catTab()`):
@@ -439,7 +440,7 @@ class V3BiggestSpendsSection extends ConsumerWidget {
     final headerData = ref.watch(v3HomeHeaderProvider);
     final partnerLabel = headerData.partner?.name.trim().isNotEmpty == true
         ? headerData.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
 
@@ -460,7 +461,7 @@ class V3BiggestSpendsSection extends ConsumerWidget {
                 V3SpendsWhoPick.viewer =>
                   '${biggest.topThreeSharePercent}% of your spends',
                 V3SpendsWhoPick.partner =>
-                  '${biggest.topThreeSharePercent}% of $partnerLabel’s spends',
+                  '${biggest.topThreeSharePercent}% of ${partnerMidSentence(partnerLabel)}’s spends',
               },
               proseStyle: V3Text.small.copyWith(color: V3Colors.graphite),
               monoStyle: V3Text.monoSmall.copyWith(
@@ -952,7 +953,7 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
     final headerData = ref.watch(v3HomeHeaderProvider);
     final partnerLabel = headerData.partner?.name.trim().isNotEmpty == true
         ? headerData.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final accountsById = ref.watch(v3AccountsByIdMapProvider);

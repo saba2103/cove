@@ -15,6 +15,7 @@ import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_spends_categories_sections.dart';
+import '../view/partner_words.dart';
 
 /// Immutable flattened entry in the `All` tab's lazy [SliverList.builder] so
 /// scrolling hundreds of spends performs zero per-frame list allocations.
@@ -82,7 +83,7 @@ List<V3AllTabListEntry> _allTabEntries(
   final accountsById = ref.watch(v3AccountsByIdMapProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
 
   final entries = <V3AllTabListEntry>[];
   for (var gIdx = 0; gIdx < groups.length; gIdx++) {
@@ -124,7 +125,7 @@ List<V3AllTabListEntry> _allTabEntries(
           : spendAmountSpeech(
               exp,
               share,
-              whose: lens.forViewer! ? 'your' : "$partnerLabel's",
+              whose: lens.forViewer! ? 'your' : "${partnerMidSentence(partnerLabel)}'s",
             );
       final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
       final semanticSummary =
@@ -327,7 +328,7 @@ class V3SpendsAllTab extends ConsumerWidget {
     final accountsById = ref.watch(v3AccountsByIdMapProvider);
     final partnerLabel = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
 
     final lens = ref.watch(v3SpendsPickLensProvider);
     final groups = groupFilteredSpendsByCalendarDayDesc(
@@ -384,7 +385,7 @@ class V3SpendsAllTab extends ConsumerWidget {
                   whoLabel: entry.whoLabel,
                   accountsById: accountsById,
                   share: lens.isPicked ? lens.share(entry.expense) : null,
-                  whose: lens.forViewer == false ? "$partnerLabel's" : 'your',
+                  whose: lens.forViewer == false ? "${partnerMidSentence(partnerLabel)}'s" : 'your',
                   showSeparator: !entry.isLastInDay,
                   onTap: onTapSpend == null
                       ? null

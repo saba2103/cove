@@ -26,7 +26,7 @@ import 'v3_documents_common.dart';
 import 'v3_edit_folders_page.dart' show V3PaperGrip;
 
 /// NO-FRAME: shown when this phone has no key for the home yet (`V3.8g`).
-const String kPaperNoKeyLine = 'This phone cannot lock papers yet. Try again once it has synced.';
+const String kPaperNoKeyLine = 'This phone cannot lock documents yet. Try again once it has synced.';
 
 /// Cove v3 **Add a paper** (`V3.8h` item 4, Figma 486:33795).
 ///

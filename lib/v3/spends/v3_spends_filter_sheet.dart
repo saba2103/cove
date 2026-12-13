@@ -9,6 +9,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import '../view/partner_words.dart';
 
 /// Bottom sheet for filtering day-to-day spends (`V3.2j` item 2; Figma
 /// `486:14221` `Cove · Spends · Filter spends` and `03-prototype/src/spends.js`
@@ -124,7 +125,7 @@ class _V3SpendsFilterSheetState extends ConsumerState<V3SpendsFilterSheet> {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerLabel = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final accountsById = ref.watch(v3AccountsByIdMapProvider);

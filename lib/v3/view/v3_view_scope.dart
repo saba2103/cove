@@ -11,6 +11,7 @@ import '../commitments/commitment_providers.dart'
 import '../commitments/view_share.dart';
 import '../home/v3_home_data.dart' show v3HomeHeaderProvider;
 import 'v3_view.dart';
+import 'partner_words.dart';
 
 // One page's copy of the data for a view (`V3.15d`, change log 16): the share
 // rule of `view_share.dart` applied to bills, subscriptions, loans and
@@ -38,7 +39,7 @@ class V3ViewScope {
     this.viewerIsHomeCreator = true,
     this.homeCreatorId,
     this.viewerName = 'You',
-    this.partnerName = 'Partner',
+    this.partnerName = kYourPartner,
   });
 
   static const V3ViewScope together = V3ViewScope(view: V3View.together);
@@ -171,7 +172,7 @@ final v3ViewScopeProvider = Provider<V3ViewScope>((ref) {
         ref.watch(v3ViewerCommitmentRoleProvider) == CommitmentWhoPays.you,
     homeCreatorId: ref.watch(v3SafeActiveHomeCreatorIdProvider),
     viewerName: header.viewer.name,
-    partnerName: header.partner?.name ?? 'Partner',
+    partnerName: header.partner?.name ?? kYourPartner,
   );
 });
 
@@ -187,7 +188,7 @@ final v3PersonViewScopesProvider =
         ref.watch(v3ViewerCommitmentRoleProvider) == CommitmentWhoPays.you,
     homeCreatorId: ref.watch(v3SafeActiveHomeCreatorIdProvider),
     viewerName: header.viewer.name,
-    partnerName: header.partner?.name ?? 'Partner',
+    partnerName: header.partner?.name ?? kYourPartner,
   );
   return (viewer: viewer, partner: viewer.otherPerson);
 });

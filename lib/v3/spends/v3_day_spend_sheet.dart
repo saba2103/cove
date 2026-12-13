@@ -19,6 +19,7 @@ import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_spend_sheet.dart';
+import '../view/partner_words.dart';
 
 /// Bottom sheet showing a single calendar day's spends (`V3.2h` item 3;
 /// Figma `486:13246` `Spends · day sheet`, `sheet-11-day.png`, and
@@ -266,7 +267,7 @@ class V3DaySpendSheet extends ConsumerWidget {
         : const <LocalExpense>[];
     final headerData = ref.watch(v3HomeHeaderProvider);
     final partnerName = headerData.partner?.name.trim() ?? '';
-    final partnerLabel = partnerName.isNotEmpty ? partnerName : 'Partner';
+    final partnerLabel = partnerName.isNotEmpty ? partnerName : kYourPartner;
     String whoOf(LocalExpense e) => isSpendPaidByViewer(
           e,
           currentUserId: headerData.currentUserId,

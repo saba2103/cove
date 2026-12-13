@@ -54,7 +54,7 @@ class V3DocumentsWidget extends StatelessWidget {
     final bigNumber = d.hasNext ? '${d.nextDate!.day}' : '${d.papers}';
     final bigWord = d.hasNext
         ? _months[d.nextDate!.month - 1]
-        : (d.papers == 1 ? 'paper' : 'papers');
+        : (d.papers == 1 ? 'document' : 'documents');
     return V3HomeSmallWidget(
       key: cardKey,
       title: 'Documents',

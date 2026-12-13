@@ -11,6 +11,7 @@ import '../../widgets/v3_section.dart';
 import '../time_format.dart';
 import '../time_page_data.dart';
 import 'calendar_day_data.dart';
+import '../../view/partner_words.dart';
 
 /// Routines at the foot of today's Day view (`V3.17e`; entries 71 and 76,
 /// Figma 692:33794 / 692:33798 / 692:33799; prototype `wave10.js`
@@ -190,7 +191,7 @@ class _LineState extends State<_Line> {
 
   String _owner(V3TimeOwner o) => switch (o) {
     V3TimeOwner.both => 'Together',
-    V3TimeOwner.partner => "${widget.partnerName ?? 'Partner'}'s",
+    V3TimeOwner.partner => "${widget.partnerName ?? kYourPartner}'s",
     _ => 'Yours',
   };
 

@@ -8,6 +8,7 @@ import '../free_together.dart';
 import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
+import '../../view/partner_words.dart';
 
 // Words and maths of the plan and routine sheets (`V3.7f`).
 
@@ -170,7 +171,7 @@ String routineOwnerCaps(V3TimeOwner owner, V3TimePeople people) =>
     'Routine · ${switch (owner) {
       V3TimeOwner.viewer => 'Yours',
       V3TimeOwner.both => 'Together',
-      _ => "${people.partnerName ?? 'Partner'}'s",
+      _ => "${people.partnerName ?? kYourPartner}'s",
     }}';
 
 /// The owner line under the title (prototype `routineSheet`).

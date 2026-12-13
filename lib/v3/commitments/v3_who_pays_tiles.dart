@@ -15,6 +15,7 @@ import '../widgets/v3_avatar_stack.dart';
 import 'commitment_backfill.dart' show CommitmentWhoPays;
 import 'commitment_data.dart';
 import 'commitment_providers.dart';
+import '../view/partner_words.dart';
 
 /// Both, half each (`V3.15c`): the viewer's half rounds down to the paisa and
 /// the other person's takes the rest, so the two always add up to the bill.
@@ -35,7 +36,7 @@ import 'commitment_providers.dart';
 /// The line under the You or Ancy tile (change 15), from the phone's side.
 String whoPaysOneLine(CommitmentWhoPays who, String partnerName) =>
     who == CommitmentWhoPays.ancy
-    ? 'It’s on $partnerName. You see it too.'
+    ? 'It’s on ${partnerMidSentence(partnerName)}. You see it too.'
     : 'It’s on you. $partnerName sees it too.';
 
 /// The quiet line on the Edit form of a row saved with a custom split
@@ -96,7 +97,7 @@ class V3WhoPaysSection extends ConsumerWidget {
     final viewer = header.viewer;
     final partner =
         header.partner ??
-        V3AvatarPerson(name: partnerName.isEmpty ? 'Partner' : partnerName);
+        V3AvatarPerson(name: partnerOrYourPartner(partnerName));
     final note = V3Text.secondary.copyWith(color: V3Colors.graphite);
 
     final children = <Widget>[
@@ -154,7 +155,8 @@ class V3WhoPaysSection extends ConsumerWidget {
         Semantics(
           key: V3WhoPaysKeys.amounts,
           container: true,
-          label: 'You ${fig(split?.viewer)}, $partnerName ${fig(split?.other)}',
+          label:
+              'You ${fig(split?.viewer)}, ${partnerMidSentence(partnerName)} ${fig(split?.other)}',
           excludeSemantics: true,
           child: Row(
             children: [

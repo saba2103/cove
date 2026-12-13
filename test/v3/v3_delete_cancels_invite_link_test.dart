@@ -185,9 +185,11 @@ const _ancyUser = CoveUser(
 /// Today's lines, with no link (the "frame" for rule 10: nothing may differ).
 const _todayLines = [
   'This wipes what Cove keeps on this phone: your records, the Home photos, '
-      'papers and their files, mood entries with their photos and voice notes, '
+      'documents and their files, mood entries with their photos and voice notes, '
       'and keys. Then it signs you out.',
-  "Partner's phone keeps the home, its history and the Home photos.",
+  // V3.21g: the profile's "Partner" placeholder is not a name.
+  "Your partner's phone, if connected, keeps the home, its history and "
+      'the Home photos.',
   'This cannot be undone.',
 ];
 

@@ -5,6 +5,7 @@ import '../../sync/db/app_database.dart';
 import '../commitments/commitment_backfill.dart' show CommitmentWhoPays;
 import 'saving_maths.dart';
 import 'saving_models.dart';
+import '../view/partner_words.dart';
 
 // Each holding says who put in what (`V3.15h`, change log 24).
 //
@@ -295,7 +296,7 @@ class V3WhoPutInDraft {
 /// The line under the You or Ancy tile (prototype `wave6.js` bringIn).
 String whoPutInOneLine(SavingPutInBy who, String partnerName) =>
     who == SavingPutInBy.ancy
-        ? 'All $partnerName’s. You see it too.'
+        ? 'All ${partnerMidSentence(partnerName)}’s. You see it too.'
         : 'All yours. $partnerName sees it too.';
 
 /// The line under Both (Figma 692:32197; prototype for Half each).

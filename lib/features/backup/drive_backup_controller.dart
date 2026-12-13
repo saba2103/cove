@@ -75,8 +75,8 @@ class DriveBackupState {
     final p = fileProgress;
     if (p == null || p.total == 0) return null;
     return switch (activity) {
-      DriveBackupActivity.backingUp => 'Backing up papers, ${p.done} of ${p.total}',
-      DriveBackupActivity.restoring => 'Restoring papers, ${p.done} of ${p.total}',
+      DriveBackupActivity.backingUp => 'Backing up documents, ${p.done} of ${p.total}',
+      DriveBackupActivity.restoring => 'Restoring documents, ${p.done} of ${p.total}',
       _ => null,
     };
   }

@@ -432,7 +432,7 @@ void main() {
       final r = await _fixturePhone(tester);
       await _pump(tester, r.overrides, const V3DocumentsPage(hasBottomNav: false));
       expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
-      expect(find.text('17 papers · 2 due'), findsOneWidget);
+      expect(find.text('17 documents · 2 due'), findsOneWidget);
       expect(find.text(kDocumentsFootLine), findsOneWidget);
       final folders = (await tester.runAsync(() => r.db.getDocFolders(_home)))!;
       expect(folders, hasLength(8));
@@ -525,7 +525,7 @@ void main() {
       final r = await _fixturePhone(tester);
       r.lock.passes = false;
       await _pump(tester, r.overrides, const V3DocumentsPage(hasBottomNav: false));
-      expect(find.text('Your papers are locked'), findsOneWidget);
+      expect(find.text('Your documents are locked'), findsOneWidget);
       expect(find.byKey(V3DocStack.stackKey), findsNothing);
       expect(find.text('Car insurance'), findsNothing);
       r.lock.passes = true;

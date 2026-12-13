@@ -28,6 +28,7 @@ import 'account_providers.dart';
 import 'account_sheet_helpers.dart';
 import 'v3_account_pickers.dart';
 import 'v3_account_item_sheet.dart';
+import '../view/partner_words.dart';
 
 /// A bank account as a tall item sheet (V3.14e, changes 27 and 44; Figma
 /// `692:45081` "More · Bank ••7781 · sheet", `692:32767` Edit account,
@@ -216,7 +217,7 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
     final homeCreatorId = ref.watch(v3SafeActiveHomeCreatorIdProvider);
     final partnerName = partnerProfile.displayName.trim().isNotEmpty
         ? partnerProfile.displayName.trim()
-        : 'Partner';
+        : kYourPartner;
 
     final account = resolveAccountForView(rawAccount, widget.fallbackAccount);
 

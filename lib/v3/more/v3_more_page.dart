@@ -144,7 +144,7 @@ class V3MorePage extends ConsumerWidget {
           case V3DocumentsAccess.web:
             return 'Available in the Cove Android app';
           case V3DocumentsAccess.noScreenLock:
-            return 'Set a screen lock on this phone to keep papers safe.';
+            return 'Set a screen lock on this phone to keep documents safe.';
           case V3DocumentsAccess.available:
             break;
         }
@@ -152,7 +152,7 @@ class V3MorePage extends ConsumerWidget {
         if (counts == null) return null;
         if (counts.papers == 0) return 'Add your first paper';
         final papers =
-            '${counts.papers} ${counts.papers == 1 ? 'paper' : 'papers'}';
+            '${counts.papers} ${counts.papers == 1 ? 'document' : 'documents'}';
         return counts.due == 0 ? papers : '$papers · ${counts.due} due';
       case V3MoreDoor.accounts:
         if (ref.watch(v3AccountsOverviewProvider).isEmpty) {

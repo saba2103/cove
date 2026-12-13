@@ -525,7 +525,7 @@ void main() {
       await _open(tester, c, const V3DocumentsPage(hasBottomNav: false));
       expect(find.byKey(V3DocStack.stackKey), findsOneWidget);
       final closed = await _record(tester, 'documents_closed');
-      expect(RegExp(r'\d+ papers · \d+ due').hasMatch(closed), isTrue, reason: closed);
+      expect(RegExp(r'\d+ documents · \d+ due').hasMatch(closed), isTrue, reason: closed);
       final folders = (await tester.runAsync(() => db.getDocFolders(p12Home)))!;
       expect(folders, hasLength(8));
       for (final f in folders) {

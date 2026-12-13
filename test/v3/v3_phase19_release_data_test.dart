@@ -393,7 +393,11 @@ void main() {
       }
     }
     for (final f in _widgetFiles) {
-      expect(File(f).readAsStringSync(), _at(_alpha9, f), reason: f);
+      // V3.21g: "documents", not "papers", is the only change allowed.
+      final now = File(f)
+          .readAsStringSync()
+          .replaceAll("'document' : 'documents'", "'paper' : 'papers'");
+      expect(now, _at(_alpha9, f), reason: f);
     }
   });
 

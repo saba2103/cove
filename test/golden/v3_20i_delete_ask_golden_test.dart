@@ -1,6 +1,6 @@
 // V3.20i: Delete everything with a partner (692:13524 with the new line),
 // and the NO-FRAME pages built from the confirm shape of change 49: the
-// waiting page, the other phone's confirm, "kept it all" and the done page,
+// waiting page, the other phone's confirm, "<name> said no." (V3.21g) and the done page,
 // at 393 and 320. Plus 200 percent on 320 x 568: each scrolls, none clips.
 import 'package:clock/clock.dart';
 import 'package:cove/features/profile/partner_profile_controller.dart';
@@ -80,7 +80,7 @@ final _pages = <String, (void Function(BuildContext), List<Override>)>{
     (c) => V3DeleteAskConfirm.show(c, _ask),
     _overrides(DeleteAskState(theirs: _ask), partner: 'Saba'),
   ),
-  'v3_20i_kept_it_all': (
+  'v3_20i_said_no': (
     (c) => V3DeleteAskWaitingPage.show(c),
     _overrides(DeleteAskState(mine: _ask, answer: DeleteAskAnswer.no)),
   ),

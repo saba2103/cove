@@ -130,7 +130,7 @@ class _V3PaperViewState extends ConsumerState<V3PaperView> {
         ? const <LocalPaperFile>[]
         : ref.watch(v3PaperVersionFilesProvider(current.id)).value ?? const <LocalPaperFile>[];
     final folder = folders.where((f) => f.id == p.folderId).firstOrNull;
-    final folderName = folder?.name ?? 'Other papers';
+    final folderName = folder?.name ?? 'Other documents';
     final details = decodePaperDetails(p.detailsJson);
     final ends = parsePaperDate(p.endsOn);
     final days = ends == null ? null : paperDaysLeft(ends, today);

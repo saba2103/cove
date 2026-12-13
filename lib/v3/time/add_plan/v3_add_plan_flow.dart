@@ -32,6 +32,7 @@ import 'add_plan_data.dart';
 import 'add_plan_writer.dart';
 import 'v3_own_clash_popup.dart';
 import 'v3_pick_a_day_sheet.dart';
+import '../../view/partner_words.dart';
 
 /// The steps of Add plan.
 enum V3AddPlanStep { what, when, clash }
@@ -642,7 +643,7 @@ class _V3AddPlanFlowState extends ConsumerState<V3AddPlanFlow> {
     String whoLabel(AddPlanWho w) => switch (w) {
       AddPlanWho.both => 'Both of you',
       AddPlanWho.you => 'You',
-      AddPlanWho.partner => people.partnerName ?? 'Partner',
+      AddPlanWho.partner => people.partnerName ?? kYourPartner,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

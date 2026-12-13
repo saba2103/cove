@@ -9,7 +9,7 @@
 // control, the week dots in order, paper dates with words and days, to-do
 // rows), 200% text with bold and no mid-word breaks, 44 x 44 targets, reduce
 // motion, words not colour, the three widths, 60-character names, 300 to-dos,
-// 100 papers and a year of mood entries.
+// 100 documents and a year of mood entries.
 import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:clock/clock.dart';
@@ -319,7 +319,7 @@ V3MoreFixture _longPaperNames() {
   );
 }
 
-/// 100 papers in Insurance, one running out every few days from today.
+/// 100 documents in Insurance, one running out every few days from today.
 V3MoreFixture _hundredPapers() {
   final base = V3MoreFixture.today().papers.firstWhere(
     (p) => p.id == 'paper_car_insurance',
@@ -543,10 +543,10 @@ void main() {
         _is('Back'),
         _is('Documents'),
         _is('Add a paper'),
-        _is('IDs, 4 papers'),
-        _is('Insurance, 3 papers'),
-        _is('Vehicle, 2 papers, next due 14 Oct'),
-        _is('Warranties, 2 papers, next due 1 May'),
+        _is('IDs, 4 documents'),
+        _is('Insurance, 3 documents'),
+        _is('Vehicle, 2 documents, next due 14 Oct'),
+        _is('Warranties, 2 documents, next due 1 May'),
         _is("Locked with your phone's lock. You pick who sees each paper."),
         _is('Edit folders'),
       ]);
@@ -583,7 +583,7 @@ void main() {
       // Back); each paper is one sentence.
       _expectInOrder(_traversal(tester), [
         _is('Back'),
-        _is('Insurance, 3 papers'),
+        _is('Insurance, 3 documents'),
         _is('Car insurance, both of you, renews 22 Nov 2026'),
         _is('Term life cover, just you, ends 30 Jun 2051'),
         _is('Add a paper'),
@@ -599,11 +599,11 @@ void main() {
         // V3.19c: each lock state is one sentence (692:46619, 692:46691).
         (
           'v3_documents_locked',
-          'Your papers are locked. Unlock with your phone’s lock to see them.',
+          'Your documents are locked. Unlock with your phone’s lock to see them.',
         ),
         (
           'v3_documents_no_screen_lock',
-          'Set a screen lock first. Your phone has no lock, so anyone holding it could open your papers. '
+          'Set a screen lock first. Your phone has no lock, so anyone holding it could open your documents. '
               'Set one in your phone’s settings, then come back.',
         ),
         ('v3_documents_web', 'Available in the Cove Android app'),
@@ -746,7 +746,7 @@ void main() {
         _is('EXPORT'),
         _is('What goes in?'),
         _is('Spends'),
-        _is('Papers'),
+        _is('Documents'),
         _starts('Dates'),
         _is('CSV'),
         _is('Export'),
@@ -1000,7 +1000,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'Documents @ $size');
         expect(
           find.bySemanticsLabel(
-            RegExp('^${RegExp.escape(_kLongName)}, 3 papers'),
+            RegExp('^${RegExp.escape(_kLongName)}, 3 documents'),
           ),
           findsOneWidget,
           reason: 'Documents @ $size',
@@ -1016,7 +1016,7 @@ void main() {
         expect(tester.takeException(), isNull, reason: 'Folder @ $size');
         expect(
           find.bySemanticsLabel(
-            RegExp('^${RegExp.escape(_kLongName)}, 3 papers'),
+            RegExp('^${RegExp.escape(_kLongName)}, 3 documents'),
           ),
           findsOneWidget,
           reason: 'Folder @ $size',
@@ -1064,7 +1064,7 @@ void main() {
       }
     });
 
-    testWidgets('100 papers build and scroll on Documents and the folder', (
+    testWidgets('100 documents build and scroll on Documents and the folder', (
       tester,
     ) async {
       final overrides = documentsGoldenOverrides(_hundredPapers());
@@ -1092,7 +1092,7 @@ void main() {
           overrides,
           size: size,
         );
-        expect(find.text('100 papers'), findsWidgets, reason: '$size');
+        expect(find.text('100 documents'), findsWidgets, reason: '$size');
         scrollable = _pageScrollable();
         await tester.scrollUntilVisible(
           find.byKey(V3FolderPage.addKey),

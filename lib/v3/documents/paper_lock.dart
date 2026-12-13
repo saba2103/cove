@@ -61,12 +61,12 @@ enum PaperLockState {
 abstract final class PaperLockCopy {
   static const String reason = "Locked with your phone's lock.";
   static const String noScreenLock =
-      'Set a screen lock on this phone to keep papers safe.';
+      'Set a screen lock on this phone to keep documents safe.';
   static const String web = 'Available in the Cove Android app';
 
   /// Locked (692:46619, prototype `dv_docsLocked`).
   static const String lockedSub = 'Locked';
-  static const String lockedTitle = 'Your papers are locked';
+  static const String lockedTitle = 'Your documents are locked';
   static const String lockedLine = 'Unlock with your phone’s lock to see them.';
   static const String unlock = 'Unlock';
 
@@ -74,7 +74,7 @@ abstract final class PaperLockCopy {
   static const String noLockSub = 'Not locked';
   static const String noLockTitle = 'Set a screen lock first';
   static const String noLockLine =
-      'Your phone has no lock, so anyone holding it could open your papers. '
+      'Your phone has no lock, so anyone holding it could open your documents. '
       'Set one in your phone’s settings, then come back.';
   static const String openSettings = 'Open settings';
 }

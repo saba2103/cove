@@ -169,7 +169,7 @@ class V3PrivacyCopy {
   static const String sharedTodos = 'To-do lists';
   // NO-FRAME (PROPOSED, V3.18i): a shared paper's files go too now.
   static const String sharedPapers =
-      'Papers marked Both of you: the name, folder, dates, reminder and files';
+      'Documents marked Both of you: the name, folder, dates, reminder and files';
 
   /// NO-FRAME (`V3.10d`, plural since `V3.11d`): the Home photos are the
   /// home's; Ancy to confirm.
@@ -177,11 +177,11 @@ class V3PrivacyCopy {
 
   static const String privateMood =
       'Mood. You share one day at a time, or none.';
-  static const String privatePapers = 'Papers marked Just you';
+  static const String privatePapers = 'Documents marked Just you';
 
   // NO-FRAME (PROPOSED, V3.18i): only private files never leave the phone
   // now; shared papers' files and shared days' photos and voice notes go.
-  static const String neverPaperFiles = 'Paper files on papers marked Just you';
+  static const String neverPaperFiles = 'Paper files on documents marked Just you';
   static const String neverMoodMedia =
       'Mood photos and voice notes on days only you see';
 
@@ -250,8 +250,8 @@ class V3ShareCopy {
   static const String savingsLine = 'What you put in and what it’s worth';
   static const String moodLine = 'Each day has a Just me switch';
   static const String habitsLine = 'Streaks and today’s ticks';
-  static const String papersLabel = 'Papers';
-  static const String papers = 'Papers';
+  static const String papersLabel = 'Documents';
+  static const String papers = 'Documents';
   static const String papersLine = 'You pick who sees each paper';
 
   // NO-FRAME (PROPOSED, V3.20g): under a switch that is off, and the top line.
@@ -634,7 +634,7 @@ class V3NotificationsPage extends ConsumerWidget {
     V3NotifArea.plans => ('Plans', 'New plans, moves, clashes'),
     V3NotifArea.routines => ('Routines', 'Your jobs for the day'),
     V3NotifArea.habits => ('Habits', 'Streaks and rest days'),
-    V3NotifArea.documents => ('Documents', 'Papers about to run out'),
+    V3NotifArea.documents => ('Documents', 'Documents about to run out'),
   };
 
   /// "Asks from Ancy always come through." (no partner: PROPOSED).

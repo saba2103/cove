@@ -20,6 +20,7 @@ import 'category_settings.dart';
 
 export 'category_settings.dart';
 import 'spend_maths.dart';
+import '../view/partner_words.dart';
 
 /// Holds an optional user-selected `'YYYY-MM'` month for the Spends page
 /// (`null` means track the current calendar month from [homeClockNowProvider]).
@@ -260,7 +261,7 @@ final v3WhoSpentForMonthProvider =
   final header = ref.watch(v3HomeHeaderProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
   return computeWhoSpent(
     monthSpends: monthSpends,
     currentUserId: header.currentUserId,
@@ -649,7 +650,7 @@ final v3MonthSpendSnapshotProvider =
   final header = ref.watch(v3HomeHeaderProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
   return V3MonthSpendSnapshot.compute(
     month: month,
     allExpenses: monthSpends,
@@ -734,7 +735,7 @@ final v3CategoryDetailForMonthProvider = Provider.family<CategoryDetailData,
   final header = ref.watch(v3HomeHeaderProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
   return computeCategoryDetailData(
     categoryLabel: args.categoryLabel,
     month: args.month,
@@ -782,7 +783,7 @@ final v3PickedCategoryDetailProvider =
         ? (id: 'viewer', label: 'You')
         : (
             id: 'partner',
-            label: partnerName.isEmpty ? 'Partner' : partnerName,
+            label: partnerName.isEmpty ? kYourPartner : partnerName,
           ),
   );
 });
@@ -904,7 +905,7 @@ final v3AllTabRemovableChipsProvider =
   final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
   return filter.buildRemovableChips(
     viewedMonth: viewedMonth,
     partnerLabel: partnerLabel,
@@ -1119,7 +1120,7 @@ final v3PendingBudgetHeldCelebrationProvider =
   final header = ref.watch(v3HomeHeaderProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
 
   return computePendingBudgetHeldCelebration(
     now: now,

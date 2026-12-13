@@ -12,6 +12,7 @@ import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import '../view/partner_words.dart';
 
 /// Confirmation pop-up for deleting a spend (`V3.2i` item 3, V3.14a;
 /// Figma `486:14128` `Cove · Spends · Delete this spend? (Toit)` and
@@ -85,7 +86,7 @@ class V3DeleteSpendSheet extends ConsumerWidget {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerLabel = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
 
     final zonedDate = tzOffset != null
         ? expense.expenseDate.toUtc().add(tzOffset)

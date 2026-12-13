@@ -24,9 +24,6 @@ const _banned = <String>['overdue', 'kept', 'fixed costs', 'went out', 'came in'
 /// The one allowed string with a banned word (V3.8l, Saba decides).
 const _allowed = <String>{
   'lib/v3/more/mood/mood_insights.dart|\$levelWords Every habit kept.',
-  // V3.20i: the prompt's own "<name> kept it all." (Phase 20 PROPOSED 1),
-  // Saba decides (V3.20j).
-  'lib/v3/more/profile/v3_delete_ask_pages.dart|\$name kept it all',
   // V3.15b: the Habits Together cards (692:41137), Saba decides.
   'lib/v3/time/habits/v3_habits_page.dart|every habit kept',
 };
@@ -210,7 +207,7 @@ void main() {
   test('(c) Delete everything names the Home photos in the plural', () {
     final src = File('lib/v3/more/profile/v3_profile_sheets.dart').readAsStringSync();
     final sheet = src.substring(src.indexOf('class _V3DeleteEverythingSheetState'));
-    expect(sheet, contains("'photos, papers and their files"));
+    expect(sheet, contains("'photos, documents and their files"));
     expect(sheet, contains('keeps the home, its history and the Home photos.'));
     expect(sheet.contains('the Home photo.'), isFalse);
   });

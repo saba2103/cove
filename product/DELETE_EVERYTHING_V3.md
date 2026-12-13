@@ -6,6 +6,7 @@ Decision 6 (Saba): "Delete everything: the other phone confirms before it wipes.
 - **Alone** (no partner user id in `home_members`, or the partner left): as before. Cancel the open invite link (V3.11j), remove this phone's stored files (V3.18h), wipe tables and files, delete the keys, sign out.
 - **With a partner**: the frame's pop-up (692:13524) says "For both of you, on both phones. <name> has to say yes first. This can't be undone." Delete everything sends an ask and opens the waiting page. **Nothing is wiped until the other phone says yes.**
 - **The other phone** shows a confirm over whatever is open (and when opened from the notification). It asks you to type DELETE. **Delete everything** sends the yes, then wipes. **Keep it all** sends the no.
+- **On a no** the asker's waiting page says "<name> said no." and "Nothing was deleted." (Saba, 13 Dec 2026, V3.21g; "Your partner said no." while the name is not known). It replaced "<name> kept it all", so "kept" is banned on this page again.
 - **Delete only on this phone** (a quiet link on the waiting page): the old behaviour, after one more confirm. Nothing is sent.
 - An ask lives **7 days**. After an hour the waiting page says the other phone may need the latest Cove (an older phone ignores the new kinds).
 

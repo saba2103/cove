@@ -117,7 +117,7 @@ void main() {
 
     testWidgets('a due tab 32 high with the earliest date; none without a due paper', (tester) async {
       await _pump(tester, documentsGoldenOverrides(V3MoreFixture.today(), now: kDocumentsDueDay));
-      expect(find.text('17 papers · 3 due'), findsOneWidget);
+      expect(find.text('17 documents · 3 due'), findsOneWidget);
       // Insurance: car insurance 22 Nov (health is March, past 30 days).
       expect(_rect(tester, V3DocStack.dueKey(_f('insurance'))).height, 32);
       expect(
@@ -153,7 +153,7 @@ void main() {
 
     testWidgets('Ancy\'s phone: Saba\'s Just you papers do not count and show no lock', (tester) async {
       await _pump(tester, documentsGoldenOverrides(V3MoreFixture.today(), viewerId: V3MoreFixture.ancyId));
-      expect(find.text('16 papers · 2 due'), findsOneWidget);
+      expect(find.text('16 documents · 2 due'), findsOneWidget);
       // Work holds only Saba's private offer letter.
       expect(find.descendant(of: find.byKey(V3DocStack.countKey(_f('work'))), matching: find.text('Empty')), findsOneWidget);
       expect(find.byKey(V3DocStack.lockKey(_f('work'))), findsNothing);
@@ -161,14 +161,14 @@ void main() {
       expect(find.byKey(V3DocStack.lockKey(_f('education'))), findsOneWidget);
     });
 
-    testWidgets('a folder with 0 papers says Empty; no due line in the header without due papers', (tester) async {
+    testWidgets('a folder with 0 documents says Empty; no due line in the header without due papers', (tester) async {
       final t = V3MoreFixture.today();
       final f = _with(papers: [for (final p in documentsNoDueFixture().papers) if (p.folderId != _f('home')) p]);
       await _pump(tester, documentsGoldenOverrides(f));
       expect(find.descendant(of: find.byKey(V3DocStack.countKey(_f('home'))), matching: find.text('Empty')), findsOneWidget);
       expect(find.byKey(V3DocStack.lockKey(_f('home'))), findsNothing);
       expect(find.byKey(V3DocStack.dueKey(_f('home'))), findsNothing);
-      expect(find.text('${17 - 2} papers'), findsOneWidget);
+      expect(find.text('${17 - 2} documents'), findsOneWidget);
       expect(t.papers.length, 19);
     });
 
@@ -225,13 +225,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getSemantics(buttons.at(1)),
-        matchesSemantics(label: 'Insurance, 3 papers, next due 22 Nov', isButton: true, hasTapAction: true),
+        matchesSemantics(label: 'Insurance, 3 documents, next due 22 Nov', isButton: true, hasTapAction: true),
       );
       await tester.ensureVisible(find.byKey(V3DocStack.folderKey(_f('home'))));
       await tester.pumpAndSettle();
       expect(
         tester.getSemantics(buttons.at(5)),
-        matchesSemantics(label: 'Home, 2 papers', isButton: true, hasTapAction: true),
+        matchesSemantics(label: 'Home, 2 documents', isButton: true, hasTapAction: true),
       );
       handle.dispose();
     });
@@ -239,12 +239,12 @@ void main() {
 
   group('V3.19a words', () {
     test('header count and folder labels', () {
-      expect(paperStackCountLine(19, 3), '19 papers · 3 due');
-      expect(paperStackCountLine(1, 0), '1 paper');
+      expect(paperStackCountLine(19, 3), '19 documents · 3 due');
+      expect(paperStackCountLine(1, 0), '1 document');
       expect(const V3DocStackFolder(id: 'a', name: 'Work', papers: 0).semanticLabel, 'Work, empty');
       expect(
         V3DocStackFolder(id: 'a', name: 'IDs', papers: 1, due: DateTime(2027, 3, 4)).semanticLabel,
-        'IDs, 1 paper, next due 4 Mar',
+        'IDs, 1 document, next due 4 Mar',
       );
     });
 
@@ -258,9 +258,9 @@ void main() {
         ],
         viewerId: V3MoreFixture.youId,
         today: kDocumentsDueDay,
-        extra: (id: '__other__', name: 'Other papers'),
+        extra: (id: '__other__', name: 'Other documents'),
       );
-      expect(out.map((f) => f.name).last, 'Other papers');
+      expect(out.map((f) => f.name).last, 'Other documents');
       final byName = {for (final f in out) f.name: f};
       expect(byName['Warranties']!.due, DateTime(2026, 5, 1));
       expect(byName['Insurance']!.due, DateTime(2026, 11, 22));
@@ -276,7 +276,7 @@ void main() {
       expect(early.firstWhere((f) => f.name == 'Vehicle').due, DateTime(2026, 10, 14));
       expect(byName['IDs']!.papers, 4);
       expect(byName['Education']!.papers, 1); // Ancy's private marksheet does not count.
-      expect(byName['Other papers']!.papers, 1);
+      expect(byName['Other documents']!.papers, 1);
     });
   });
 }

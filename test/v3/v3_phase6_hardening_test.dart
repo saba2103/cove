@@ -1074,9 +1074,6 @@ void main() {
         // Phase 8: the Mood insights frame's own "Every habit kept"
         // (486:33348; V3.8f). Habits, not money.
         'lib/v3/more/mood/mood_insights.dart|kept',
-        // V3.20i: the prompt's own "<name> kept it all." for the asker
-        // after a no (Phase 20 PROPOSED 1). Saba decides. Not money.
-        'lib/v3/more/profile/v3_delete_ask_pages.dart|kept',
       };
       final hits = <String>[];
       final files = [
@@ -1097,6 +1094,71 @@ void main() {
               }
               hits.add('$path:$line "$text"');
             }
+          }
+        }
+      }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+
+    // V3.21g (Saba, 13 Dec 2026): Documents, not Papers; no "Partner" as a
+    // name; "<name> said no."; the typing page promises no minute.
+    List<File> wordFiles() => [
+      ...dartFiles('lib/v3'),
+      File('lib/features/backup/drive_backup_controller.dart'),
+    ];
+
+    test('V3.21g: no visible string says Papers or papers (code names, file '
+        'paths and comments allowed)', () {
+      // Not read by a person: file paths, the CSV name, a developer error.
+      const allowed = <String>{
+        'lib/v3/documents/papers_repository.dart|'
+            'A folder with papers needs somewhere to move them.',
+      };
+      final codeName = RegExp(r'papers/|papers\.csv|cove_private/papers|'
+          r'local_papers|^\$\{?\w*[pP]apers');
+      final hits = <String>[];
+      for (final f in wordFiles()) {
+        final path = f.path.replaceAll('\\', '/');
+        for (final (line, text) in literals(f.readAsStringSync())) {
+          if (!RegExp(r'\b[Pp]apers\b').hasMatch(text)) continue;
+          if (codeName.hasMatch(text) || allowed.contains('$path|$text')) {
+            continue;
+          }
+          // `'${counts.papers} ...'`: a count variable, not a word.
+          final words = text.replaceAll(RegExp(r'\$\{[^}]*\}?|\$\w+'), '');
+          if (!RegExp(r'\b[Pp]apers\b').hasMatch(words)) continue;
+          hits.add('$path:$line "$text"');
+        }
+      }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+
+    test('V3.21g: no screen shows "Partner" as a name (only the placeholder '
+        'checks compare against it)', () {
+      final literal = RegExp(r"""(==|!=)?\s*'Partner'""");
+      final hits = <String>[];
+      for (final f in wordFiles()) {
+        final path = f.path.replaceAll('\\', '/');
+        if (path.endsWith('lib/v3/view/partner_words.dart')) continue;
+        for (final (i, l) in f.readAsLinesSync().indexed) {
+          if (l.trimLeft().startsWith('//')) continue;
+          for (final m in literal.allMatches(l)) {
+            if (m.group(1) == null) hits.add('$path:${i + 1} $l');
+          }
+        }
+      }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+
+    test('V3.21g: no "kept it all" and no "Try again in a minute"', () {
+      final hits = <String>[];
+      for (final f in wordFiles()) {
+        final path = f.path.replaceAll('\\', '/');
+        for (final (line, text) in literals(f.readAsStringSync())) {
+          final lower = text.toLowerCase();
+          if (lower.contains('kept it all') ||
+              lower.contains('try again in a minute')) {
+            hits.add('$path:$line "$text"');
           }
         }
       }

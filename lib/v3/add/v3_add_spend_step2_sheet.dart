@@ -36,6 +36,7 @@ import 'v3_inline_mono_text.dart';
 import 'v3_same_spend_sheet.dart';
 import 'v3_spend_note_sheet.dart';
 import 'v3_spend_when_picker_sheet.dart';
+import '../view/partner_words.dart';
 
 /// Household attribution choice under `WHOSE` on Step 2 of Add a spend
 /// (`V3.2e` item 1; Figma `486:15535` & `486:16147`, `spends.js:248, 294–295`).
@@ -63,8 +64,8 @@ String computeV3SpendWhoseSubline({
       return 'Counts as yours.';
     case V3SpendWhose.partner:
       final cleanPartner =
-          partnerName.trim().isNotEmpty ? partnerName.trim() : 'Partner';
-      return 'Counts as $cleanPartner’s.';
+          partnerName.trim().isNotEmpty ? partnerName.trim() : kYourPartner;
+      return 'Counts as ${partnerMidSentence(cleanPartner)}’s.';
   }
 }
 
@@ -894,7 +895,7 @@ class _V3AddSpendStep2SheetState extends ConsumerState<V3AddSpendStep2Sheet> {
         ? header.partner!.name.trim()
         : (partnerProfile.displayName.trim().isNotEmpty
             ? partnerProfile.displayName.trim()
-            : 'Partner');
+            : kYourPartner);
 
     final partnerAvatar = header.partner ??
         (hasPartner

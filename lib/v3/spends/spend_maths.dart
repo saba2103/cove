@@ -13,6 +13,7 @@ import '../accounts/account_label_format.dart';
 import '../home/home_headline_copy.dart';
 import '../theme/v3_tokens.dart';
 import 'budget_months.dart';
+import '../view/partner_words.dart';
 
 /// Default warning fraction (`80%` = `0.8`) from `03-rules-and-maths.md`.
 const double kDefaultBudgetWarnAtShare = 0.8;
@@ -1106,7 +1107,7 @@ WhoSpentSummary computeWhoSpent({
   required Iterable<LocalExpense> monthSpends,
   required String? currentUserId,
   String viewerLabel = 'You',
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   String? viewerProfileName,
   Set<String> deletedIds = const <String>{},
 }) {
@@ -2375,7 +2376,7 @@ class V3MonthSpendSnapshot {
     required DateTime now,
     required String? currentUserId,
     String viewerLabel = 'You',
-    String partnerLabel = 'Partner',
+    String partnerLabel = kYourPartner,
     String? viewerProfileName,
     Duration? timeZoneOffset,
     Set<String> deletedIds = const <String>{},
@@ -3063,7 +3064,7 @@ CategoryDetailData computeCategoryDetailData({
   required DateTime now,
   required String? currentUserId,
   String viewerLabel = 'You',
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   String? viewerProfileName,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
@@ -3358,7 +3359,7 @@ SpendDetailViewData computeSpendDetailViewData({
   required DateTime now,
   required String? currentUserId,
   String viewerLabel = 'You',
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   String? viewerProfileName,
   bool hasPartner = true,
   Duration? timeZoneOffset,
@@ -3384,7 +3385,7 @@ SpendDetailViewData computeSpendDetailViewData({
   final noteLabel = extractExpenseNotes(expense.category);
 
   final cleanPartner =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
   final paidByViewer = isSpendPaidByViewer(
     expense,
     currentUserId: currentUserId,
@@ -3857,7 +3858,7 @@ class V3SpendFilter {
   /// Formats the `Who` dropdown chip label on `Search` (`486:14180`).
   String whoChipLabel({required String partnerLabel}) {
     final cleanPartner =
-        partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+        partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
     switch (who) {
       case V3SpendWhoFilter.everyone:
         return 'Everyone';
@@ -3924,7 +3925,7 @@ class V3SpendFilter {
   }) {
     final chips = <V3RemovableFilterChipSpec>[];
     final cleanPartner =
-        partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+        partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
     if (who != V3SpendWhoFilter.everyone) {
       chips.add(
@@ -4498,7 +4499,7 @@ SpendSearchResult computeSpendSearchResults({
   required String viewedMonth,
   required DateTime now,
   required String? currentUserId,
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   String? viewerProfileName,
   bool hasPartner = true,
   Duration? timeZoneOffset,
@@ -4510,7 +4511,7 @@ SpendSearchResult computeSpendSearchResults({
   final trimmedQuery = query.trim();
   final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
   final cleanPartner =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
   var effectiveMonth = filter.resolveEffectiveMonth(viewedMonth: viewedMonth);
   var primaryMatches = filterAndSearchSpends(
@@ -5109,7 +5110,7 @@ class BudgetHeldCelebrationData {
   factory BudgetHeldCelebrationData.fromTotals({
     required MonthSpendTotals totals,
     bool hasPartner = true,
-    String partnerLabel = 'Partner',
+    String partnerLabel = kYourPartner,
   }) {
     final leftOver = math.max(0.0, totals.left ?? 0.0);
     final budgetVal = totals.budget ?? totals.spent;
@@ -5171,7 +5172,7 @@ BudgetHeldCelebrationData? computePendingBudgetHeldCelebration({
   double? legacyMonthlyBudget,
   DateTime? homeCreatedAt,
   bool hasPartner = true,
-  String partnerLabel = 'Partner',
+  String partnerLabel = kYourPartner,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
 }) {

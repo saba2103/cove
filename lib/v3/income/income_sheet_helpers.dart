@@ -5,6 +5,7 @@ import '../../sync/db/app_database.dart';
 import '../money/money_maths.dart';
 import '../spends/spend_maths.dart';
 import 'income_data.dart';
+import '../view/partner_words.dart';
 
 const List<String> _kShortWeekdays = <String>[
   'Mon',
@@ -385,7 +386,7 @@ String formatNewMonthlyHelperLine({
   final ordinal = formatIncomeOrdinal(dayOfMonth.clamp(1, 31));
   final cleanOther = otherPersonName.trim().isNotEmpty
       ? otherPersonName.trim()
-      : 'Partner';
+      : kYourPartner;
 
   final markedPart = markedHow == IncomeMarkedHow.auto
       ? 'Auto, so Cove marks it in on the $ordinal. Change it if it comes late or different.'

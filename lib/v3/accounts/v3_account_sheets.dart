@@ -25,6 +25,7 @@ import 'account_sheet_helpers.dart';
 import '../pickers/v3_day_picker.dart';
 import 'v3_account_pickers.dart';
 import 'v3_accounts_and_cards_page.dart';
+import '../view/partner_words.dart';
 
 extension _FindAccountShellState on BuildContext {
   V3AccountSheetShellState? findAccountShellState() {
@@ -88,7 +89,7 @@ _resolveAccountHouseholdContext(WidgetRef ref) {
   final profilePartner = partnerProfile.displayName.trim();
   final partnerName = headerPartner.isNotEmpty
       ? headerPartner
-      : (profilePartner.isNotEmpty ? profilePartner : 'Partner');
+      : (profilePartner.isNotEmpty ? profilePartner : kYourPartner);
 
   final viewerUserId =
       header.currentUserId ?? authUser?.id ?? homeCreatorId ?? 'local_user';

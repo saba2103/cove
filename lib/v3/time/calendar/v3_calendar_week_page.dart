@@ -20,6 +20,7 @@ import 'calendar_providers.dart';
 import 'calendar_range_data.dart';
 import '../../view/v3_view.dart' show V3View;
 import '../time_empty.dart';
+import '../../view/partner_words.dart';
 
 /// A fling faster than this (dp/s) moves a week or a month.
 const double kCalendarSwipeVelocity = 300;
@@ -149,7 +150,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
         // 692:41916: "Ancy's week · 19 to 25 Oct" in the partner's view.
         subtitle:
             hasPartner && ref.watch(v3CalendarWhoProvider) == V3View.partner
-            ? '${partnerViewSub(people.partnerName ?? 'Partner', 'week')} · $range'
+            ? '${partnerViewSub(people.partnerName ?? kYourPartner, 'week')} · $range'
             : range,
         trailing: hasPartner ? const V3CalendarWhoPill() : null,
       ),
@@ -190,7 +191,7 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
               _sorted(
                 1.8,
                 V3PartnerPlansErrorCard(
-                  partnerName: people.partnerName ?? 'Partner',
+                  partnerName: people.partnerName ?? kYourPartner,
                   onRetry: retry,
                 ),
               ),
@@ -247,7 +248,10 @@ class _V3CalendarWeekPageState extends ConsumerState<V3CalendarWeekPage> {
               child: V3TimeEmpty(
                 key: V3CalendarWeekPage.emptyKey,
                 title: 'An empty week',
-                line: emptyWeekLine(data.who, people.partnerName ?? 'Partner'),
+                line: emptyWeekLine(
+                  data.who,
+                  people.partnerName ?? kYourPartner,
+                ),
                 actionLabel: 'Add a plan',
                 actionKey: V3CalendarWeekPage.emptyAddKey,
                 onAction: () => unawaited(

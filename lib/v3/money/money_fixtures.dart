@@ -29,6 +29,7 @@ import '../widgets/v3_avatar_stack.dart';
 import 'money_maths.dart';
 import 'money_providers.dart';
 import 'money_sources.dart';
+import '../view/partner_words.dart';
 
 /// Named fixture scenarios for Cove v3 Money & Income (`V3.3b` item 7):
 /// - The five canonical states from `04-states-and-reminders.md` (rule 5):
@@ -140,7 +141,7 @@ class V3MoneyFixture {
         ? viewerProfile.displayName
         : (partnerProfile.displayName.trim().isNotEmpty
             ? partnerProfile.displayName.trim()
-            : 'Partner');
+            : kYourPartner);
 
     return computeMonthIncomeFigures(
       month: target,
@@ -163,7 +164,7 @@ class V3MoneyFixture {
   PaydaySummary paydaySummary() {
     final pName = partnerProfile.displayName.trim().isNotEmpty
         ? partnerProfile.displayName.trim()
-        : 'Partner';
+        : kYourPartner;
     return computePayday(
       today: now,
       incomes: incomes,

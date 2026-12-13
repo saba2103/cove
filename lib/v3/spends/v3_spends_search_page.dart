@@ -24,6 +24,7 @@ import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_spend_sheet.dart';
 import 'v3_spends_filter_sheet.dart';
+import '../view/partner_words.dart';
 
 /// Local, debounced Spends search page (`V3.2j` item 1; Figma `486:14166`
 /// `Cove · Spends · Search ('auto')` and `03-prototype/src/spends.js`
@@ -212,7 +213,7 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerLabel = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;

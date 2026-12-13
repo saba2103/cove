@@ -25,7 +25,7 @@ import 'v3_paper_item_sheet.dart';
 /// "Other papers": shared papers whose folder this phone does not have (a
 /// folder the other phone added). NO-FRAME; flagged in the report.
 const String kOtherPapersFolderId = '__other__';
-const String kOtherPapersFolderName = 'Other papers';
+const String kOtherPapersFolderName = 'Other documents';
 
 /// The foot line (486:33563).
 const String kDocumentsFootLine = "Locked with your phone's lock. You pick who sees each paper.";
@@ -377,7 +377,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTi
         key: V3DocumentsPage.dayOneKey,
         topGap: V3Space.md,
         picture: V3Art.documents,
-        headline: 'Papers, safe and findable',
+        headline: 'Documents, safe and findable',
         line: 'IDs, insurance, warranties. Cove reminds you before anything runs out.',
         note: "Locked with your phone's lock.",
         steps: [

@@ -557,6 +557,35 @@ void main() {
       expect(script.calls.last, 'joinCode:482913');
     });
 
+    // V3.21g: after five wrong tries the page says "Try again later." and
+    // promises no minute; it still waits a minute in memory.
+    for (final (label, size, scale) in [
+      ('393 wide', const Size(393, 852), 1.0),
+      ('320 wide at 200% text', const Size(320, 640), 2.0),
+    ]) {
+      testWidgets('V3.21g five wrong tries, $label: "Too many tries. Try '
+          'again later."', (t) async {
+        final script = JoinScript()..previewError = StateError(_wrong);
+        await _pumpPage(t, page(), script, size: size, textScale: scale);
+        // By keyboard: at 200% text the keypad runs below the fold.
+        for (var i = 0; i < 5; i++) {
+          for (var d = 0; d < 6; d++) {
+            await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+          }
+          await t.sendKeyEvent(LogicalKeyboardKey.enter);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
+        }
+        expect(kJoinTooManyTries, 'Too many tries. Try again later.');
+        expect(find.text(kJoinTooManyTries), findsOneWidget);
+        expect(find.textContaining('minute'), findsNothing);
+        expect(t.takeException(), isNull);
+        await t.pump(const Duration(minutes: 1));
+        await t.pump();
+        expect(find.text(kJoinTooManyTries), findsNothing);
+      });
+    }
+
     testWidgets('Join goes straight to waiting, naming the inviter', (t) async {
       await _pumpPage(t, page(), JoinScript());
       await typeJoinCode(t);

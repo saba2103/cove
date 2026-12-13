@@ -11,6 +11,7 @@ import '../money/money_maths.dart';
 import '../money/money_sources.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_maths.dart';
+import '../view/partner_words.dart';
 
 ///Threshold ratio (`1.25`) above which an over-budget category becomes eligible
 /// for the inferred next-month category budget suggestion (`PROMPTS-V3-PHASE3.md`
@@ -1718,7 +1719,7 @@ ReportMoneyDateStatus _computeMoneyDateStatus({
   required bool hasPartner,
 }) {
   final cleanPartnerLabel =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
   LocalMoneyDateMark? viewerMark;
   LocalMoneyDateMark? partnerMark;
@@ -1836,7 +1837,7 @@ MonthReport reportFor({
 }) {
   final parsed = parseSpendMonthKey(month);
   final cleanPartnerLabel =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
   final expenseList = expenses.toList(growable: false);
   final budgetRowList = budgetRows.toList(growable: false);

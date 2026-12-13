@@ -35,6 +35,7 @@ import '../widgets/v3_widgets.dart';
 import 'income_data.dart';
 import 'income_sheet_helpers.dart';
 import 'v3_income_pickers.dart';
+import '../view/partner_words.dart';
 
 /// Household owner choice (`WHOSE`) on Income sheets (`V3.3c` item 1:
 /// `You / <Partner>`, default `You`).
@@ -149,7 +150,7 @@ Widget _buildIncomeModalBackdrop({
   final profilePartnerName = partnerProfile.displayName.trim();
   final otherPersonName = headerPartnerName.isNotEmpty
       ? headerPartnerName
-      : (profilePartnerName.isNotEmpty ? profilePartnerName : 'Partner');
+      : (profilePartnerName.isNotEmpty ? profilePartnerName : kYourPartner);
 
   return (
     viewerUserId: viewerUserId,

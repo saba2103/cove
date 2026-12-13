@@ -12,6 +12,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_button.dart';
 import '../widgets/v3_popup.dart';
 import 'v3_inline_mono_text.dart';
+import '../view/partner_words.dart';
 
 /// When the first spend was added, from today (change 69; `wave4.js`
 /// `SHEETS.sameSpend`): `today`, `yesterday`, else `on Mon 19 Oct`.
@@ -108,7 +109,7 @@ class V3SameSpendSheet extends StatelessWidget {
     );
     final partnerName = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final actorLabel = byViewer ? 'You' : partnerName;
     final heading =
         '$actorLabel added this ${sameSpendWhenWords(existingSpend.expenseDate, now: now ?? clock.now(), timeZoneOffset: timeZoneOffset)}';

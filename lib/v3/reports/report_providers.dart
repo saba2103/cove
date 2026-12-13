@@ -13,6 +13,7 @@ import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
 import 'report_data.dart';
 import 'report_maths.dart';
+import '../view/partner_words.dart';
 
 /// Computes the complete [MonthReport] (`reportFor(month)`) for any `'YYYY-MM'`
 /// [month] in the active home (`V3.3f` item 2).
@@ -43,7 +44,7 @@ final v3ReportForMonthProvider =
   final hasPartner = ref.watch(activeHomeHasPartnerProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
 
   return reportFor(
     month: month,

@@ -10,6 +10,7 @@ import '../../../features/profile/partner_profile_controller.dart';
 import '../../../sync/delete_ask.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../view/partner_words.dart';
 import '../../widgets/v3_widgets.dart';
 import '../files/file_sync_service.dart' show StoredFilesRemoval;
 import 'delete_ask_flow.dart';
@@ -31,16 +32,18 @@ abstract final class V3DeleteAskCopy {
       'For both of you, on both phones. $name has to say yes first. '
       'This can’t be undone.';
 
-  static String waitingTitle(String name) => 'Waiting for $name';
+  static String waitingTitle(String name) =>
+      'Waiting for ${partnerMidSentence(name)}';
   static String waitingLine(String name) =>
-      'Nothing is deleted until $name says yes on their phone.';
+      'Nothing is deleted until ${partnerMidSentence(name)} says yes on their phone.';
   static String olderPhoneLine(String name) =>
       '$name’s phone may need the latest Cove.';
   static const String cancelAsk = 'Cancel the ask';
   static const String onlyHere = 'Delete only on this phone';
 
-  static String keptTitle(String name) => '$name kept it all';
-  static const String keptLine = 'Nothing was deleted.';
+  // Saba, 13 Dec 2026 (V3.21g): "<name> said no." and "Nothing was deleted."
+  static String saidNoTitle(String name) => '$name said no.';
+  static const String saidNoLine = 'Nothing was deleted.';
 
   static String confirmLine(String name) =>
       '$name asked to delete everything for both of you. '
@@ -59,8 +62,7 @@ abstract final class V3DeleteAskCopy {
   static const String done = 'Done';
 }
 
-String _nameOr(String name) =>
-    name.trim().isEmpty ? 'Your partner' : name.trim();
+String _nameOr(String name) => partnerOrYourPartner(name);
 
 TextStyle get _line =>
     V3Text.secondary.copyWith(color: V3Colors.graphite, height: 22 / 15);
@@ -120,7 +122,7 @@ class _AskCard extends StatelessWidget {
 // --- The waiting page (asker) ---------------------------------------------
 
 /// NO-FRAME: the waiting page after Delete everything with a partner.
-/// Waiting, then "kept it all" on no. On yes the host wipes.
+/// Waiting, then "`<name>` said no." on no. On yes the host wipes.
 class V3DeleteAskWaitingPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_delete_ask_waiting');
   static const ValueKey<String> titleKey = ValueKey('v3_delete_ask_title');
@@ -203,13 +205,13 @@ class _V3DeleteAskWaitingPageState
       WidgetsBinding.instance.addPostFrameCallback((_) => _close());
     }
     if (state?.answer == DeleteAskAnswer.no) {
-      // NO-FRAME: "<name> kept it all."
+      // NO-FRAME: "<name> said no." (Saba's words, 13 Dec 2026).
       return _AskCard(
         key: V3DeleteAskWaitingPage.pageKey,
         question: V3DeleteAskCopy.question,
-        title: V3DeleteAskCopy.keptTitle(name),
+        title: V3DeleteAskCopy.saidNoTitle(name),
         titleKey: V3DeleteAskWaitingPage.titleKey,
-        lines: const [V3DeleteAskCopy.keptLine],
+        lines: const [V3DeleteAskCopy.saidNoLine],
         buttons: [
           V3Button.secondary(
             key: V3DeleteAskWaitingPage.doneKey,
@@ -513,7 +515,7 @@ class V3DeleteAskDonePage extends StatelessWidget {
 
 /// Sits above the app shell. At open it mends a half-done step and reads an
 /// answer that came while the app was closed, before Home shows; then it
-/// opens the other phone's confirm, the "kept it all" page, and runs the
+/// opens the other phone's confirm, the "said no" page, and runs the
 /// asker's wipe on yes.
 class V3DeleteAskHost extends ConsumerStatefulWidget {
   static const ValueKey<String> holdKey = ValueKey('v3_delete_ask_hold');

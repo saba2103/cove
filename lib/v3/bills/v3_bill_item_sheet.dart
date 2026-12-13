@@ -29,6 +29,7 @@ import '../time/time_bought/v3_time_bought_card.dart';
 import '../widgets/v3_widgets.dart';
 import 'bill_sheet_helpers.dart';
 import 'v3_bill_sheets.dart';
+import '../view/partner_words.dart';
 
 /// A bill or subscription as an item sheet (V3.14d, changes 21, 27, 44;
 /// Figma `692:39607` "Bill · Cook (time bought)", `692:20199` "Bill ·
@@ -302,7 +303,7 @@ class V3BillView extends ConsumerWidget {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerName = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final currencySymbol = ref.watch(currencyPreferenceProvider).symbol;
     final payments = ref.watch(v3FilteredCommitmentPaymentsProvider);
 

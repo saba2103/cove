@@ -19,6 +19,7 @@ import '../view/v3_view_scope.dart';
 import 'money_maths.dart';
 import 'money_providers.dart';
 import 'money_sources.dart';
+import '../view/partner_words.dart';
 
 // Money, Income and Bills in the tab's view (`V3.15d`, change log 16 and 36).
 // In Together every provider here returns the household one unchanged; in a
@@ -186,7 +187,7 @@ final v3OwnSpentWithUnsharedForMonthProvider =
     monthSpends: ref.watch(v3MonthSpendsWithUnsharedProvider(month)),
     currentUserId: header.currentUserId,
     viewerLabel: 'You',
-    partnerLabel: header.partner?.name ?? 'Partner',
+    partnerLabel: header.partner?.name ?? kYourPartner,
     viewerProfileName: header.viewer.name,
   ).viewer.amount;
 });

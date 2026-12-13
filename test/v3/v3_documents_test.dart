@@ -407,7 +407,7 @@ void main() {
       await settle();
       expect(c.read(paperLockProvider), PaperLockState.noScreenLock);
       expect(c.read(v3DocumentsAccessProvider), V3DocumentsAccess.noScreenLock);
-      expect(PaperLockCopy.noScreenLock, 'Set a screen lock on this phone to keep papers safe.');
+      expect(PaperLockCopy.noScreenLock, 'Set a screen lock on this phone to keep documents safe.');
     });
 
     test('locked, then unlocked by the biometric or PIN; a failed prompt stays locked', () async {
@@ -909,7 +909,7 @@ void main() {
         expect(utf8.decode(c.$2.sublist(0, 4)), 'CVF1');
       }
       expect(DriveBackupState(activity: DriveBackupActivity.backingUp, fileProgress: (done: 12, total: 40))
-          .fileProgressLine, 'Backing up papers, 12 of 40');
+          .fileProgressLine, 'Backing up documents, 12 of 40');
     });
 
     test('a second backup uploads nothing', () async {
@@ -1069,7 +1069,7 @@ void main() {
     });
 
     test(
-      'measure: 50 papers of 3 MB (set COVE_MEASURE_BACKUP=1)',
+      'measure: 50 documents of 3 MB (set COVE_MEASURE_BACKUP=1)',
       () async {
         Future<Map<String, Object>> measure(int papers) async {
           final p = await _phone(_you);

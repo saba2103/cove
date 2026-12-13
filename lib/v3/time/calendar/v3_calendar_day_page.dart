@@ -41,6 +41,7 @@ import '../../view/v3_view.dart' show V3View;
 import 'calendar_timeline.dart';
 import '../time_empty.dart';
 import 'routines_foot.dart';
+import '../../view/partner_words.dart';
 
 /// How long a Fill the gaps add keeps its Undo.
 const Duration kGapUndo = Duration(seconds: 5);
@@ -478,7 +479,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
     final day = _day ?? today;
     final people = ref.watch(v3TimePeopleProvider);
     final hasPartner = people.partnerId != null;
-    final partnerName = people.partnerName ?? 'Partner';
+    final partnerName = people.partnerName ?? kYourPartner;
     final async = ref.watch(v3CalendarDayDataProvider(day));
     final plansFailed = ref.watch(v3PartnerPlansFailedProvider);
     final retry = ref.watch(v3PartnerPlansRetryProvider);
@@ -652,7 +653,7 @@ class _V3CalendarDayPageState extends ConsumerState<V3CalendarDayPage> {
                       data.day,
                     ),
                   ),
-            partnerName: people.partnerName ?? 'Partner',
+            partnerName: people.partnerName ?? kYourPartner,
             onAddPlan: () => _addPlan(context, data.day),
             earlierOpen: earlierOpen,
             onToggleEarlier: () => setState(() => _earlierOpen = !earlierOpen),

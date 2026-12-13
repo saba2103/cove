@@ -45,7 +45,7 @@ const Map<String, List<String>> _headers = {
   'v3_habits_page': ['Back', 'Habits', '4 habits', 'View, Saba', 'Add a habit'],
   'v3_todo_general': ['Back', 'To-do', '4 open', 'Add a to-do'],
   'v3_mood_page': ['Back', 'Mood', 'Wed 21 Oct', 'View, Together'],
-  'v3_documents_page': ['Back', 'Documents', '17 papers', 'Add a paper'],
+  'v3_documents_page': ['Back', 'Documents', '17 documents', 'Add a paper'],
   'v3_accounts_and_cards_page': ['Back', 'Accounts', 'Add account'],
   'v3_categories_page': ['Back', 'Categories', '10 for spends and bills'],
   'v3_all_loans_page': ['Back', 'All loans'],

@@ -27,6 +27,7 @@ import '../widgets/v3_avatar_stack.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import '../view/partner_words.dart';
 
 /// The five canonical household states required on every v3 page (`PROMPTS-V3-PHASE0-1.md`
 /// rule 5 & `04-states-and-reminders.md`).
@@ -126,7 +127,7 @@ class V3SpendFixture {
     final targetMonth = month ?? activeMonth;
     final partnerName = partnerProfile.displayName.trim().isNotEmpty
         ? partnerProfile.displayName.trim()
-        : 'Partner';
+        : kYourPartner;
     return V3MonthSpendSnapshot.compute(
       month: targetMonth,
       allExpenses: expenses,

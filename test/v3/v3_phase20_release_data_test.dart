@@ -550,6 +550,16 @@ void main() {
     _diff(old, now, '', diffs);
     // ignore: avoid_print
     print('compared ${_count(old)} figures; ${diffs.length} differ');
+    // V3.21g: "documents", not "papers", is the only change allowed.
+    diffs.removeWhere(
+      (_, v) =>
+          v.$1 is String &&
+          v.$2 ==
+              (v.$1 as String).replaceAllMapped(
+                RegExp(r'\bpaper(s?)\b'),
+                (m) => 'document${m[1]}',
+              ),
+    );
     expect(
       diffs.entries.map((e) => '${e.key}: ${jsonEncode(e.value.$1)} -> ${jsonEncode(e.value.$2)}'),
       isEmpty,

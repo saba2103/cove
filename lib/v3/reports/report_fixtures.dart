@@ -7,6 +7,7 @@ import '../money/money_sources.dart';
 import '../spends/budget_months.dart';
 import '../spends/spend_fixtures.dart';
 import 'report_maths.dart';
+import '../view/partner_words.dart';
 
 /// Deterministic month-aware [MoneyLoansSource] for report fixtures (`486:14738`
 /// & `486:15058`) before Phase 4 adds dedicated `Loan + LoanPayment` history:
@@ -166,7 +167,7 @@ class V3ReportFixture {
   }) {
     final partnerName = moneyBase.partnerProfile.displayName.trim().isNotEmpty
         ? moneyBase.partnerProfile.displayName.trim()
-        : 'Partner';
+        : kYourPartner;
     return reportFor(
       month: reportMonth,
       now: moneyBase.now,

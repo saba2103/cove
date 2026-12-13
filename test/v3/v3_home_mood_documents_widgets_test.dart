@@ -266,7 +266,7 @@ void main() {
     test('papers, none due soon (the page\'s 90-day "Coming up" rule)', () {
       final d = _docs([_paper('Passport', '2027-08-01'), _paper('Will', null)]);
       expect(d.dueSoon, 0);
-      expect(d.line, '2 papers');
+      expect(d.line, '2 documents');
       expect(d.label, 'Nothing due soon');
     });
 
@@ -400,7 +400,7 @@ void main() {
       expect(find.text('ADD A PAPER'), findsOneWidget);
       await tester.pumpWidget(_at171(V3DocumentsWidget(data: _docs([_paper('Will', null)]), onTap: () {})));
       expect(find.text('NOTHING DUE SOON'), findsOneWidget);
-      expect(find.text('1 paper', findRichText: true), findsWidgets);
+      expect(find.text('1 document', findRichText: true), findsWidgets);
     });
 
     testWidgets('loading and text at 200 percent', (tester) async {

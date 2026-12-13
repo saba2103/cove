@@ -5,6 +5,7 @@ import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import '../view/v3_view.dart' show V3View;
+import '../view/partner_words.dart';
 
 // Empty and error lines on Time (`V3.17i`, change log 54, frames 692:42650
 // to 692:42748, prototype `wave9.js` `devEmpty`).
@@ -16,7 +17,7 @@ String emptyDayLine(V3View who, String partnerName) {
   final whom = switch (who) {
     V3View.together => 'both of you',
     V3View.viewer => 'you',
-    V3View.partner => partnerName,
+    V3View.partner => partnerMidSentence(partnerName),
   };
   return 'A free day for $whom. Add a plan to keep it that way, or not.';
 }
@@ -27,7 +28,7 @@ String emptyWeekLine(V3View who, String partnerName) {
   final whom = switch (who) {
     V3View.together => 'either of you',
     V3View.viewer => 'you',
-    V3View.partner => partnerName,
+    V3View.partner => partnerMidSentence(partnerName),
   };
   return 'No plans yet for $whom. Routines and habits still show on each day.';
 }
@@ -122,7 +123,7 @@ class V3PartnerPlansErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = "Couldn't load $partnerName's plans";
+    final title = "Couldn't load ${partnerMidSentence(partnerName)}'s plans";
     const line = 'Yours are here. Pull down to try again.';
     return Padding(
       padding: const EdgeInsets.only(top: V3Space.md),

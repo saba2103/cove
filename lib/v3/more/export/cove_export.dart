@@ -636,10 +636,10 @@ class CoveExportBuilder {
                 ..orderBy([(t) => OrderingTerm.asc(t.position)]))
               .get();
       var dir =
-          '${ExportFiles.paperFilesFolder}/${_safe(folders[p.folderId] ?? 'Papers')}/${_safe(p.name)}';
+          '${ExportFiles.paperFilesFolder}/${_safe(folders[p.folderId] ?? 'Documents')}/${_safe(p.name)}';
       for (var n = 2; used.contains(dir); n++) {
         dir =
-            '${ExportFiles.paperFilesFolder}/${_safe(folders[p.folderId] ?? 'Papers')}/${_safe(p.name)} $n';
+            '${ExportFiles.paperFilesFolder}/${_safe(folders[p.folderId] ?? 'Documents')}/${_safe(p.name)} $n';
       }
       used.add(dir);
       for (var i = 0; i < pages.length; i++) {

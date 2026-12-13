@@ -13,6 +13,7 @@ import '../../features/routines/routine_controller.dart';
 import '../../features/routines/routine_models.dart';
 import '../../features/today/today_controller.dart';
 import '../../features/today/today_models.dart';
+import '../view/partner_words.dart';
 import '../more/todo_data.dart' show buildTodoListViews, todoOwnerPeople;
 import '../more/todo_providers.dart' show v3TodoListsProvider;
 import '../../sync/db/app_database.dart';
@@ -1152,7 +1153,8 @@ final v3HomeHeaderProvider = Provider<V3HomeHeaderData>((ref) {
   final myName = customName.isNotEmpty
       ? customName
       : (authName != null && authName.isNotEmpty ? authName : 'You');
-  final rawPartnerName = partnerProfile.displayName.trim();
+  // V3.21g: the profile's 'Partner' placeholder is not a name.
+  final rawPartnerName = partnerNameOf(partnerProfile.displayName);
   final showPartner = hasPartner && rawPartnerName.isNotEmpty;
 
   final viewer = V3AvatarPerson(

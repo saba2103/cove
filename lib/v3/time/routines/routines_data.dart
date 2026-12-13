@@ -8,6 +8,7 @@ import '../time_format.dart';
 import '../time_occurrences.dart';
 import '../time_page_data.dart';
 import '../../view/v3_view.dart';
+import '../../view/partner_words.dart';
 
 // Words and maths of the Routines page and the routine form (`V3.7i`).
 
@@ -30,7 +31,7 @@ enum RoutineGroup {
 
 /// `Ancy's`.
 String partnerPossessive(V3TimePeople people) =>
-    "${people.partnerName ?? 'Partner'}'s";
+    "${people.partnerName ?? kYourPartner}'s";
 
 /// Whether a job with [owner] shows in [view] (`V3.15b`, change 36): a
 /// person's own jobs plus the shared ones; Together shows every job.
@@ -392,6 +393,7 @@ String routineWhoLine(RoutineWho who) => who == RoutineWho.together
 String routineSavedToast(String name, RoutineWho who, V3TimePeople people) =>
     switch (who) {
       RoutineWho.you => '$name is yours',
-      RoutineWho.partner => '$name is ${partnerPossessive(people)}',
+      RoutineWho.partner =>
+        "$name is ${partnerMidSentence(people.partnerName ?? kYourPartner)}'s",
       RoutineWho.together => '$name is on for both of you',
     };

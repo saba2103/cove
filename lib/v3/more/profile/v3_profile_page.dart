@@ -242,6 +242,8 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
     final partnerWord = (partner == null || partner.trim().isEmpty)
         ? null
         : partner.trim();
+    final hasPartner =
+        partnerWord != null || ref.watch(activeHomeHasPartnerProvider);
 
     final bottomBar = v3DocumentsBottomBar(
       context,
@@ -333,9 +335,10 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
           _row(
             V3ProfileRow.home,
             // Before a partner joins: "Invite your partner" (V3.20e).
-            title: partnerWord == null
+            // V3.21g: joined with no name yet, "your partner" (PROPOSED).
+            title: !hasPartner
                 ? 'Invite your partner'
-                : 'You and $partnerWord',
+                : 'You and ${partnerWord ?? 'your partner'}',
             line: 'Invite by link or QR',
             icon: V3IconKey.home,
           ),
@@ -388,15 +391,15 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
               _row(
                 V3ProfileRow.export,
                 title: 'Export',
-                line: 'Spends, bills and papers, as a file',
+                line: 'Spends, bills and documents, as a file',
                 icon: V3IconKey.download,
               ),
               _row(
                 V3ProfileRow.signOut,
                 title: 'Sign out',
-                line: partnerWord == null
+                line: !hasPartner
                     ? 'Signs out of your account on this phone'
-                    : 'Your Cove stays on $partnerWord’s phone',
+                    : 'Your Cove stays on ${partnerWord ?? 'your partner'}’s phone',
                 icon: V3IconKey.user,
                 last: home == null,
               ),
@@ -405,9 +408,9 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
                   V3ProfileRow.leaveHome,
                   title: 'Leave this Cove',
                   // PROPOSED (V3.20e): no home name with no partner (41).
-                  line: partnerWord == null
+                  line: !hasPartner
                       ? 'Removes the key and access to this Cove on this phone'
-                      : 'Stop sharing with $partnerWord',
+                      : 'Stop sharing with ${partnerWord ?? 'your partner'}',
                   icon: V3IconKey.home,
                   last: true,
                 ),

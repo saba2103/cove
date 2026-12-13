@@ -64,7 +64,7 @@ JoinProblemInfo joinProblemOf(Object e) {
 // PROPOSED (V3.20c, PROPOSED 3): Type the code after five wrong tries in a
 // minute. Nearest app words: "Too many failed code lookups. Please try again
 // later." Ancy confirms wording.
-const String kJoinTooManyTries = 'Too many tries. Try again in a minute.';
+const String kJoinTooManyTries = 'Too many tries. Try again later.';
 
 /// Five wrong codes in a minute make Type the code wait a minute
 /// (PROPOSED 3). Kept in memory only: nothing is written to disk, the

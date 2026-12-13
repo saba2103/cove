@@ -22,6 +22,7 @@ import 'income_data.dart';
 import 'income_sheet_helpers.dart';
 import 'v3_income_pickers.dart' show showV3IncomeToast;
 import 'v3_income_sheets.dart';
+import '../view/partner_words.dart';
 
 /// An income as an item sheet (V3.14d, changes 27, 44; Figma `692:14909`
 /// "Cove · Income · Salary (view, Edit opens Edit salary)", `692:14232` Edit
@@ -188,7 +189,7 @@ class V3IncomeView extends ConsumerWidget {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerName = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final byViewer = isIncomeEarnedByViewer(
       income,
       currentUserId: header.currentUserId,

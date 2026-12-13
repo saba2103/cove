@@ -90,6 +90,14 @@ class ProfileTestUser extends UserProfileNotifier {
   }
 }
 
+class ProfileTestHasPartner extends ActiveHomePartnerNotifier {
+  final bool value;
+  ProfileTestHasPartner(this.value);
+
+  @override
+  bool build() => value;
+}
+
 class _Inr extends CurrencyNotifier {
   @override
   CurrencyOption build() =>
@@ -109,6 +117,7 @@ class ProfileTestBackup extends DriveBackupController {
 /// the home stream waiting.
 List<Override> profileOverrides({
   String? partner = 'Ancy',
+  bool? hasPartner,
   int homes = 1,
   bool loading = false,
   bool showUnshipped = true,
@@ -132,6 +141,11 @@ List<Override> profileOverrides({
   ),
   activeHomeProvider.overrideWith(
     (ref) => loading ? const Stream<LocalHome?>.empty() : Stream.value(kProfileHome),
+  ),
+  // V3.21g: a partner who joined with no name yet is [hasPartner] true with
+  // [partner] null.
+  activeHomeHasPartnerProvider.overrideWith(
+    () => ProfileTestHasPartner(hasPartner ?? partner != null),
   ),
   userHomesProvider.overrideWith(
     (ref) => Stream.value([

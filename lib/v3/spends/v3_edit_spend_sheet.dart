@@ -22,6 +22,7 @@ import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
+import '../view/partner_words.dart';
 
 /// Active sub-view inside [V3EditSpendSheet]:
 /// - [details]: resting `Edit spend` layout (`486:14073`).
@@ -1113,7 +1114,7 @@ class _V3EditSpendSheetState extends ConsumerState<V3EditSpendSheet> {
         ? header.partner!.name.trim()
         : (partnerProfile.displayName.trim().isNotEmpty
             ? partnerProfile.displayName.trim()
-            : 'Partner');
+            : kYourPartner);
 
     final partnerAvatar = header.partner ??
         (hasPartner

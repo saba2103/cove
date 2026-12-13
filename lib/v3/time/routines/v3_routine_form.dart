@@ -25,6 +25,7 @@ import '../time_page_providers.dart';
 import 'routine_reminder_sync.dart';
 import 'routine_writer.dart';
 import 'routines_data.dart';
+import '../../view/partner_words.dart';
 
 /// New routine and Edit routine (`V3.7i`, Figma 486:31760): the name, one
 /// owner, how often (with the day circles, the weekday or the day of the
@@ -376,7 +377,7 @@ class _V3RoutineFormState extends ConsumerState<V3RoutineForm> {
     ];
     String whoLabel(RoutineWho w) => switch (w) {
       RoutineWho.you => 'You',
-      RoutineWho.partner => people.partnerName ?? 'Partner',
+      RoutineWho.partner => people.partnerName ?? kYourPartner,
       RoutineWho.together => 'Together',
     };
     final showDays =

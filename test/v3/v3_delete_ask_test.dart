@@ -628,7 +628,9 @@ void main() {
             ),
             deleteAskPullProvider.overrideWithValue(() async {}),
             partnerProfileProvider.overrideWith(
-              () => _Partner(p.userId == _saba ? 'Ancy' : 'Saba'),
+              () => _Partner(
+                p.userId == _saba ? partner : 'Saba',
+              ),
             ),
           ],
           child: MaterialApp(home: Scaffold(body: child)),
@@ -686,7 +688,7 @@ void main() {
     });
 
     testWidgets('the waiting page: waiting, then the older-phone line after '
-        'an hour, then "kept it all" on no', (tester) async {
+        'an hour, then "Ancy said no." on no', (tester) async {
       final (saba, ancy) =
           await tester.runAsync(_twoPhones) ?? (throw StateError('no phones'));
       final at = DateTime.utc(2026, 12, 12, 10);
@@ -737,7 +739,7 @@ void main() {
       await tester.runAsync(() => saba.store.setAnswer(DeleteAskAnswer.no));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
-      expect(find.text('Ancy kept it all'), findsOneWidget);
+      expect(find.text('Ancy said no.'), findsOneWidget);
       expect(find.text('Nothing was deleted.'), findsOneWidget);
       await tester.tap(find.byKey(V3DeleteAskWaitingPage.doneKey));
       await _settle(tester);
@@ -745,6 +747,92 @@ void main() {
       expect((await tester.runAsync(saba.store.load))!.mine, isNull);
       expect(ancy.ran, isEmpty);
     });
+
+    // V3.21g: the asker's pages with a name, with no name and with the
+    // profile's "Partner" placeholder (never shown as a name).
+    for (final (label, stored, start, mid) in [
+      ('a name', 'Ancy', 'Ancy', 'Ancy'),
+      ('no name', '', 'Your partner', 'your partner'),
+      ('the placeholder', 'Partner', 'Your partner', 'your partner'),
+    ]) {
+      Future<_Phone> openWaiting(WidgetTester tester) async {
+        final (saba, _) =
+            await tester.runAsync(_twoPhones) ??
+            (throw StateError('no phones'));
+        await tester.runAsync(
+          () => saba.store.saveMine(
+            DeleteAsk(id: 'g1', askerId: _saba, at: clock.now()),
+          ),
+        );
+        await tester.pumpWidget(
+          app(
+            saba,
+            Builder(
+              builder: (c) => TextButton(
+                onPressed: () => V3DeleteAskWaitingPage.show(c),
+                child: const Text('open'),
+              ),
+            ),
+            partner: stored,
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await _settle(tester);
+        return saba;
+      }
+
+      testWidgets('V3.21g with $label: waiting, then "said no." on no',
+          (tester) async {
+        final saba = await openWaiting(tester);
+        expect(find.text('Waiting for $mid'), findsOneWidget);
+        expect(
+          find.text('Nothing is deleted until $mid says yes on their phone.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Partner'), findsNothing);
+        await tester.runAsync(() => saba.store.setAnswer(DeleteAskAnswer.no));
+        await _settle(tester);
+        expect(find.text('$start said no.'), findsOneWidget);
+        expect(find.text('Nothing was deleted.'), findsOneWidget);
+        expect(find.textContaining('kept'), findsNothing);
+        expect(find.textContaining('Partner'), findsNothing);
+      });
+
+      testWidgets('V3.21g with $label: Cancel the ask closes the page',
+          (tester) async {
+        await openWaiting(tester);
+        await tester.tap(find.byKey(V3DeleteAskWaitingPage.cancelKey));
+        await _settle(tester);
+        expect(find.byKey(V3DeleteAskWaitingPage.pageKey), findsNothing);
+      });
+
+      testWidgets('V3.21g with $label: an expired ask closes the page',
+          (tester) async {
+        final saba = await openWaiting(tester);
+        await tester.runAsync(
+          () => withClock(
+            Clock.fixed(clock.now().add(DeleteAsk.lifetime)),
+            () => saba.store.load(),
+          ),
+        );
+        await _settle(tester);
+        expect(find.byKey(V3DeleteAskWaitingPage.pageKey), findsNothing);
+      });
+
+      testWidgets('V3.21g with $label: the done page after a yes',
+          (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: V3DeleteAskDonePage(partner: stored)),
+          ),
+        );
+        expect(
+          find.text('$start said yes. Everything is deleted, on both phones.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Partner'), findsNothing);
+      });
+    }
 
     testWidgets('Delete only on this phone asks once more with the Leave-style '
         'line, wipes this phone only and sends nothing', (tester) async {

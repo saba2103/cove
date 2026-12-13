@@ -7,6 +7,7 @@ import '../commitments/commitment_data.dart';
 import '../income/income_sheet_helpers.dart' show V3IndianAmountInputFormatter;
 import '../money/money_maths.dart';
 import '../spends/spend_maths.dart';
+import '../view/partner_words.dart';
 
 const List<String> _kShortWeekdays = <String>[
   'Mon',
@@ -245,7 +246,7 @@ String formatBillWhoPaysValue({
   String currencySymbol = '₹',
 }) {
   final cleanPartner =
-      partnerName.trim().isNotEmpty ? partnerName.trim() : 'Partner';
+      partnerName.trim().isNotEmpty ? partnerName.trim() : kYourPartner;
   if (!hasPartner) {
     return 'You';
   }

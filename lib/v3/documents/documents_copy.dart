@@ -47,11 +47,12 @@ bool paperIsComingUp(int daysLeft) => daysLeft <= kPaperComingUpDays;
 String _inDays(int n) => n == 1 ? 'in 1 day' : 'in $n days';
 
 /// "19 papers · locked" (486:33563).
-String paperCountLine(int n) => '$n ${n == 1 ? 'paper' : 'papers'} · locked';
+String paperCountLine(int n) =>
+    '$n ${n == 1 ? 'document' : 'documents'} · locked';
 
 /// "19 papers · 3 due" over the stack (692:44177); no due part when none is.
 String paperStackCountLine(int n, int due) {
-  final base = '$n ${n == 1 ? 'paper' : 'papers'}';
+  final base = '$n ${n == 1 ? 'document' : 'documents'}';
   return due == 0 ? base : '$base · $due due';
 }
 
@@ -59,12 +60,12 @@ String paperStackCountLine(int n, int due) {
 /// (prototype).
 String folderCountLine(int papers, int private) {
   if (papers == 0) return 'Empty';
-  final base = '$papers ${papers == 1 ? 'paper' : 'papers'}';
+  final base = '$papers ${papers == 1 ? 'document' : 'documents'}';
   return private == 0 ? base : '$base · $private private';
 }
 
 /// "3 papers" under a folder's name (486:33676).
-String folderPapersLine(int n) => '$n ${n == 1 ? 'paper' : 'papers'}';
+String folderPapersLine(int n) => '$n ${n == 1 ? 'document' : 'documents'}';
 
 /// The plain line under a "Coming up" row (486:33563).
 String paperComingUpLine(LocalPaper p, {required DateTime today}) {

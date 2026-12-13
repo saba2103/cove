@@ -9,6 +9,7 @@ import '../home/v3_home_data.dart';
 import '../income/income_sheet_helpers.dart' show V3IndianAmountInputFormatter;
 import '../spends/spend_maths.dart';
 import 'saving_models.dart';
+import '../view/partner_words.dart';
 
 /// Default SIP due day of month (`25`, matching Figma `486:25574`
 /// `"25th of every month"` and `money.js:446`).
@@ -289,7 +290,7 @@ String formatSavingWhoPutsInValue({
   String currencySymbol = '₹',
 }) {
   final cleanPartner =
-      partnerName.trim().isNotEmpty ? partnerName.trim() : 'Partner';
+      partnerName.trim().isNotEmpty ? partnerName.trim() : kYourPartner;
   if (!hasPartner) {
     return 'You';
   }
@@ -317,7 +318,7 @@ String formatGoalWhoPutsInValue({
   bool hasPartner = true,
 }) {
   final cleanPartner =
-      partnerName.trim().isNotEmpty ? partnerName.trim() : 'Partner';
+      partnerName.trim().isNotEmpty ? partnerName.trim() : kYourPartner;
   if (!hasPartner) {
     return 'You';
   }
@@ -385,7 +386,7 @@ String formatV3SavingRepeatMeta(
   final hasPartner = header.partner != null;
   final partnerName = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
   final putInBy = savingPutInByForViewerRole(
     SavingPutInBy.fromWire(entry.putInBy),
     viewerRole,
@@ -395,7 +396,7 @@ String formatV3SavingRepeatMeta(
       : switch (putInBy) {
           SavingPutInBy.both => 'both of you',
           SavingPutInBy.you => 'you',
-          SavingPutInBy.ancy => partnerName,
+          SavingPutInBy.ancy => partnerMidSentence(partnerName),
         };
 
   final account =

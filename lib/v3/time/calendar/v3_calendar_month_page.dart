@@ -21,6 +21,7 @@ import 'calendar_range_data.dart';
 import 'v3_calendar_week_page.dart' show kCalendarSwipeVelocity;
 import '../../view/v3_view.dart' show V3View;
 import '../time_empty.dart';
+import '../../view/partner_words.dart';
 
 /// The Calendar Month page (`V3.7e`; Figma 486:27237, 486:29576): the grid
 /// with its dots and, under it, the selected day.
@@ -122,7 +123,7 @@ class _V3CalendarMonthPageState extends ConsumerState<V3CalendarMonthPage> {
     final first = DateTime.utc(day.year, day.month);
     final people = ref.watch(v3TimePeopleProvider);
     final hasPartner = people.partnerId != null;
-    final partnerName = people.partnerName ?? 'Partner';
+    final partnerName = people.partnerName ?? kYourPartner;
     final month = ref.watch(v3CalendarMonthDataProvider(first));
     final selected = ref.watch(v3CalendarAgendaDayProvider(day));
     final plansFailed = ref.watch(v3PartnerPlansFailedProvider);

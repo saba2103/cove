@@ -14,6 +14,7 @@ import 'commitment_backfill.dart';
 import 'commitment_data.dart';
 import 'commitment_due_maths.dart';
 import 'view_share.dart';
+import '../view/partner_words.dart';
 
 /// Formats a canonical `'YYYY-MM'` month key as `'Aug ’29'` (`486:16857`).
 String formatShortLoanMonthYear(String monthKey) {
@@ -1023,7 +1024,7 @@ List<LoanPersonGroup> groupLoansByWho(
 }) {
   final sorted = sortLoanItems(runningLoans, LoanSortMode.byWho);
   final cleanPartner =
-      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : 'Partner';
+      partnerLabel.trim().isNotEmpty ? partnerLabel.trim() : kYourPartner;
 
   LoanPersonGroup? buildFor(
     CommitmentWhoPays target, {

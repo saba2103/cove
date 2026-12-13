@@ -22,7 +22,7 @@ abstract final class V3EditFoldersCopy {
   static const String add = '+ Add a folder';
   static const String done = 'Done';
   static const String foot =
-      'Drag to reorder. A folder with papers asks where they go before it’s deleted.';
+      'Drag to reorder. A folder with documents asks where they go before it’s deleted.';
 
   /// "8 folders".
   static String count(int n) => n == 1 ? '1 folder' : '$n folders';
@@ -36,7 +36,7 @@ abstract final class V3EditFoldersCopy {
 
   /// "3 papers are in Insurance. Move them to:"
   static String moveLine(int n, String name) =>
-      '${n == 1 ? '1 paper is' : '$n papers are'} in $name. Move ${n == 1 ? 'it' : 'them'} to:';
+      '${n == 1 ? '1 document is' : '$n documents are'} in $name. Move ${n == 1 ? 'it' : 'them'} to:';
 
   /// "Insurance deleted. 3 moved to Vehicle" (as `V3CategoryCopy.deleted`).
   static String deleted(String name, int moved, String? to) =>

@@ -44,6 +44,7 @@ import 'v3_all_bills_paid_celebration.dart';
 import '../pickers/v3_day_picker.dart';
 import '../pickers/v3_row_pickers.dart';
 import 'v3_bill_pickers.dart';
+import '../view/partner_words.dart';
 
 /// Optional pre-populated draft for [V3BillSheet] in Add mode (used by golden
 /// fixtures and deterministic widget tests; [openAddBill] leaves [rawAmount]
@@ -139,10 +140,10 @@ Widget _buildBillModalBackdrop({
       ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
   final partnerProfile = ref.watch(partnerProfileProvider);
   final headerPartner = header.partner?.name.trim() ?? '';
-  final profilePartner = partnerProfile.displayName.trim();
+  final profilePartner = partnerNameOf(partnerProfile.displayName);
   final partnerName = headerPartner.isNotEmpty
       ? headerPartner
-      : (profilePartner.isNotEmpty ? profilePartner : 'Partner');
+      : (profilePartner.isNotEmpty ? profilePartner : kYourPartner);
 
   final prefCurrency = ref.watch(currencyPreferenceProvider);
   final homeCurrency = ref.watch(activeHomeProvider).value?.currency;

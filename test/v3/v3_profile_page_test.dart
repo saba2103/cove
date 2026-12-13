@@ -905,7 +905,7 @@ void main() {
         'Privacy. What Ancy sees, paper by paper',
         'Reminders. Quiet from 10 PM to 7 AM',
         'More settings. Notifications, devices, backup, about',
-        'Export. Spends, bills and papers, as a file',
+        'Export. Spends, bills and documents, as a file',
         'Sign out. Your Cove stays on Ancy’s phone',
         'Leave this Cove. Stop sharing with Ancy',
         'Delete everything',

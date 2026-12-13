@@ -17,6 +17,7 @@ import '../savings/saving_providers.dart'
     show v3FilteredSavingGoalRowsProvider, v3FilteredSavingPlansProvider;
 import 'account_maths.dart';
 import 'account_reminders.dart';
+import '../view/partner_words.dart';
 
 // =============================================================================
 // 1. BASE STREAM & FILTERED LIST PROVIDERS (`V3.5a` item 6)
@@ -358,7 +359,7 @@ final v3AccountsOverviewProvider = Provider<V3AccountsOverview>((ref) {
   final partnerProfile = ref.watch(partnerProfileProvider);
   final partnerName = partnerProfile.displayName.trim().isNotEmpty
       ? partnerProfile.displayName.trim()
-      : 'Partner';
+      : kYourPartner;
 
   // Pre-group linked records once in O(N) so 15+ accounts never re-scan 400+
   // household rows repeatedly.

@@ -56,11 +56,11 @@ abstract final class ExportCopy {
   static const bills = 'Bills';
   static const savings = 'Savings';
   static const plans = 'Plans';
-  static const papers = 'Papers';
+  static const papers = 'Documents';
   static const dates = 'Dates';
   static const as = 'AS';
   static const csv = 'CSV';
-  static const papersLine = 'Papers export as a ZIP with their files.';
+  static const papersLine = 'Documents export as a ZIP with their files.';
   static const export = 'Export';
   static const ready = 'Your file is ready';
   static const file = 'File';
@@ -77,7 +77,7 @@ abstract final class ExportCopy {
 
   // NO-FRAME: kept from V3.8j.
   static const filesWarning =
-      'The file is then not encrypted. Anyone who has it can open your papers.';
+      'The file is then not encrypted. Anyone who has it can open your documents.';
   static const working = 'Making the file';
   static const stop = 'Stop';
   static const cancelled = 'Stopped. Nothing was saved.';

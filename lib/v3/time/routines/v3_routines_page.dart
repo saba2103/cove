@@ -27,6 +27,7 @@ import 'routine_reminder_sync.dart';
 import 'routines_data.dart';
 import 'v3_routine_form.dart';
 import '../time_empty.dart';
+import '../../view/partner_words.dart';
 
 /// The Routines page (`V3.7i`, Figma 486:31291): jobs at home, one owner
 /// each, grouped by how often they run. The view switch (`V3.15b`) shows a
@@ -159,7 +160,7 @@ class _V3RoutinesPageState extends ConsumerState<V3RoutinesPage> {
       shown,
       name: view == V3View.viewer
           ? names.viewer.name
-          : (names.partner?.name ?? people.partnerName ?? 'Partner'),
+          : (names.partner?.name ?? people.partnerName ?? kYourPartner),
     );
 
     final header = _sorted(

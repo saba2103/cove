@@ -14,6 +14,7 @@ import '../home/home_headline.dart'
 import 'time_data.dart';
 import 'time_occurrences.dart';
 import 'time_page_data.dart';
+import '../view/partner_words.dart';
 
 // Providers and the one write of the Time front page (`V3.7c`).
 
@@ -145,7 +146,7 @@ final v3TimePeopleProvider = Provider<V3TimePeople>((ref) {
   final me = ref.watch(authProvider).value?.id ?? 'local_user';
   final hasPartner = ref.watch(activeHomeHasPartnerProvider);
   final partner = ref.watch(partnerProfileProvider);
-  final name = partner.displayName.trim();
+  final name = partnerNameOf(partner.displayName);
   return V3TimePeople(
     viewerId: me,
     partnerId: hasPartner ? partner.userId : null,

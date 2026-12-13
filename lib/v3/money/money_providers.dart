@@ -15,6 +15,7 @@ import '../spends/budget_months.dart';
 import '../spends/spend_providers.dart';
 import 'money_maths.dart';
 import 'money_sources.dart';
+import '../view/partner_words.dart';
 
 // =============================================================================
 // 1. SOURCE PROVIDERS (`V3.3b` item 1 & `V3.4b` item 1)
@@ -180,7 +181,7 @@ final v3IncomeFiguresForMonthProvider =
   final hasPartner = ref.watch(activeHomeHasPartnerProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
 
   return computeMonthIncomeFigures(
     month: month,
@@ -238,7 +239,7 @@ final v3PaydayProvider = Provider<PaydaySummary>((ref) {
   final hasPartner = ref.watch(activeHomeHasPartnerProvider);
   final partnerLabel = header.partner?.name.trim().isNotEmpty == true
       ? header.partner!.name.trim()
-      : 'Partner';
+      : kYourPartner;
 
   return computePayday(
     today: now,

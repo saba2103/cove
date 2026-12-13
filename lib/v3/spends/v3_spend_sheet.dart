@@ -22,6 +22,7 @@ import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_delete_spend_sheet.dart';
 import 'v3_edit_spend_sheet.dart';
+import '../view/partner_words.dart';
 
 /// A spend as an item sheet (V3.14c; Figma `692:16547` "Cove · Spends ·
 /// Spend · Toit · sheet", prototype `wave8.js` `IV.spend`). Replaces the old
@@ -203,7 +204,7 @@ class V3SpendView extends ConsumerWidget {
         ref.watch(activeHomeHasPartnerProvider) || header.partner != null;
     final partnerLabel = header.partner?.name.trim().isNotEmpty == true
         ? header.partner!.name.trim()
-        : 'Partner';
+        : kYourPartner;
     final zonedDate = tzOffset != null
         ? exp.expenseDate.toUtc().add(tzOffset)
         : (now.isUtc ? exp.expenseDate.toUtc() : exp.expenseDate.toLocal());

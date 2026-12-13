@@ -397,7 +397,7 @@ void main() {
       expect(find.bySemanticsLabel('Car insurance, both of you, renews 22 Nov 2026, due soon'), findsOneWidget);
       expect(find.bySemanticsLabel('Term life cover, just you, ends 30 Jun 2051'), findsOneWidget);
       expect(find.bySemanticsLabel('Add a paper'), findsWidgets);
-      final name = tester.getSemantics(find.bySemanticsLabel('Insurance, 3 papers'));
+      final name = tester.getSemantics(find.bySemanticsLabel('Insurance, 3 documents'));
       expect(name.flagsCollection.isHeader, isTrue);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'documents_open_folder_name');
       handle.dispose();

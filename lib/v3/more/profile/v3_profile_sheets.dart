@@ -33,6 +33,7 @@ import '../../income/v3_income_pickers.dart'
 import '../../savings/v3_saving_detail_widgets.dart' show V3SavingBackButton;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../view/partner_words.dart';
 import '../../widgets/v3_widgets.dart';
 import 'v3_profile_page.dart' show V3ProfilePhoto;
 
@@ -546,7 +547,7 @@ class V3SignOutSheet {
       : 'Your Cove stays on $partner’s phone. Sign back in with Google.';
 
   static Future<void> show(BuildContext context, WidgetRef ref) async {
-    final partner = ref.read(partnerProfileProvider).displayName.trim();
+    final partner = partnerNameOf(ref.read(partnerProfileProvider).displayName);
     final ok = await V3ProfileConfirmSheet.show(
       context,
       question: 'Sign out?',
@@ -572,7 +573,7 @@ class V3LeaveHomeSheet {
   static Future<void> show(BuildContext context, WidgetRef ref) async {
     final home = ref.read(activeHomeProvider).value;
     if (home == null) return;
-    final partner = ref.read(partnerProfileProvider).displayName.trim();
+    final partner = partnerNameOf(ref.read(partnerProfileProvider).displayName);
     final ok = await V3ProfileConfirmSheet.show(
       context,
       question: 'Leave this Cove?',
@@ -823,7 +824,9 @@ class _V3DeleteEverythingSheetState
         ),
       );
     }
-    final partner = ref.watch(partnerProfileProvider).displayName.trim();
+    final partner = partnerNameOf(
+      ref.watch(partnerProfileProvider).displayName,
+    );
     _withPartner = ref.watch(deleteAskPartnerIdProvider).isNotEmpty;
     final lines = _withPartner
         ? [
@@ -837,7 +840,7 @@ class _V3DeleteEverythingSheetState
             // (NO-FRAME wording, Ancy to confirm). Alone, nothing goes to
             // the other phone (V3.20i).
             'This wipes what Cove keeps on this phone: your records, the Home '
-                'photos, papers and their files, mood entries with their photos and '
+                'photos, documents and their files, mood entries with their photos and '
                 'voice notes, and keys. Then it signs you out.',
             if (partner.isNotEmpty)
               "$partner's phone keeps the home, its history and the Home photos."
