@@ -1717,7 +1717,9 @@ DailySpendSeries computeDailySpendSeries({
   required DateTime now,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
+  double Function(LocalExpense)? amountOf,
 }) {
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
   final parsed = parseSpendMonthKey(month);
   final year = parsed.year;
   final monthNum = parsed.month;
@@ -1762,7 +1764,7 @@ DailySpendSeries computeDailySpendSeries({
     final dayNum = i + 1;
     final date = DateTime(year, monthNum, dayNum);
     final dayList = perDayLists[i];
-    final rawDaySum = dayList.fold<double>(0.0, (s, e) => s + e.amount);
+    final rawDaySum = dayList.fold<double>(0.0, (s, e) => s + amt(e));
     final dayPaise = spendAmountInPaise(rawDaySum);
     runningPaise += dayPaise;
 
@@ -3065,7 +3067,10 @@ CategoryDetailData computeCategoryDetailData({
   String? viewerProfileName,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
+  double Function(LocalExpense)? amountOf,
+  ({String id, String label})? oneGroup,
 }) {
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
   final parsed = parseSpendMonthKey(month);
   final dim = daysInCalendarMonth(parsed.year, parsed.month);
   final monthName = fullSpendMonthName(parsed.month);
@@ -3096,7 +3101,7 @@ CategoryDetailData computeCategoryDetailData({
     monthSpends.where((e) => matchesSpendCategory(e.category, resolvedLabel)),
   );
 
-  final rawTotal = catSpends.fold<double>(0.0, (sum, e) => sum + e.amount);
+  final rawTotal = catSpends.fold<double>(0.0, (sum, e) => sum + amt(e));
   final total = spendAmountInPaise(rawTotal) / 100.0;
 
   final budget = lookupCategoryBudget(
@@ -3127,7 +3132,7 @@ CategoryDetailData computeCategoryDetailData({
   );
   final rawPrevTotal = prevMonthSpends
       .where((e) => matchesSpendCategory(e.category, resolvedLabel))
-      .fold<double>(0.0, (sum, e) => sum + e.amount);
+      .fold<double>(0.0, (sum, e) => sum + amt(e));
   final prevPaise = spendAmountInPaise(rawPrevTotal);
 
   double? vsPrevDelta;
@@ -3153,7 +3158,8 @@ CategoryDetailData computeCategoryDetailData({
 
   final viewerSpends = <LocalExpense>[];
   final partnerSpends = <LocalExpense>[];
-  for (final exp in catSpends) {
+  // One person's pick (`V3.21c`): every spend shown is that person's.
+  for (final exp in oneGroup == null ? catSpends : const <LocalExpense>[]) {
     final byViewer = isSpendPaidByViewer(
       exp,
       currentUserId: currentUserId,
@@ -3166,9 +3172,17 @@ CategoryDetailData computeCategoryDetailData({
     }
   }
 
-  final groups = <PersonCategorySpendGroup>[];
+  final groups = <PersonCategorySpendGroup>[
+    if (oneGroup != null && catSpends.isNotEmpty)
+      PersonCategorySpendGroup(
+        id: oneGroup.id,
+        label: oneGroup.label,
+        total: total,
+        spends: catSpends,
+      ),
+  ];
   if (viewerSpends.isNotEmpty) {
-    final vRaw = viewerSpends.fold<double>(0.0, (s, e) => s + e.amount);
+    final vRaw = viewerSpends.fold<double>(0.0, (s, e) => s + amt(e));
     groups.add(
       PersonCategorySpendGroup(
         id: 'viewer',
@@ -3179,7 +3193,7 @@ CategoryDetailData computeCategoryDetailData({
     );
   }
   if (partnerSpends.isNotEmpty) {
-    final pRaw = partnerSpends.fold<double>(0.0, (s, e) => s + e.amount);
+    final pRaw = partnerSpends.fold<double>(0.0, (s, e) => s + amt(e));
     groups.add(
       PersonCategorySpendGroup(
         id: 'partner',

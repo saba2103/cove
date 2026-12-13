@@ -145,3 +145,70 @@ class V3SpendRowAmount extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// V3.21c: the other person's spends in the Day and Category sheets.
+// ---------------------------------------------------------------------------
+
+/// The line over the other person's spends in a sheet (PROPOSED 3): "Ancy's"
+/// in your pick ("Your partner's" before the name is known), "Yours" in the
+/// partner's pick. Never a pronoun for the partner.
+String spendsOthersLine({required bool forViewer, String? partnerName}) {
+  if (!forViewer) return 'Yours';
+  final name = partnerName?.trim() ?? '';
+  return name.isEmpty ? "Your partner's" : "$name's";
+}
+
+/// The Day sheet's line when the picked person spent nothing that day but
+/// the other person did (PROPOSED 3): "Nothing from you this day."
+String spendsNothingFromLine({required bool forViewer, String? partnerName}) {
+  final name = partnerName?.trim() ?? '';
+  final who = forViewer ? 'you' : (name.isEmpty ? 'your partner' : name);
+  return 'Nothing from $who this day.';
+}
+
+/// The other person's spends in a Day or Category sheet under the pick:
+/// a hairline, the [line] ("Ancy's"), then [rows] dimmed. The rows carry no
+/// tap, edit or delete; a screen reader hears each as disabled.
+// NO-FRAME: disabled spends in the Day and Category sheets (PROPOSED 3, V3.21c).
+class V3SpendsOthersSection extends StatelessWidget {
+  static const ValueKey<String> lineKey =
+      ValueKey<String>('v3_spends_others_line');
+
+  /// How far the other person's rows are dimmed.
+  static const double dimOpacity = 0.4;
+
+  final String line;
+  final List<Widget> rows;
+
+  const V3SpendsOthersSection({
+    super.key,
+    required this.line,
+    required this.rows,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: V3Space.md),
+        Semantics(
+          header: true,
+          child: Text(
+            line,
+            key: lineKey,
+            style: V3Text.secondary.copyWith(
+              fontWeight: FontWeight.w600,
+              color: V3Colors.graphite,
+            ),
+          ),
+        ),
+        const SizedBox(height: V3Space.xs),
+        for (final row in rows)
+          IgnorePointer(child: Opacity(opacity: dimOpacity, child: row)),
+      ],
+    );
+  }
+}

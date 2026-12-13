@@ -8,12 +8,14 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
+import '../commitments/view_share.dart' show V3ViewShare;
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
 import 'budget_months.dart';
+import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_spend_sheet.dart';
@@ -36,6 +38,9 @@ import 'v3_spend_sheet.dart';
 ///   the `"Tap a spend to see or change it."` footnote.
 /// - V3.14c: an item sheet with the top row's close (no pencil: it edits
 ///   nothing).
+/// - V3.21c: opened from Spends ([followsPick]) it follows the Who spent
+///   pick: the picked person's spends (Both at their part) and total, then the
+///   other person's spends disabled under "Ancy's" (PROPOSED 3).
 class V3DaySpendSheet extends ConsumerWidget {
   static const ValueKey<String> sheetKey =
       ValueKey<String>('v3_day_spend_sheet');
@@ -62,6 +67,9 @@ class V3DaySpendSheet extends ConsumerWidget {
   final ValueChanged<LocalExpense>? onTapSpend;
   final V3ToastHostState? pageToastHost;
 
+  /// Opened from Spends: follows the Who spent pick (`V3.21c`).
+  final bool followsPick;
+
   const V3DaySpendSheet({
     super.key,
     required this.date,
@@ -70,6 +78,7 @@ class V3DaySpendSheet extends ConsumerWidget {
     this.onAddSpend,
     this.onTapSpend,
     this.pageToastHost,
+    this.followsPick = false,
   });
 
   /// Presents [V3DaySpendSheet] over [V3Colors.scrim]. "Add a spend" closes
@@ -79,6 +88,7 @@ class V3DaySpendSheet extends ConsumerWidget {
     required BuildContext context,
     required DateTime date,
     String? monthOverride,
+    bool followsPick = false,
   }) async {
     Object? nextAction;
     final pageToasts = V3ToastHost.maybeOf(context);
@@ -90,6 +100,7 @@ class V3DaySpendSheet extends ConsumerWidget {
         date: date,
         monthOverride: monthOverride,
         pageToastHost: pageToasts,
+        followsPick: followsPick,
         onDismiss: () => Navigator.of(sheetContext).pop(),
         onAddSpend: () {
           nextAction = const _OpenAddForDayAction();
@@ -243,11 +254,26 @@ class V3DaySpendSheet extends ConsumerWidget {
     }
 
     final targetMonth = monthOverride ?? formatBudgetMonthKey(date);
-    final series = ref.watch(v3DailySpendSeriesForMonthProvider(targetMonth));
+    final lens = followsPick
+        ? ref.watch(v3SpendsPickLensProvider)
+        : V3SpendsPickLens.everyone;
+    // In a pick the sheet reads the Daily bars' own series (`V3.21c`).
+    final series = lens.isPicked
+        ? ref.watch(v3ActiveDailySpendSeriesProvider)
+        : ref.watch(v3DailySpendSeriesForMonthProvider(targetMonth));
+    final others = lens.isPicked
+        ? ref.watch(v3PickOthersOnDayProvider(date.day))
+        : const <LocalExpense>[];
     final headerData = ref.watch(v3HomeHeaderProvider);
-    final partnerLabel = headerData.partner?.name.trim().isNotEmpty == true
-        ? headerData.partner!.name.trim()
-        : 'Partner';
+    final partnerName = headerData.partner?.name.trim() ?? '';
+    final partnerLabel = partnerName.isNotEmpty ? partnerName : 'Partner';
+    String whoOf(LocalExpense e) => isSpendPaidByViewer(
+          e,
+          currentUserId: headerData.currentUserId,
+          viewerName: headerData.viewer.name,
+        )
+            ? 'You'
+            : partnerLabel;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     final dayIndex = (date.day - 1).clamp(0, series.days.length - 1);
@@ -312,7 +338,13 @@ class V3DaySpendSheet extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: V3Space.gridGap),
               child: Text(
-                'Nothing that day.',
+                // NO-FRAME: "Nothing from you this day." (PROPOSED 3, V3.21c).
+                others.isEmpty
+                    ? 'Nothing that day.'
+                    : spendsNothingFromLine(
+                        forViewer: lens.forViewer!,
+                        partnerName: partnerName,
+                      ),
                 key: emptyStateKey,
                 style: V3Text.secondary.copyWith(color: V3Colors.graphite),
               ),
@@ -322,18 +354,31 @@ class V3DaySpendSheet extends ConsumerWidget {
               _V3DaySheetSpendRow(
                 key: spendRowKey(expense.id),
                 expense: expense,
-                whoLabel: isSpendPaidByViewer(
-                  expense,
-                  currentUserId: headerData.currentUserId,
-                  viewerName: headerData.viewer.name,
-                )
-                    ? 'You'
-                    : partnerLabel,
+                whoLabel: whoOf(expense),
+                share: lens.isPicked ? lens.share(expense) : null,
+                whose: lens.forViewer == false ? "$partnerLabel's" : 'your',
                 textScale: textScale,
                 onTap: () => onTapSpend != null
                     ? onTapSpend!(expense)
                     : V3SpendSheet.show(context, expense),
               ),
+          if (others.isNotEmpty)
+            V3SpendsOthersSection(
+              line: spendsOthersLine(
+                forViewer: lens.forViewer!,
+                partnerName: partnerName,
+              ),
+              rows: [
+                for (final expense in others)
+                  _V3DaySheetSpendRow(
+                    key: spendRowKey(expense.id),
+                    expense: expense,
+                    whoLabel: whoOf(expense),
+                    textScale: textScale,
+                    disabled: true,
+                  ),
+              ],
+            ),
           const SizedBox(height: V3Space.pageMargin),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -375,18 +420,30 @@ class _V3DaySheetSpendRow extends StatelessWidget {
   final double textScale;
   final VoidCallback? onTap;
 
+  /// The picked person's part of a Both spend (`V3.21b`), or `null`.
+  final V3ViewShare? share;
+  final String whose;
+
+  /// The other person's spend under the pick (`V3.21c`): no tap.
+  final bool disabled;
+
   const _V3DaySheetSpendRow({
     super.key,
     required this.expense,
     required this.whoLabel,
     required this.textScale,
     this.onTap,
+    this.share,
+    this.whose = 'your',
+    this.disabled = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final leftLabel = '${expense.title} · $whoLabel';
-    final amountFormatted = '₹${formatCoveAmount(expense.amount)}';
+    final amountFormatted = share == null
+        ? '₹${formatCoveAmount(expense.amount)}'
+        : spendAmountSpeech(expense, share!, whose: whose);
     final semanticLabel =
         '${expense.title}, paid by $whoLabel, $amountFormatted.';
 
@@ -402,11 +459,10 @@ class _V3DaySheetSpendRow extends StatelessWidget {
       ),
     );
 
-    final trailingAmount = CoveAmount(
-      amount: expense.amount,
-      compact: false,
+    final trailingAmount = V3SpendRowAmount(
+      expense: expense,
+      share: share,
       style: V3Text.monoAmount,
-      color: V3Colors.ink,
     );
 
     final rowContent = Column(
@@ -437,6 +493,16 @@ class _V3DaySheetSpendRow extends StatelessWidget {
         ),
       ],
     );
+
+    if (disabled) {
+      return Semantics(
+        container: true,
+        enabled: false,
+        label: semanticLabel,
+        excludeSemantics: true,
+        child: rowContent,
+      );
+    }
 
     if (onTap == null) {
       return Semantics(

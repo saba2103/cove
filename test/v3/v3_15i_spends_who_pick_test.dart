@@ -93,8 +93,14 @@ void main() {
         final rows = c.read(v3ActiveCategorySpendRowsProvider);
         expect(rows.fold<double>(0, (s, r) => s + r.total), closeTo(total, .01));
         expect(rows.every((r) => !r.hasBudget && r.left == null), isTrue);
+        // V3.21c: Daily adds up the parts the rows show (each Both spend at
+        // the picked person's half), so a bar equals its Day sheet.
+        final lens = c.read(v3SpendsPickLensProvider);
+        final parts = c
+            .read(v3PickedMonthRowSpendsProvider)
+            .fold<double>(0, (s, e) => s + lens.amountOf(e));
         final days = c.read(v3ActiveDailySpendSeriesProvider).days;
-        expect(days.fold<double>(0, (s, d) => s + d.dayTotal), closeTo(total, .01));
+        expect(days.fold<double>(0, (s, d) => s + d.dayTotal), closeTo(parts, .01));
         final biggest = c.read(v3ActiveBiggestSpendsProvider);
         expect(_ids(biggest.allByAmount), rowsWant);
 

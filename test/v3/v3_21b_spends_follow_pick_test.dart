@@ -209,17 +209,21 @@ void main() {
         expect(c.read(v3ActiveWhoSpentProvider), whoBefore);
       });
 
-      test('$pick: Categories and Daily stay by who paid', () {
+      // V3.21c: Daily adds up the parts the rows show (a bar equals its Day
+      // sheet); Categories stay by who paid (frame 692:16118).
+      test('$pick: Categories by who paid, Daily by the parts shown', () {
         final c = _container(f);
         c.read(v3SpendsWhoPickProvider.notifier).toggle(pick);
         final paid = pick == V3SpendsWhoPick.viewer
             ? 300 + 100.01 + 1000
             : 700 + 1000;
+        final parts =
+            sums[pick]!.values.fold<double>(0, (s, v) => s + v);
         final rows = c.read(v3ActiveCategorySpendRowsProvider);
         expect(rows.fold<double>(0, (s, r) => s + r.total), closeTo(paid, .001));
         final days = c.read(v3ActiveDailySpendSeriesProvider).days;
         expect(days.fold<double>(0, (s, d) => s + d.dayTotal),
-            closeTo(paid, .001));
+            closeTo(parts, .001));
       });
     }
 

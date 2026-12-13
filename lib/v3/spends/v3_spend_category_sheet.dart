@@ -9,10 +9,13 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../../core/widgets/cove_reflow_row.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_add.dart';
+import '../commitments/view_share.dart' show V3ViewShare;
 import '../home/home_headline.dart';
+import '../home/v3_home_data.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_budget_setup_sheet.dart';
@@ -29,6 +32,10 @@ import 'v3_spend_sheet.dart';
 ///   caption, the vs-last-month card, then the spends by person.
 /// - A spend opens in place, with `‹ <Category>` to come back.
 /// - The pencil turns it into Edit category (V3.14g, [V3CategoryForm]).
+/// - V3.21c: opened from Spends (`followsPick`) it follows the Who spent
+///   pick: the picked person's spends (Both at their part) and total, with no
+///   category budget, then the other person's spends disabled under "Ancy's"
+///   (PROPOSED 3).
 abstract final class V3SpendCategorySheet {
   static const ValueKey<String> pageKey =
       ValueKey<String>('v3_spend_category_detail_page');
@@ -53,6 +60,7 @@ abstract final class V3SpendCategorySheet {
     required String categoryLabel,
     String? monthOverride,
     VoidCallback? onEditBudget,
+    bool followsPick = false,
   }) =>
       V3ItemPage(
         id: 'category:$categoryLabel:${monthOverride ?? ''}',
@@ -68,6 +76,7 @@ abstract final class V3SpendCategorySheet {
           categoryLabel: categoryLabel,
           monthOverride: monthOverride,
           onEditBudget: onEditBudget,
+          followsPick: followsPick,
         ),
       );
 
@@ -77,6 +86,7 @@ abstract final class V3SpendCategorySheet {
     required String categoryLabel,
     String? monthOverride,
     VoidCallback? onEditBudget,
+    bool followsPick = false,
   }) =>
       V3ItemSheet.open(
         context,
@@ -84,6 +94,7 @@ abstract final class V3SpendCategorySheet {
           categoryLabel: categoryLabel,
           monthOverride: monthOverride,
           onEditBudget: onEditBudget,
+          followsPick: followsPick,
         ),
       );
 }
@@ -94,11 +105,15 @@ class V3SpendCategoryView extends ConsumerStatefulWidget {
   final String? monthOverride;
   final VoidCallback? onEditBudget;
 
+  /// Opened from Spends: follows the Who spent pick (`V3.21c`).
+  final bool followsPick;
+
   const V3SpendCategoryView({
     super.key,
     required this.categoryLabel,
     this.monthOverride,
     this.onEditBudget,
+    this.followsPick = false,
   });
 
   @override
@@ -130,6 +145,10 @@ class _V3SpendCategoryViewState extends ConsumerState<V3SpendCategoryView> {
 
   @override
   Widget build(BuildContext context) {
+    final lens = widget.followsPick && widget.monthOverride == null
+        ? ref.watch(v3SpendsPickLensProvider)
+        : V3SpendsPickLens.everyone;
+    if (lens.isPicked) return _buildPicked(context, lens);
     final detail = widget.monthOverride != null
         ? ref.watch(
             v3CategoryDetailForMonthProvider(
@@ -198,11 +217,104 @@ class _V3SpendCategoryViewState extends ConsumerState<V3SpendCategoryView> {
       ],
     );
   }
+
+  /// The view under one person's pick (`V3.21c`).
+  Widget _buildPicked(BuildContext context, V3SpendsPickLens lens) {
+    final detail =
+        ref.watch(v3PickedCategoryDetailProvider(widget.categoryLabel));
+    final others =
+        ref.watch(v3PickOthersInCategoryProvider(widget.categoryLabel));
+    final header = ref.watch(v3HomeHeaderProvider);
+    final partnerName = header.partner?.name.trim() ?? '';
+    final partnerLabel = partnerName.isEmpty ? 'Partner' : partnerName;
+    final now = ref.watch(homeClockNowProvider);
+    final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
+    final accountsById = ref.watch(v3AccountsByIdMapProvider);
+    final countLabel =
+        '${detail.spendCount} ${detail.spendCount == 1 ? 'spend' : 'spends'}';
+    final whose = lens.forViewer! ? 'your' : "$partnerLabel's";
+
+    return Column(
+      key: V3SpendCategorySheet.pageKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            detail.label,
+            style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
+          ),
+        ),
+        const SizedBox(height: V3Space.xs),
+        V3InlineMonoText(
+          text: countLabel,
+          proseStyle: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          monoStyle: V3Text.monoRow.copyWith(
+            fontWeight: FontWeight.w400,
+            color: V3Colors.graphite,
+          ),
+        ),
+        const SizedBox(height: V3Space.lg),
+        // Budgets are shared: one person's pick has no category budget
+        // (`V3.15i`), so no "Set a budget" here.
+        _V3CategoryHeroBudgetBlock(detail: detail, onSetBudget: null),
+        if (detail.vsPreviousHeadline != null) ...[
+          const SizedBox(height: V3Space.md),
+          _V3CategoryVsPreviousCard(
+            detail: detail,
+            onEditBudget: () => _openBudgetStubOrCallback(context),
+          ),
+        ],
+        if (detail.personGroups.isEmpty) ...[
+          const SizedBox(height: V3Space.lg),
+          Text(
+            'No spends yet this month.',
+            style: V3Text.secondary.copyWith(color: V3Colors.graphite),
+          ),
+        ] else
+          for (final group in detail.personGroups)
+            _V3PersonCategoryGroupSection(
+              group: group,
+              isCollapsed: _collapsedGroupIds.contains(group.id),
+              onToggle: () => _toggleGroup(group.id),
+              now: now,
+              timeZoneOffset: tzOffset,
+              accountsById: accountsById,
+              lens: lens,
+              whose: whose,
+              onTapSpend: (expense) => V3SpendSheet.show(context, expense),
+            ),
+        if (others.isNotEmpty)
+          V3SpendsOthersSection(
+            line: spendsOthersLine(
+              forViewer: lens.forViewer!,
+              partnerName: partnerName,
+            ),
+            rows: [
+              for (final exp in others)
+                _V3CategorySpendItemRow(
+                  key: V3SpendCategorySheet.spendRowKey(exp.id),
+                  expense: exp,
+                  displayDate: _zonedExpenseDate(
+                    exp.expenseDate,
+                    now: now,
+                    timeZoneOffset: tzOffset,
+                  ),
+                  accountsById: accountsById,
+                  disabled: true,
+                ),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 class _V3CategoryHeroBudgetBlock extends StatelessWidget {
   final CategoryDetailData detail;
-  final VoidCallback onSetBudget;
+
+  /// `null` hides "Set a budget" (one person's pick, `V3.21c`).
+  final VoidCallback? onSetBudget;
 
   const _V3CategoryHeroBudgetBlock({
     required this.detail,
@@ -337,7 +449,7 @@ class _V3CategoryHeroBudgetBlock extends StatelessWidget {
               ],
             ),
           ),
-          if (!hasBudget) ...[
+          if (!hasBudget && onSetBudget != null) ...[
             const SizedBox(height: V3Space.xs),
             Align(
               alignment: Alignment.centerLeft,
@@ -606,6 +718,10 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
   final Map<String, LocalAccount> accountsById;
   final ValueChanged<LocalExpense>? onTapSpend;
 
+  /// The pick, for the part of a Both spend (`V3.21c`).
+  final V3SpendsPickLens lens;
+  final String whose;
+
   const _V3PersonCategoryGroupSection({
     required this.group,
     required this.isCollapsed,
@@ -614,6 +730,8 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
     required this.timeZoneOffset,
     required this.accountsById,
     this.onTapSpend,
+    this.lens = V3SpendsPickLens.everyone,
+    this.whose = 'your',
   });
 
   @override
@@ -728,6 +846,8 @@ class _V3PersonCategoryGroupSection extends StatelessWidget {
                   timeZoneOffset: timeZoneOffset,
                 ),
                 accountsById: accountsById,
+                share: lens.isPicked ? lens.share(exp) : null,
+                whose: whose,
                 onTap: onTapSpend == null ? null : () => onTapSpend!(exp),
               ),
         ],
@@ -742,12 +862,22 @@ class _V3CategorySpendItemRow extends StatelessWidget {
   final Map<String, LocalAccount> accountsById;
   final VoidCallback? onTap;
 
+  /// The picked person's part of a Both spend (`V3.21b`), or `null`.
+  final V3ViewShare? share;
+  final String whose;
+
+  /// The other person's spend under the pick (`V3.21c`): no tap.
+  final bool disabled;
+
   const _V3CategorySpendItemRow({
     super.key,
     required this.expense,
     required this.displayDate,
     required this.accountsById,
     this.onTap,
+    this.share,
+    this.whose = 'your',
+    this.disabled = false,
   });
 
   @override
@@ -764,7 +894,9 @@ class _V3CategorySpendItemRow extends StatelessWidget {
     );
     final subLineText =
         methodLabel != null ? '$dayLabel · $methodLabel' : dayLabel;
-    final amountStr = '₹${formatCoveAmount(expense.amount)}';
+    final amountStr = share == null
+        ? '₹${formatCoveAmount(expense.amount)}'
+        : spendAmountSpeech(expense, share!, whose: whose);
     final methodSpeech = methodSpeechLabel != null ? ', $methodSpeechLabel' : '';
     final semanticSummary =
         '${expense.title}, $amountStr, $dayLabel$methodSpeech.';
@@ -789,11 +921,10 @@ class _V3CategorySpendItemRow extends StatelessWidget {
       ],
     );
 
-    final trailingAmount = CoveAmount(
-      amount: expense.amount,
-      compact: false,
+    final trailingAmount = V3SpendRowAmount(
+      expense: expense,
+      share: share,
       style: V3Text.monoAmount,
-      color: V3Colors.ink,
     );
 
     final rowContent = Column(
@@ -825,9 +956,10 @@ class _V3CategorySpendItemRow extends StatelessWidget {
       ],
     );
 
-    if (onTap == null) {
+    if (onTap == null || disabled) {
       return Semantics(
         container: true,
+        enabled: disabled ? false : null,
         label: semanticSummary,
         excludeSemantics: true,
         child: rowContent,

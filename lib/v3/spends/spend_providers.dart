@@ -411,24 +411,30 @@ final v3CategorySpendRowsForMonthProvider =
 /// Per-category rows for the currently viewed month on Spends.
 ///
 /// With a Who spent pick (`V3.15i`) the rows are that person's and carry no
-/// budget left, since budgets are shared.
+/// budget left, since budgets are shared. They count by who paid: the frame
+/// of the pick (692:16118) shows Ancy's categories adding up to her Who spent
+/// card, so they do not take the rows' halves (`V3.21c` keeps them; the
+/// Category sheet's total may differ, see `V3_DECISIONS.md`).
 final v3ActiveCategorySpendRowsProvider =
     Provider<List<CategorySpendRow>>((ref) {
   final month = ref.watch(v3EffectiveSpendMonthProvider);
   if (ref.watch(v3SpendsWhoPickProvider) == null) {
     return ref.watch(v3CategorySpendRowsForMonthProvider(month));
   }
-  final monthBudget = ref.watch(v3BudgetForMonthProvider(month));
   return computeCategorySpendRows(
     monthSpends: ref.watch(v3ActivePickedMonthSpendsProvider),
-    monthBudget: MonthBudget(
-      month: monthBudget.month,
-      source: monthBudget.source,
-      sourceMonth: monthBudget.sourceMonth,
-      total: monthBudget.total,
-    ),
+    monthBudget: _sharedTotalOnly(ref.watch(v3BudgetForMonthProvider(month))),
   );
 });
+
+/// [b] without its category budgets: in one person's pick a category has no
+/// budget left, since budgets are shared (`V3.15i`).
+MonthBudget _sharedTotalOnly(MonthBudget b) => MonthBudget(
+      month: b.month,
+      source: b.source,
+      sourceMonth: b.sourceMonth,
+      total: b.total,
+    );
 
 /// Biggest spends (top 3 + `"43% of all spends"` share + full `allByAmount` and
 /// `allByDateDesc` lists) for a given `'YYYY-MM'` [month].
@@ -474,12 +480,28 @@ final v3ActiveDailySpendSeriesProvider = Provider<DailySpendSeries>((ref) {
   if (ref.watch(v3SpendsWhoPickProvider) == null) {
     return ref.watch(v3DailySpendSeriesForMonthProvider(month));
   }
+  // The rows' list (`V3.21c`): a bar equals its Day sheet's total.
   return computeDailySpendSeries(
     month: month,
-    expenses: ref.watch(v3ActivePickedMonthSpendsProvider),
+    expenses: ref.watch(v3PickedMonthRowSpendsProvider),
     monthBudget: ref.watch(v3BudgetForMonthProvider(month)),
     now: ref.watch(homeClockNowProvider),
     timeZoneOffset: ref.watch(homeTimeZoneOffsetProvider),
+    amountOf: ref.watch(v3SpendsPickLensProvider).amountOf,
+  );
+});
+
+/// The other person's spends on [day] of the viewed month under the pick
+/// (`V3.21c`): what the Day sheet lists disabled. Empty without a pick.
+final v3PickOthersOnDayProvider =
+    Provider.family<List<LocalExpense>, int>((ref, day) {
+  final lens = ref.watch(v3SpendsPickLensProvider);
+  if (!lens.isPicked) return const <LocalExpense>[];
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  final days = ref.watch(v3DailySpendSeriesForMonthProvider(month)).days;
+  if (day < 1 || day > days.length) return const <LocalExpense>[];
+  return List<LocalExpense>.unmodifiable(
+    days[day - 1].spends.where((e) => !lens.shows(e)),
   );
 });
 
@@ -725,6 +747,58 @@ final v3CategoryDetailForMonthProvider = Provider.family<CategoryDetailData,
     viewerProfileName: header.viewer.name,
     timeZoneOffset: tzOffset,
   );
+});
+
+/// [CategoryDetailData] for [categoryLabel] in the viewed month under the
+/// pick (`V3.21c`): the picked person's spends (Both at their part) in one
+/// group, with no category budget. Without a pick, as
+/// [v3ActiveCategoryDetailProvider].
+final v3PickedCategoryDetailProvider =
+    Provider.family<CategoryDetailData, String>((ref, categoryLabel) {
+  final pick = ref.watch(v3SpendsWhoPickProvider);
+  if (pick == null) {
+    return ref.watch(v3ActiveCategoryDetailProvider(categoryLabel));
+  }
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  final lens = ref.watch(v3SpendsPickLensProvider);
+  final header = ref.watch(v3HomeHeaderProvider);
+  final all = ref.watch(
+    pick == V3SpendsWhoPick.viewer
+        ? v3AllDayToDaySpendsWithUnsharedProvider
+        : v3AllDayToDaySpendsProvider,
+  );
+  final partnerName = header.partner?.name.trim() ?? '';
+  return computeCategoryDetailData(
+    categoryLabel: categoryLabel,
+    month: month,
+    allExpenses: all.where(lens.shows),
+    monthBudget: _sharedTotalOnly(ref.watch(v3BudgetForMonthProvider(month))),
+    now: ref.watch(homeClockNowProvider),
+    currentUserId: header.currentUserId,
+    viewerProfileName: header.viewer.name,
+    timeZoneOffset: ref.watch(homeTimeZoneOffsetProvider),
+    amountOf: lens.amountOf,
+    oneGroup: pick == V3SpendsWhoPick.viewer
+        ? (id: 'viewer', label: 'You')
+        : (
+            id: 'partner',
+            label: partnerName.isEmpty ? 'Partner' : partnerName,
+          ),
+  );
+});
+
+/// The other person's spends in [categoryLabel] this month under the pick
+/// (`V3.21c`): what the Category sheet lists disabled. Empty without a pick.
+final v3PickOthersInCategoryProvider =
+    Provider.family<List<LocalExpense>, String>((ref, categoryLabel) {
+  final lens = ref.watch(v3SpendsPickLensProvider);
+  if (!lens.isPicked) return const <LocalExpense>[];
+  final detail = ref.watch(v3ActiveCategoryDetailProvider(categoryLabel));
+  return List<LocalExpense>.unmodifiable(sortSpendsByDateDesc([
+    for (final g in detail.personGroups)
+      for (final e in g.spends)
+        if (!lens.shows(e)) e,
+  ]));
 });
 
 /// Computed [CategoryDetailData] for [categoryLabel] in the currently viewed

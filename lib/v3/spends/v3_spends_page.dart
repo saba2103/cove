@@ -317,6 +317,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
     await V3SpendCategorySheet.show(
       context,
       categoryLabel: categoryLabel,
+      followsPick: true,
       onEditBudget: widget.onOpenBudgetSetup != null
           ? () => _openBudgetSetup(
                 context,
@@ -342,6 +343,7 @@ class _V3SpendsPageState extends ConsumerState<V3SpendsPage> {
       context: context,
       date: point.date,
       monthOverride: monthKey,
+      followsPick: true,
     );
   }
 
