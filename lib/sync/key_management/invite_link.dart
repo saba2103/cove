@@ -92,6 +92,44 @@ abstract final class InviteLink {
   }
 }
 
+/// The QR on Invite your partner (V3.21j, PROPOSED 11). With a web origin
+/// set for the build it is `<origin>/join#c=<code>`, a link any phone camera
+/// opens; the code rides in the fragment, which a browser never sends to the
+/// web server. With no origin it is the six digits, as in V3.20c.
+abstract final class InviteQr {
+  /// The fragment key for a 6-digit code (`#c=123456`).
+  static const String codeKey = 'c';
+
+  static final RegExp _code = RegExp(r'^[0-9]{6}$');
+
+  /// What the QR holds for [code].
+  static String payloadFor(String code, {String origin = InviteLink.webOrigin}) {
+    if (origin.trim().isEmpty) return code;
+    final url = InviteLink.urlFor('', origin: origin);
+    return '$url$codeKey=$code';
+  }
+
+  /// `cove://join#c=<code>`: what the web page's Open in Cove opens.
+  static String appLinkFor(String code) =>
+      '${InviteLink.scheme}://${InviteLink.path}#$codeKey=$code';
+
+  /// The code in `cove://join#c=<code>` or `<any origin>/join#c=<code>`, or
+  /// null when the link is not that form.
+  static String? codeFrom(Uri uri) {
+    final isScheme =
+        uri.scheme == InviteLink.scheme && uri.host == InviteLink.path;
+    final isWeb =
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.pathSegments.isNotEmpty &&
+        uri.pathSegments.first == InviteLink.path;
+    if (!isScheme && !isWeb) return null;
+    final f = uri.fragment.trim();
+    if (!f.startsWith('$codeKey=')) return null;
+    final code = f.substring(codeKey.length + 1);
+    return _code.hasMatch(code) ? code : null;
+  }
+}
+
 /// A link's state, as the joiner's screen tells it.
 enum InviteLinkState { open, used, expired, cancelled, unknown }
 

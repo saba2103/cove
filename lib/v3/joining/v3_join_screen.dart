@@ -81,6 +81,10 @@ class V3JoinScreen extends ConsumerStatefulWidget {
   /// first; "Join" spends it, and the join goes on as with a typed code.
   final String? inviteToken;
 
+  /// V3.21j: opened from `cove://join#c=<code>` or the https form. Read as
+  /// a scan of the QR.
+  final String? inviteCode;
+
   /// What the camera read, for tests: read as a scan, with no camera.
   @visibleForTesting
   final String? debugScanned;
@@ -89,6 +93,7 @@ class V3JoinScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialShowManualInput = false,
     this.inviteToken,
+    this.inviteCode,
     this.debugScanned,
   });
 
@@ -128,7 +133,7 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   void initState() {
     super.initState();
     final token = widget.inviteToken;
-    final scanned = widget.debugScanned;
+    final scanned = widget.inviteCode ?? widget.debugScanned;
     _manual = widget.initialShowManualInput ||
         kIsWeb ||
         token != null ||
@@ -207,15 +212,25 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
   String get _joinWho => 'Join ${_inviter ?? 'your partner'} on Cove';
 
   /// Reads the code or the QR and shows who invited (no request is sent).
+  /// V3.21j: a QR is the link form (`<origin>/join#c=<code>`), the six
+  /// digits, the 7-day link or the old v2 payload. The link form is read as
+  /// its code, every step after it the same.
   Future<void> _read(String raw) async {
     final input = raw.trim();
     if (input.isEmpty || _busy || _phase != V3JoinPhase.enter) return;
+    final uri = Uri.tryParse(input);
+    final token = uri == null ? null : InviteLink.tokenFrom(uri);
+    if (token != null) {
+      setState(() => _phase = V3JoinPhase.link);
+      return _openLink(token);
+    }
+    final linkCode = uri == null ? null : InviteQr.codeFrom(uri);
     setState(() {
       _busy = true;
       _problem = null;
     });
     try {
-      final digits = input.replaceAll(RegExp(r'\s+'), '');
+      final digits = linkCode ?? input.replaceAll(RegExp(r'\s+'), '');
       if (digits.length == 6 && int.tryParse(digits) != null) {
         final lookup = await ref
             .read(homeControllerProvider)

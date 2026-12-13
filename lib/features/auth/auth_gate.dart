@@ -56,7 +56,8 @@ class AuthGate extends ConsumerWidget {
         if (user == null) {
           // V3.10h: opened with an invite link while signed out.
           if (ref.watch(v3ShellProvider) &&
-              ref.watch(pendingInviteTokenProvider) != null) {
+              (ref.watch(pendingInviteTokenProvider) != null ||
+                  ref.watch(pendingInviteCodeProvider) != null)) {
             return const V3InviteSignedOutScreen(key: ValueKey('invite_signed_out'));
           }
           return const SignInScreen(key: ValueKey('sign_in'));
@@ -145,19 +146,25 @@ class InviteLinkRouter extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final token = ref.watch(pendingInviteTokenProvider);
+    // V3.21j: or the QR's code, opened through `cove://join#c=<code>`.
+    final code = token == null ? ref.watch(pendingInviteCodeProvider) : null;
     final user = ref.watch(authProvider).value;
-    final homes = token == null || user == null
+    final homes = (token == null && code == null) || user == null
         ? null
         : ref.watch(userHomesProvider).value;
-    if (token != null && user != null && homes != null) {
+    if ((token != null || code != null) && user != null && homes != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (ref.read(pendingInviteTokenProvider) != token) return;
+        if (token == null && ref.read(pendingInviteCodeProvider) != code) {
+          return;
+        }
         ref.read(pendingInviteTokenProvider.notifier).clear();
+        ref.read(pendingInviteCodeProvider.notifier).clear();
         final nav = Navigator.of(context);
         nav.push<void>(
           CupertinoPageRoute<void>(
             builder: (_) => homes.isEmpty
-                ? V3JoinScreen(inviteToken: token)
+                ? V3JoinScreen(inviteToken: token, inviteCode: code)
                 : const V3InviteAlreadyHomeScreen(),
           ),
         );

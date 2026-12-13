@@ -19,6 +19,19 @@ class PendingInviteToken extends Notifier<String?> {
 final pendingInviteTokenProvider =
     NotifierProvider<PendingInviteToken, String?>(PendingInviteToken.new);
 
+/// V3.21j: the 6-digit code Cove was opened with (`cove://join#c=<code>`,
+/// or the https form). Memory only, like the token; it lives 30 seconds.
+class PendingInviteCode extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String code) => state = code;
+  void clear() => state = null;
+}
+
+final pendingInviteCodeProvider =
+    NotifierProvider<PendingInviteCode, String?>(PendingInviteCode.new);
+
 /// Phones: listens for `cove://join#<token>` (and the https form once the web
 /// origin is set). app_links sends the link Cove was started with first.
 StreamSubscription<Uri> listenForInviteLinks(ProviderContainer container) =>
@@ -27,13 +40,19 @@ StreamSubscription<Uri> listenForInviteLinks(ProviderContainer container) =>
       if (token != null) {
         container.read(pendingInviteTokenProvider.notifier).set(token);
       }
+      final code = InviteQr.codeFrom(uri);
+      if (code != null) {
+        container.read(pendingInviteCodeProvider.notifier).set(code);
+      }
     }, onError: (Object _) {});
 
 /// The web build, read once at start before the router touches the address:
-/// is this the `/join#<token>` landing page?
+/// is this the `/join#<token>` landing page, or (V3.21j) `/join#c=<code>`
+/// from the QR? Exactly one of [token] and [code] is set.
 class WebInviteLaunch {
-  final String token;
-  const WebInviteLaunch(this.token);
+  final String? token;
+  final String? code;
+  const WebInviteLaunch({this.token, this.code});
 
   static WebInviteLaunch? _captured;
   static WebInviteLaunch? get current => _captured;
@@ -41,8 +60,13 @@ class WebInviteLaunch {
   static void capture(Uri launch) {
     final segments = launch.pathSegments;
     if (segments.isEmpty || segments.first != InviteLink.path) return;
+    final code = InviteQr.codeFrom(launch);
+    if (code != null) {
+      _captured = WebInviteLaunch(code: code);
+      return;
+    }
     final token = launch.fragment.trim();
     if (!InviteLink.tokenShape.hasMatch(token)) return;
-    _captured = WebInviteLaunch(token);
+    _captured = WebInviteLaunch(token: token);
   }
 }

@@ -29,20 +29,22 @@ List<String> _section(String path, String from, String to) {
 }
 
 void main() {
-  test('no log, print or report call in the link code or the Joining screens',
-      () {
-    final files = [
-      'lib/sync/key_management/invite_link.dart',
-      for (final f in Directory('lib/v3/joining').listSync())
-        if (f is File && f.path.endsWith('.dart')) f.path,
-    ];
-    final hits = <String>[
-      for (final f in files)
-        for (final l in _code(f))
-          if (_logCall.hasMatch(l)) '$f: ${l.trim()}',
-    ];
-    expect(hits, isEmpty, reason: hits.join('\n'));
-  });
+  test(
+    'no log, print or report call in the link code or the Joining screens',
+    () {
+      final files = [
+        'lib/sync/key_management/invite_link.dart',
+        for (final f in Directory('lib/v3/joining').listSync())
+          if (f is File && f.path.endsWith('.dart')) f.path,
+      ];
+      final hits = <String>[
+        for (final f in files)
+          for (final l in _code(f))
+            if (_logCall.hasMatch(l)) '$f: ${l.trim()}',
+      ];
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    },
+  );
 
   test('no log call in the link parts of the controller and the relay', () {
     final parts = {
@@ -68,24 +70,78 @@ void main() {
     }
   });
 
-  test('no other log line in lib/ names a token, an invite link or its url',
-      () {
-    // An interpolated token, link or url, or any invite word (the FCM
-    // "device token" lines interpolate only the error).
-    final names = RegExp(
-      r'\$\{?\w*(token|link|url)\b|invite',
-      caseSensitive: false,
-    );
-    final hits = <String>[];
-    for (final f in Directory('lib').listSync(recursive: true)) {
-      if (f is! File || !f.path.endsWith('.dart')) continue;
-      for (final l in _code(f.path)) {
-        if (_logCall.hasMatch(l) && names.hasMatch(l)) {
-          hits.add('${f.path}: ${l.trim()}');
+  test(
+    'no other log line in lib/ names a token, an invite link or its url',
+    () {
+      // An interpolated token, link or url, or any invite word (the FCM
+      // "device token" lines interpolate only the error).
+      final names = RegExp(
+        r'\$\{?\w*(token|link|url)\b|invite',
+        caseSensitive: false,
+      );
+      final hits = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        for (final l in _code(f.path)) {
+          if (_logCall.hasMatch(l) && names.hasMatch(l)) {
+            hits.add('${f.path}: ${l.trim()}');
+          }
         }
       }
-    }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    },
+  );
+
+  test('V3.21j: no log line names the QR code or its link form', () {
+    // The code Cove is opened with (cove://join#c=<code>), the web page's
+    // launch address and the QR payload.
+    final names = RegExp(
+      r'\$\{?\w*(code|uri|launch|payload|data|scanned|raw)\b|#c=|InviteQr',
+      caseSensitive: false,
+    );
+    final files = [
+      'lib/main.dart',
+      'lib/features/auth/auth_gate.dart',
+      'lib/sync/key_management/invite_link.dart',
+      for (final f in Directory('lib/v3/joining').listSync())
+        if (f is File && f.path.endsWith('.dart')) f.path,
+    ];
+    final hits = <String>[
+      for (final f in files)
+        for (final l in _code(f))
+          if (_logCall.hasMatch(l) && names.hasMatch(l)) '$f: ${l.trim()}',
+    ];
     expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
+  test('V3.21j: the web page loads no analytics or tracking script', () {
+    final html = File('web/index.html').readAsStringSync().toLowerCase();
+    for (final t in [
+      'gtag',
+      'googletagmanager',
+      'analytics',
+      'sentry',
+      'plausible',
+      'segment',
+    ]) {
+      expect(html.contains(t), isFalse, reason: t);
+    }
+  });
+
+  test('V3.21j: the pending code stays in memory', () {
+    final inbox = File(
+      'lib/v3/joining/invite_link_inbox.dart',
+    ).readAsStringSync();
+    expect(
+      inbox,
+      contains('class PendingInviteCode extends Notifier<String?>'),
+    );
+    expect(
+      RegExp(
+        r'SharedPreferences|FlutterSecureStorage|File\(|writeAs',
+      ).hasMatch(inbox),
+      isFalse,
+    );
   });
 
   test('an invite error prints only its state', () {
@@ -94,8 +150,12 @@ void main() {
   });
 
   test('the token stays in memory: never saved to preferences or disk', () {
-    final inbox = File('lib/v3/joining/invite_link_inbox.dart').readAsStringSync();
-    final disk = RegExp(r'SharedPreferences|FlutterSecureStorage|File\(|writeAs');
+    final inbox = File(
+      'lib/v3/joining/invite_link_inbox.dart',
+    ).readAsStringSync();
+    final disk = RegExp(
+      r'SharedPreferences|FlutterSecureStorage|File\(|writeAs',
+    );
     expect(disk.hasMatch(inbox), isFalse);
     final controller = _section(
       'lib/features/home/home_controller.dart',

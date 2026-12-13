@@ -97,11 +97,16 @@ class V3InviteScreen extends ConsumerStatefulWidget {
   /// "Open Money" on "Ancy is in".
   final VoidCallback? onOpenMoney;
 
+  /// V3.21j: the build's web origin; with one, the QR is a link any camera
+  /// opens. Tests pass their own.
+  final String webOrigin;
+
   const V3InviteScreen({
     super.key,
     required this.payload,
     this.onDone,
     this.onOpenMoney,
+    this.webOrigin = InviteLink.webOrigin,
   });
 
   static Future<void> push(
@@ -461,7 +466,9 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
         // A fixed box: the page asks for its height, and QrImageView's
         // LayoutBuilder cannot answer. V3.20c: the QR carries the code on
         // screen and changes with it (PROPOSED 3); never the home key, and
-        // nothing when no stored code is alive.
+        // nothing when no stored code is alive. V3.21j: with a web origin it
+        // is `<origin>/join#c=<code>` (PROPOSED 11).
+        // NO-FRAME: the QR's link form.
         Semantics(
           label: 'QR code to join',
           image: true,
@@ -469,19 +476,22 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
             dimension: V3Size.inviteQr,
             child: code == null
                 ? null
-                : QrImageView(
-                    key: V3InviteScreen.qrKey,
-                    data: code,
-                    version: QrVersions.auto,
-                    size: V3Size.inviteQr,
-                    padding: EdgeInsets.zero,
-                    eyeStyle: const QrEyeStyle(
-                      eyeShape: QrEyeShape.square,
-                      color: V3Colors.ink,
-                    ),
-                    dataModuleStyle: const QrDataModuleStyle(
-                      dataModuleShape: QrDataModuleShape.square,
-                      color: V3Colors.ink,
+                : V3InviteQrPayload(
+                    data: InviteQr.payloadFor(code, origin: widget.webOrigin),
+                    builder: (data) => QrImageView(
+                      key: V3InviteScreen.qrKey,
+                      data: data,
+                      version: QrVersions.auto,
+                      size: V3Size.inviteQr,
+                      padding: EdgeInsets.zero,
+                      eyeStyle: const QrEyeStyle(
+                        eyeShape: QrEyeShape.square,
+                        color: V3Colors.ink,
+                      ),
+                      dataModuleStyle: const QrDataModuleStyle(
+                        dataModuleShape: QrDataModuleShape.square,
+                        color: V3Colors.ink,
+                      ),
                     ),
                   ),
           ),
@@ -560,7 +570,9 @@ class _V3InviteScreenState extends ConsumerState<V3InviteScreen>
                   child: Text(
                     // NO-FRAME: before a link is made, the address with
                     // no token, in mid.
-                    linkLive ? link.shortText : InviteLink.shortHead(),
+                    linkLive
+                        ? link.shortText
+                        : InviteLink.shortHead(origin: widget.webOrigin),
                     key: V3InviteScreen.linkTextKey,
                     semanticsLabel: linkLive ? 'Invite link ready' : null,
                     style: V3Text.inviteLink.copyWith(
@@ -944,4 +956,19 @@ class _SecondTickerState extends State<_SecondTicker> {
 
   @override
   Widget build(BuildContext context) => widget.builder(context);
+}
+
+/// Holds what the QR carries, so tests can read it (QrImageView keeps its
+/// data private).
+class V3InviteQrPayload extends StatelessWidget {
+  final String data;
+  final Widget Function(String data) builder;
+  const V3InviteQrPayload({
+    super.key,
+    required this.data,
+    required this.builder,
+  });
+
+  @override
+  Widget build(BuildContext context) => builder(data);
 }

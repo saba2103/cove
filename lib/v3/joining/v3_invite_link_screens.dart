@@ -137,8 +137,10 @@ class _V3InviteSignedOutScreenState
           secondary: V3Button.secondary(
             key: V3InviteSignedOutScreen.notNowKey,
             label: 'Not now',
-            onPressed: () =>
-                ref.read(pendingInviteTokenProvider.notifier).clear(),
+            onPressed: () {
+              ref.read(pendingInviteTokenProvider.notifier).clear();
+              ref.read(pendingInviteCodeProvider.notifier).clear();
+            },
           ),
         ),
       ),
@@ -148,6 +150,8 @@ class _V3InviteSignedOutScreenState
 
 /// NO-FRAME: the web build at `/join#<token>`, for a phone without Cove or a
 /// laptop. It never looks the link up or spends it. Ancy confirms wording.
+/// V3.21j: also `/join#c=<code>` from the QR, where Open in Cove opens
+/// `cove://join#c=<code>`. The code is never sent or logged by the page.
 class V3InviteLandingPage extends StatelessWidget {
   static const ValueKey<String> pageKey = ValueKey<String>(
     'v3_invite_landing',
@@ -159,16 +163,26 @@ class V3InviteLandingPage extends StatelessWidget {
     'v3_invite_landing_web',
   );
 
-  final String token;
+  /// The 7-day link's token, or null for the QR's code.
+  final String? token;
+
+  /// V3.21j: the 6-digit code from the QR's link form.
+  final String? code;
 
   /// "Use Cove here": the web sign-in, where the 6-digit code is typed.
   final VoidCallback onUseHere;
 
   const V3InviteLandingPage({
     super.key,
-    required this.token,
+    this.token,
+    this.code,
     required this.onUseHere,
-  });
+  }) : assert(token != null || code != null);
+
+  /// What Open in Cove opens: the `cove://` form, never the web.
+  String get appLink => code != null
+      ? InviteQr.appLinkFor(code!)
+      : InviteLink.urlFor(token!, origin: '');
 
   @override
   Widget build(BuildContext context) => KeyedSubtree(
@@ -183,7 +197,7 @@ class V3InviteLandingPage extends StatelessWidget {
           key: openKey,
           label: 'Open in Cove',
           onPressed: () => unawaited(
-            launchUrl(Uri.parse(InviteLink.urlFor(token, origin: ''))),
+            launchUrl(Uri.parse(appLink)),
           ),
         ),
         secondary: V3Button.secondary(
@@ -202,9 +216,15 @@ class V3InviteLandingPage extends StatelessWidget {
 /// The web build opened at `/join#<token>`: the landing page first; "Use
 /// Cove here" goes on to the web sign-in (where the code is typed).
 class V3WebInviteGate extends StatefulWidget {
-  final String token;
+  final String? token;
+  final String? code;
   final Widget child;
-  const V3WebInviteGate({super.key, required this.token, required this.child});
+  const V3WebInviteGate({
+    super.key,
+    this.token,
+    this.code,
+    required this.child,
+  });
 
   @override
   State<V3WebInviteGate> createState() => _V3WebInviteGateState();
@@ -218,6 +238,7 @@ class _V3WebInviteGateState extends State<V3WebInviteGate> {
       ? widget.child
       : V3InviteLandingPage(
           token: widget.token,
+          code: widget.code,
           onUseHere: () => setState(() => _here = true),
         );
 }

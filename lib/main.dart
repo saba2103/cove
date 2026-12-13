@@ -101,7 +101,8 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerCoveFontLicenses();
-  // V3.10h: the web build at /join#<token> shows the invite landing page.
+  // V3.10h: the web build at /join#<token> (V3.21j: or /join#c=<code>)
+  // shows the invite landing page.
   if (kIsWeb) WebInviteLaunch.capture(Uri.base);
 
   // Strictly lock app to portrait orientation and enable edge-to-edge system chrome
@@ -259,6 +260,7 @@ class CoveApp extends ConsumerWidget {
           if (webInvite != null) {
             return V3WebInviteGate(
               token: webInvite.token,
+              code: webInvite.code,
               child: const AuthGate(),
             );
           }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V3.21j: the https App Link for <origin>/join (the QR's #c=<code> form and
+     the 7-day link). Merged only when the build sets COVE_WEB_ORIGIN to an
+     https address (android/app/build.gradle.kts); otherwise the app has no
+     https filter. Needs /.well-known/assetlinks.json on that host
+     (product/APP_LINKS_SETUP.md). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity android:name=".MainActivity" tools:node="merge">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${coveWebHost}" android:pathPrefix="/join" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
