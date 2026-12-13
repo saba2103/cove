@@ -26,6 +26,7 @@ import 'dart:ui' as ui;
 import 'package:cove/core/storage/app_file_stores.dart';
 import 'package:cove/core/theme/cove_theme.dart';
 import 'package:cove/features/backup/drive_backup_controller.dart';
+import 'package:cove/features/changelog/changelog_models.dart' show kCoveCurrentBuildNumber;
 import 'package:cove/features/home/home_controller.dart';
 import 'package:cove/features/profile/delete_data_dialog.dart'
     show InviteLinkBeforeWipe, wipeThisPhoneData;
@@ -362,8 +363,8 @@ void main() {
       await _open(tester, c, e.value);
       words[e.key] = await _record(tester, e.key);
     }
-    expect(words['more_settings'], contains('Version v3.1-alpha.11'));
-    expect(words['about'], contains('Version v3.1-alpha.11 (25)'));
+    expect(words['more_settings'], contains('Version ${v3DisplayVersion()}'));
+    expect(words['about'], contains('Version ${v3DisplayVersion()} ($kCoveCurrentBuildNumber)'));
     expect(find.byKey(V3ActivityPage.emptyKey), findsNothing);
     expect(words['backup'], contains('Back up now'));
     for (final k in ShareKind.values) {

@@ -150,7 +150,7 @@ void main() {
         V3MoreSettingsRow.pairDevice:
             "Your partner's phone, or another of yours",
         V3MoreSettingsRow.activity: 'What changed, and who changed it',
-        V3MoreSettingsRow.about: 'Version v3.1-alpha.11',
+        V3MoreSettingsRow.about: 'Version v3.1-alpha.12',
       };
       for (final e in lines.entries) {
         expect(
@@ -682,7 +682,7 @@ void main() {
       final logo = tester.widget<CoveLogo>(find.byKey(V3AboutPage.logoKey));
       expect(logo.color, V3Colors.burnt);
       expect(
-        find.textContaining('Version v3.1-alpha.11 (25)', findRichText: true),
+        find.textContaining('Version v3.1-alpha.12 (26)', findRichText: true),
         findsOneWidget,
       );
       expect(find.text(V3AboutPage.tagline), findsOneWidget);

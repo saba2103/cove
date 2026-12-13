@@ -4,7 +4,26 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.12] — in progress
+## [3.1.0-alpha.12] — 2026-12-14
+
+### Release Summary — Cove 3.1.0-alpha.12 (`3.1.0-alpha.12+26`, display `v3.1-alpha.12`)
+- **Outcome**:
+  - **Spends follows the Money view pill and the Who spent pick** on every list: All by date and by amount, Biggest spends and search. **A shared spend shows your half**, with the full amount small and struck out beside it. The Who spent cards and the totals still count who paid.
+  - **The Day sheet and the Category sheet follow the pick**: your spends as normal, the other person's dimmed under their name, not tappable.
+  - **The birthday picker has no year**: day and month only, the month wraps from December to January, and tapping the month opens the twelve months. 29 February can be picked.
+  - **The top row stays on every page except Home** while the page scrolls, with a thin line under it only while something slides under it.
+  - **Mood for any past day**: a calendar button on the Mood page and on the add sheet opens a past day to add or change its mood. Future days cannot be picked.
+  - **Home's stack of missed bills and loans swipes** with a slow swipe on the phone, not only a quick flick.
+  - **Documents instead of Papers** wherever a person reads it; "Ancy said no. Nothing was deleted."; "your partner" instead of "Partner" before a name is known; the typing page says "Too many tries. Try again later."
+  - **PDF export** next to CSV: one PDF with a heading and a plain table per kind. CSV is unchanged.
+  - **The birthday reminder**: your birthday travels to your partner's phone (sealed, with the profile), shows as the gift row in their Calendar and on Home's Big days, and their phone reminds them a week before at 9:00.
+  - **The QR is a link any phone camera opens when the build has a web address** (`<address>/join#c=<code>`). This build has none, so the QR is still the six digits.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.12+26`, `kCoveCurrentAppVersion = '3.1.0-alpha.12'`, `kCoveCurrentBuildNumber = 26`. About reads `Version v3.1-alpha.12 (26)`, and the old About reads `Cove v3.1-alpha.12 (26) · Designed for Two`. `tool/check_version.dart` passes.
+  - **Database schema stays v24**: Phase 21 added no column or table (the partner's birthday is kept in secure storage). A realistic v24 phone opens with every row and file kept (`v3_phase21_release_data_test.dart`).
+  - **Supabase, by hand (Saba):** nothing. No SQL, no function change; the birthday rides the existing sealed `member_profile_updated` event. App Links need a web address and `assetlinks.json` first (`APP_LINKS_SETUP.md`).
+  - The changes are V3.21a to V3.21k (below). V3.21l adds `test/v3/v3_alpha12_release_data_test.dart` on a copy of the realistic v24 phone: Spends with each pill state and pick (the two picks add back to every spend, to the paisa), the Mood past-day picker on old data, the birthday with and without a partner, Export in CSV and PDF, Delete everything alone, and Home's widgets the same before and after.
+  - Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA12.md`](./ROLLOUT_V3_1_ALPHA12.md).
 
 ### Changed
 - **Phase 21 (`V3.21a`): the birthday picker, day and month only (`Dec 13, 2026`)**:

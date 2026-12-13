@@ -386,4 +386,7 @@ const _notCopy = <String>{
   'SpaceMonoCove-Regular',
   'Urbanist-Bold',
   'Urbanist-Regular',
+  // V3.21l: the release's version label.
+  '3.1.0-alpha.12',
+  'Cove v3.1-alpha.12 (26) · Designed for Two',
 };

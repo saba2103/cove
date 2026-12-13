@@ -444,7 +444,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final versionFinder = find.text('Cove v3.1-alpha.11 (25) · Designed for Two');
+      final versionFinder = find.text('Cove v3.1-alpha.12 (26) · Designed for Two');
       await tester.scrollUntilVisible(versionFinder, 300);
       await tester.pumpAndSettle();
       expect(versionFinder, findsOneWidget);

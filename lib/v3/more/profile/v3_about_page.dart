@@ -15,7 +15,7 @@ import 'v3_old_cove_switch.dart';
 import 'v3_profile_page.dart' show v3DisplayVersion;
 import 'v3_profile_pages.dart';
 
-/// "Version v3.1-alpha.11 (25)": the real version and build.
+/// "Version v3.1-alpha.12 (26)": the real version and build.
 String v3AboutVersionLine() =>
     'Version ${v3DisplayVersion()} ($kCoveCurrentBuildNumber)';
 
