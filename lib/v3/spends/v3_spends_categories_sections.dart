@@ -16,6 +16,8 @@ import '../home/v3_home_data.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import '../commitments/view_share.dart' show V3ViewShare;
+import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_category_form.dart';
@@ -432,6 +434,7 @@ class V3BiggestSpendsSection extends ConsumerWidget {
     if (!biggest.hasMinimumForSection) {
       return const SizedBox.shrink();
     }
+    final lens = ref.watch(v3SpendsPickLensProvider);
 
     final headerData = ref.watch(v3HomeHeaderProvider);
     final partnerLabel = headerData.partner?.name.trim().isNotEmpty == true
@@ -484,6 +487,8 @@ class V3BiggestSpendsSection extends ConsumerWidget {
                 timeZoneOffset: tzOffset,
               ),
               showSeparator: i < biggest.topThree.length - 1,
+              share: lens.isPicked ? lens.share(biggest.topThree[i]) : null,
+              whose: lens.forViewer == false ? "$partnerLabel's" : 'your',
               onTap: onTapSpend == null
                   ? null
                   : () => onTapSpend!(biggest.topThree[i]),
@@ -517,6 +522,8 @@ class _V3BiggestSpendRow extends StatelessWidget {
   final DateTime displayDate;
   final bool showSeparator;
   final VoidCallback? onTap;
+  final V3ViewShare? share;
+  final String whose;
 
   const _V3BiggestSpendRow({
     super.key,
@@ -526,6 +533,8 @@ class _V3BiggestSpendRow extends StatelessWidget {
     required this.displayDate,
     required this.showSeparator,
     this.onTap,
+    this.share,
+    this.whose = 'your',
   });
 
   @override
@@ -536,7 +545,9 @@ class _V3BiggestSpendRow extends StatelessWidget {
     final dateLabel =
         '${displayDate.day} ${shortSpendMonthName(displayDate.month)}';
     final metaText = '$categoryLabel · $dateLabel · $whoLabel';
-    final amountStr = '₹${formatCoveAmount(expense.amount)}';
+    final amountStr = share == null
+        ? '₹${formatCoveAmount(expense.amount)}'
+        : spendAmountSpeech(expense, share!, whose: whose);
     final semanticSummary =
         '$rankLabel, ${expense.title}, $amountStr, $categoryLabel, $dateLabel, paid by $whoLabel.';
 
@@ -588,11 +599,10 @@ class _V3BiggestSpendRow extends StatelessWidget {
       ],
     );
 
-    final trailingAmount = CoveAmount(
-      amount: expense.amount,
-      compact: false,
+    final trailingAmount = V3SpendRowAmount(
+      expense: expense,
+      share: share,
       style: V3Text.monoAmount,
-      color: V3Colors.ink,
     );
 
     final inner = ConstrainedBox(
@@ -946,6 +956,7 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
     final now = ref.watch(homeClockNowProvider);
     final tzOffset = ref.watch(homeTimeZoneOffsetProvider);
     final accountsById = ref.watch(v3AccountsByIdMapProvider);
+    final lens = ref.watch(v3SpendsPickLensProvider);
 
     return SliverList.builder(
       key: listKey,
@@ -974,6 +985,8 @@ class V3SpendsAmountSortedList extends ConsumerWidget {
           whoLabel: whoLabel,
           dateLabel: dateStr,
           accountsById: accountsById,
+          share: lens.isPicked ? lens.share(expense) : null,
+          whose: lens.forViewer == false ? "$partnerLabel's" : 'your',
           showSeparator: index < spends.length - 1,
           onTap: onTapSpend == null ? null : () => onTapSpend!(expense),
         );

@@ -17,6 +17,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3IncomeDatePickerSheet` gains `dayAndMonth` (and `show(dayAndMonth:)`), `monthHeaderKey`, `monthChoiceKey(m)` and `dayAndMonthYear` (2000, the fixed leap year a pick carries). `V3ProfileBirthday.year` now reads it; `V3EditProfileSheet._pickBirthday` opens the picker in that mode on the stored day and month.
     - Tests: new `test/v3/v3_21a_birthday_picker_test.dart` (no four-digit year in any text or semantics label, also in the months; wrap both ways; 29 Feb; the month chooser; screen reader labels; 200 percent at 393 and 320; the year mode keeps "March 2026", weekdays and year roll-over). Edit profile: a saved 14 Mar and 29 Feb reopen selected. Goldens `v3_21a_birthday_picker` (393 and 320, 1x and 2x) and `v3_21a_birthday_picker_months` (393 and 320).
 
+- **Phase 21 (`V3.21b`): Spends follows the view pill and the Who spent pick (`Dec 13, 2026`)**:
+  - *Outcome*:
+    - **"Only my spends" now applies on the All tab**, by date and by amount, in Biggest spends and on the search page (the All tab by date and search showed everyone before).
+    - **Spends follows the Money view pill**: opened on "only mine" it starts on your card, on "only theirs" on your partner's, on Together on neither. Changing the pill updates it; tapping a card changes Spends only. With no partner nothing changes.
+    - **A shared spend shows your half** in your view, with the full amount small and struck out beside it (PROPOSED 2, NO-FRAME). The screen reader says "₹500, your half of ₹1,000". Both people's shared spends are listed in either person's view.
+    - The budget card, the Who spent cards, Categories and Daily still count by who paid.
+  - *Under the Hood*:
+    - `V3SpendsWhoPickNotifier.build` reads `v3ViewProvider` and `activeHomeHasPartnerProvider`. New `lib/v3/spends/spend_in_view.dart` (`V3SpendsPickLens`, `isBothSpend`, `spendAmountSpeech`, `V3SpendRowAmount`), `v3SpendsPickLensProvider` and `v3PickedMonthRowSpendsProvider`. `v3ActiveAllTabEntriesProvider`, `v3ActiveDaySpendGroupsProvider`, `v3ActiveBiggestSpendsProvider`, `v3FilteredAllTabSpendsProvider` and the search page read them. `computeBiggestSpends`, `sortSpendsByAmountDesc`, `groupSpendsByDayDesc`, `groupFilteredSpendsByCalendarDayDesc` and `computeSpendSearchResults` take an optional `amountOf`.
+    - Tests: new `test/v3/v3_21b_spends_follow_pick_test.dart` (each pick and pill state on each surface, half and struck, own split, odd paisa, amount sort, filters with the pick, month change, no partner, 200 percent at 320, screen reader, search). `v3_15i_spends_who_pick_test.dart` now expects Both spends in the rows. Golden `v3_21b_spends_all_tab_pick_shared` (393 and 320, 1x and 2x); the `v3_15i_spends_*_picked` goldens do not change (their visible part is above the rows).
 ## [3.1.0-alpha.11] — 2026-12-13
 
 ### Release Summary — Cove 3.1.0-alpha.11 (`3.1.0-alpha.11+25`, display `v3.1-alpha.11`)

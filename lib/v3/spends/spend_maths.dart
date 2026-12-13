@@ -1346,14 +1346,16 @@ List<CategorySpendRow> computeCategorySpendRows({
 List<LocalExpense> sortSpendsByAmountDesc(
   Iterable<LocalExpense> spends, {
   Set<String> deletedIds = const <String>{},
+  double Function(LocalExpense)? amountOf,
 }) {
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
   final filtered = <LocalExpense>[
     for (final exp in spends)
       if (!deletedIds.contains(exp.id) && isDayToDaySpend(exp)) exp,
   ];
   filtered.sort((a, b) {
     final amtCmp =
-        spendAmountInPaise(b.amount).compareTo(spendAmountInPaise(a.amount));
+        spendAmountInPaise(amt(b)).compareTo(spendAmountInPaise(amt(a)));
     if (amtCmp != 0) return amtCmp;
     final dateCmp = b.expenseDate.compareTo(a.expenseDate);
     if (dateCmp != 0) return dateCmp;
@@ -1428,7 +1430,9 @@ List<DaySpendGroup> groupSpendsByDayDesc({
   required DateTime now,
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
+  double Function(LocalExpense)? amountOf,
 }) {
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
   final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
   final sorted = sortSpendsByDateDesc(monthSpends, deletedIds: deletedIds);
   if (sorted.isEmpty) return const <DaySpendGroup>[];
@@ -1448,7 +1452,7 @@ List<DaySpendGroup> groupSpendsByDayDesc({
   return List<DaySpendGroup>.unmodifiable(
     keys.map((dayDate) {
       final list = map[dayDate]!;
-      final rawDaySum = list.fold<double>(0.0, (sum, e) => sum + e.amount);
+      final rawDaySum = list.fold<double>(0.0, (sum, e) => sum + amt(e));
       final isToday = dayDate.year == zonedNow.year &&
           dayDate.month == zonedNow.month &&
           dayDate.day == zonedNow.day;
@@ -1532,13 +1536,19 @@ class BiggestSpendsSummary {
 BiggestSpendsSummary computeBiggestSpends({
   required Iterable<LocalExpense> monthSpends,
   Set<String> deletedIds = const <String>{},
+  double Function(LocalExpense)? amountOf,
 }) {
-  final byAmount = sortSpendsByAmountDesc(monthSpends, deletedIds: deletedIds);
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
+  final byAmount = sortSpendsByAmountDesc(
+    monthSpends,
+    deletedIds: deletedIds,
+    amountOf: amountOf,
+  );
   final byDateDesc = sortSpendsByDateDesc(monthSpends, deletedIds: deletedIds);
   final top3 = byAmount.take(3).toList(growable: false);
 
-  final rawMonthTotal = byAmount.fold<double>(0.0, (s, e) => s + e.amount);
-  final rawTopTotal = top3.fold<double>(0.0, (s, e) => s + e.amount);
+  final rawMonthTotal = byAmount.fold<double>(0.0, (s, e) => s + amt(e));
+  final rawTopTotal = top3.fold<double>(0.0, (s, e) => s + amt(e));
   final monthTotal = spendAmountInPaise(rawMonthTotal) / 100.0;
   final topTotal = spendAmountInPaise(rawTopTotal) / 100.0;
 
@@ -4418,7 +4428,9 @@ List<SearchDayGroup> groupFilteredSpendsByCalendarDayDesc({
   required Iterable<LocalExpense> spends,
   required DateTime now,
   Duration? timeZoneOffset,
+  double Function(LocalExpense)? amountOf,
 }) {
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
   final sorted = sortSpendsByDateDesc(spends);
   if (sorted.isEmpty) return const <SearchDayGroup>[];
 
@@ -4444,7 +4456,7 @@ List<SearchDayGroup> groupFilteredSpendsByCalendarDayDesc({
     keysDesc.map((key) {
       final date = datesByKey[key]!;
       final list = buckets[key]!;
-      final rawTotal = list.fold<double>(0.0, (sum, e) => sum + e.amount);
+      final rawTotal = list.fold<double>(0.0, (sum, e) => sum + amt(e));
       final monUpper = shortSpendMonthName(date.month).toUpperCase();
       final headerLabel = date.year == zonedNow.year
           ? '${date.day} $monUpper'
@@ -4478,7 +4490,9 @@ SpendSearchResult computeSpendSearchResults({
   Duration? timeZoneOffset,
   Set<String> deletedIds = const <String>{},
   Map<String, LocalAccount>? accountsById,
+  double Function(LocalExpense)? amountOf,
 }) {
+  final amt = amountOf ?? (LocalExpense e) => e.amount;
   final trimmedQuery = query.trim();
   final zonedNow = _resolveZonedNow(now, timeZoneOffset: timeZoneOffset);
   final cleanPartner =
@@ -4526,9 +4540,10 @@ SpendSearchResult computeSpendSearchResults({
     spends: primaryMatches,
     now: now,
     timeZoneOffset: timeZoneOffset,
+    amountOf: amountOf,
   );
 
-  final rawTotal = primaryMatches.fold<double>(0.0, (sum, e) => sum + e.amount);
+  final rawTotal = primaryMatches.fold<double>(0.0, (sum, e) => sum + amt(e));
   final total = spendAmountInPaise(rawTotal) / 100.0;
 
   String whoSuffix = '';
@@ -4580,7 +4595,7 @@ SpendSearchResult computeSpendSearchResults({
         ..sort((a, b) => b.compareTo(a));
       for (final mKey in monthKeysDesc) {
         final list = byMonth[mKey]!;
-        final mRawTotal = list.fold<double>(0.0, (sum, e) => sum + e.amount);
+        final mRawTotal = list.fold<double>(0.0, (sum, e) => sum + amt(e));
         final mTotal = spendAmountInPaise(mRawTotal) / 100.0;
         final categories = <String>{
           for (final e in list) resolveSpendCategoryLabel(e.category),

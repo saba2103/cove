@@ -82,10 +82,13 @@ void main() {
             .fold<double>(0, (s, e) => s + e.amount);
 
         expect(_ids(c.read(v3ActivePickedMonthSpendsProvider)), want);
-        expect(_ids(c.read(v3FilteredAllTabSpendsProvider)), want);
+        // V3.21b: rows list every Both spend too (every fixture spend is
+        // Both), at the picked person's half.
+        final rowsWant = sabaIds.union(ancyIds);
+        expect(_ids(c.read(v3FilteredAllTabSpendsProvider)), rowsWant);
         expect(
           _ids(c.read(v3ActiveDaySpendGroupsProvider).expand((g) => g.spends)),
-          want,
+          rowsWant,
         );
         final rows = c.read(v3ActiveCategorySpendRowsProvider);
         expect(rows.fold<double>(0, (s, r) => s + r.total), closeTo(total, .01));
@@ -93,8 +96,7 @@ void main() {
         final days = c.read(v3ActiveDailySpendSeriesProvider).days;
         expect(days.fold<double>(0, (s, d) => s + d.dayTotal), closeTo(total, .01));
         final biggest = c.read(v3ActiveBiggestSpendsProvider);
-        expect(_ids(biggest.allByAmount), want);
-        expect(biggest.topThree.every((e) => want.contains(e.id)), isTrue);
+        expect(_ids(biggest.allByAmount), rowsWant);
 
         // The hero, the Who spent cards and Bills stay for both.
         expect(c.read(v3ActiveMonthSpendTotalsProvider), heroBefore);

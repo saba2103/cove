@@ -12,7 +12,10 @@ import '../accounts/account_providers.dart';
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../privacy/share_providers.dart';
+import '../view/v3_view.dart';
+import '../view/v3_view_scope.dart';
 import 'budget_months.dart';
+import 'spend_in_view.dart';
 import 'category_settings.dart';
 
 export 'category_settings.dart';
@@ -277,19 +280,31 @@ final v3ActiveWhoSpentProvider = Provider<WhoSpentSummary>((ref) {
 /// 43, `692:16118`). `null` shows both.
 enum V3SpendsWhoPick { viewer, partner }
 
-/// The Who spent pick (`V3.15i`): a filter of the Spends page only, never the
-/// view switch. It clears when you leave Spends (auto-dispose: Spends is always
-/// a pushed route) and when you change month (build watches the month).
+/// The Who spent pick (`V3.15i`): a filter of the Spends page only.
+///
+/// It starts from the view pill (`V3.21b`, PROPOSED 4): "only mine" starts on
+/// you, "only theirs" on the partner, Together (and no partner) on no pick.
+/// Changing the pill, or the month, starts it again from the pill; tapping a
+/// card changes it for the page only and never moves the pill. It clears when
+/// you leave Spends (auto-dispose: Spends is always a pushed route).
 class V3SpendsWhoPickNotifier extends Notifier<V3SpendsWhoPick?> {
   V3SpendsWhoPickNotifier({this.initial});
 
-  /// Starting pick, for goldens and tests only.
+  /// Starting pick, for goldens and tests only (wins over the pill).
   final V3SpendsWhoPick? initial;
 
   @override
   V3SpendsWhoPick? build() {
     ref.watch(v3EffectiveSpendMonthProvider);
-    return initial;
+    final hasPartner = ref.watch(activeHomeHasPartnerProvider);
+    final view = ref.watch(v3ViewProvider);
+    if (initial != null) return initial;
+    if (!hasPartner) return null;
+    return switch (view) {
+      V3View.together => null,
+      V3View.viewer => V3SpendsWhoPick.viewer,
+      V3View.partner => V3SpendsWhoPick.partner,
+    };
   }
 
   /// Tapping the picked card again shows both.
@@ -323,9 +338,10 @@ List<LocalExpense> filterSpendsByWhoPick(
   ]);
 }
 
-/// The viewed month's spends under the Who spent pick (`V3.15i`): what
-/// Categories, Daily, All and Biggest spends read. The hero and Who spent
-/// cards read [v3MonthSpendsProvider] and stay for both.
+/// The viewed month's spends under the Who spent pick, by who paid
+/// (`V3.15i`): what the Categories and Daily totals read. Rows read
+/// [v3PickedMonthRowSpendsProvider] (`V3.21b`). The hero and Who spent cards
+/// read [v3MonthSpendsProvider] and stay for both.
 final v3ActivePickedMonthSpendsProvider = Provider<List<LocalExpense>>((ref) {
   final month = ref.watch(v3EffectiveSpendMonthProvider);
   final pick = ref.watch(v3SpendsWhoPickProvider);
@@ -343,6 +359,41 @@ final v3ActivePickedMonthSpendsProvider = Provider<List<LocalExpense>>((ref) {
     currentUserId: header.currentUserId,
     viewerName: header.viewer.name,
   );
+});
+
+/// How the Who spent pick reads each spend's row (`V3.21b`): whose spends
+/// show, and the picked person's half of a Both spend.
+final v3SpendsPickLensProvider = Provider<V3SpendsPickLens>((ref) {
+  final pick = ref.watch(v3SpendsWhoPickProvider);
+  if (pick == null) return V3SpendsPickLens.everyone;
+  final header = ref.watch(v3HomeHeaderProvider);
+  final scopes = ref.watch(v3PersonViewScopesProvider);
+  final forViewer = pick == V3SpendsWhoPick.viewer;
+  return V3SpendsPickLens(
+    forViewer: forViewer,
+    currentUserId: header.currentUserId,
+    viewerName: header.viewer.name,
+    personScope: scopes == null
+        ? null
+        : (forViewer ? scopes.viewer : scopes.partner),
+  );
+});
+
+/// The viewed month's spends the rows list under the pick (`V3.21b`): the
+/// picked person's own spends and every Both spend (at their part). Without
+/// a pick, the whole month. The filter sheet narrows this further
+/// ([v3FilteredAllTabSpendsProvider]).
+final v3PickedMonthRowSpendsProvider = Provider<List<LocalExpense>>((ref) {
+  final month = ref.watch(v3EffectiveSpendMonthProvider);
+  final pick = ref.watch(v3SpendsWhoPickProvider);
+  final monthSpends = ref.watch(
+    pick == V3SpendsWhoPick.viewer
+        ? v3MonthSpendsWithUnsharedProvider(month)
+        : v3MonthSpendsProvider(month),
+  );
+  if (pick == null) return monthSpends;
+  final lens = ref.watch(v3SpendsPickLensProvider);
+  return List<LocalExpense>.unmodifiable(monthSpends.where(lens.shows));
 });
 
 /// Per-category rows (count, total, share %, left / over budget, sorted by
@@ -393,8 +444,11 @@ final v3ActiveBiggestSpendsProvider = Provider<BiggestSpendsSummary>((ref) {
   if (ref.watch(v3SpendsWhoPickProvider) == null) {
     return ref.watch(v3BiggestSpendsForMonthProvider(month));
   }
+  // Rows: the picked person's spends and Both spends, by the part they show.
+  final lens = ref.watch(v3SpendsPickLensProvider);
   return computeBiggestSpends(
-    monthSpends: ref.watch(v3ActivePickedMonthSpendsProvider),
+    monthSpends: ref.watch(v3PickedMonthRowSpendsProvider),
+    amountOf: lens.amountOf,
   );
 });
 
@@ -449,9 +503,10 @@ final v3ActiveDaySpendGroupsProvider = Provider<List<DaySpendGroup>>((ref) {
     return ref.watch(v3DaySpendGroupsForMonthProvider(month));
   }
   return groupSpendsByDayDesc(
-    monthSpends: ref.watch(v3ActivePickedMonthSpendsProvider),
+    monthSpends: ref.watch(v3PickedMonthRowSpendsProvider),
     now: ref.watch(homeClockNowProvider),
     timeZoneOffset: ref.watch(homeTimeZoneOffsetProvider),
+    amountOf: ref.watch(v3SpendsPickLensProvider).amountOf,
   );
 });
 
@@ -789,7 +844,7 @@ final v3FilteredAllTabSpendsProvider = Provider<List<LocalExpense>>((ref) {
   final filter = ref.watch(v3SpendsFilterProvider);
   final viewedMonth = ref.watch(v3EffectiveSpendMonthProvider);
   if (!filter.hasActiveAllTabFilters(viewedMonth: viewedMonth)) {
-    return sortSpendsByDateDesc(ref.watch(v3ActivePickedMonthSpendsProvider));
+    return sortSpendsByDateDesc(ref.watch(v3PickedMonthRowSpendsProvider));
   }
   final allSpends = ref.watch(v3AllDayToDaySpendsProvider);
   final accountsById = ref.watch(v3AccountsByIdMapProvider);
@@ -806,12 +861,8 @@ final v3FilteredAllTabSpendsProvider = Provider<List<LocalExpense>>((ref) {
     timeZoneOffset: tzOffset,
     accountsById: accountsById,
   );
-  return filterSpendsByWhoPick(
-    filtered,
-    pick: ref.watch(v3SpendsWhoPickProvider),
-    currentUserId: header.currentUserId,
-    viewerName: header.viewer.name,
-  );
+  final lens = ref.watch(v3SpendsPickLensProvider);
+  return List<LocalExpense>.unmodifiable(filtered.where(lens.shows));
 });
 
 /// Filtered amount-descending spends for `V3SpendsAmountSortedList` when filters
@@ -824,7 +875,10 @@ final v3FilteredAllTabAmountSortedSpendsProvider =
     return ref.watch(v3ActiveBiggestSpendsProvider).allByAmount;
   }
   final filtered = ref.watch(v3FilteredAllTabSpendsProvider);
-  return computeBiggestSpends(monthSpends: filtered).allByAmount;
+  return computeBiggestSpends(
+    monthSpends: filtered,
+    amountOf: ref.watch(v3SpendsPickLensProvider).amountOf,
+  ).allByAmount;
 });
 
 /// Offered months (`<= currentMonth`, current month never blank, future months

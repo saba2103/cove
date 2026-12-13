@@ -12,12 +12,14 @@ import '../../features/app_shell.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../add/v3_add.dart';
+import '../commitments/view_share.dart' show V3ViewShare;
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../shell/v3_nav.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_spend_sheet.dart';
@@ -216,8 +218,12 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
     final zonedNow = (tzOffset != null && now.isUtc) ? now.add(tzOffset) : now;
     final accountsById = ref.watch(v3AccountsByIdMapProvider);
 
+    // The search follows the Who spent pick of the Spends page (`V3.21b`).
+    final lens = ref.watch(v3SpendsPickLensProvider);
+    final whose = lens.forViewer == false ? "$partnerLabel's" : 'your';
     final result = computeSpendSearchResults(
-      allExpenses: allSpends,
+      allExpenses: lens.isPicked ? allSpends.where(lens.shows) : allSpends,
+      amountOf: lens.amountOf,
       query: _committedQuery,
       filter: filter,
       viewedMonth: viewedMonth,
@@ -397,6 +403,10 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
                           expense: entry.expense,
                           whoLabel: entry.whoLabel,
                           accountsById: accountsById,
+                          share: lens.isPicked
+                              ? lens.share(entry.expense)
+                              : null,
+                          whose: whose,
                           // PROPOSED 1: the spend opens over Search.
                           onTap: () =>
                               V3SpendSheet.show(context, entry.expense),
@@ -964,6 +974,8 @@ class _V3SearchSpendRow extends StatelessWidget {
   final String whoLabel;
   final Map<String, LocalAccount> accountsById;
   final VoidCallback onTap;
+  final V3ViewShare? share;
+  final String whose;
 
   const _V3SearchSpendRow({
     super.key,
@@ -971,6 +983,8 @@ class _V3SearchSpendRow extends StatelessWidget {
     required this.whoLabel,
     required this.accountsById,
     required this.onTap,
+    this.share,
+    this.whose = 'your',
   });
 
   @override
@@ -990,7 +1004,9 @@ class _V3SearchSpendRow extends StatelessWidget {
       ?howLabel,
     ];
     final metaStr = metaParts.join(' · ');
-    final amountStr = '₹${formatCoveAmount(expense.amount)}';
+    final amountStr = share == null
+        ? '₹${formatCoveAmount(expense.amount)}'
+        : spendAmountSpeech(expense, share!, whose: whose);
     final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
     final semanticSummary =
         '${expense.title}, $amountStr, $categoryLabel, paid by $whoLabel$howSpeech.';
@@ -1021,11 +1037,10 @@ class _V3SearchSpendRow extends StatelessWidget {
               color: V3Colors.graphite,
             ),
           ),
-          trailing: CoveAmount(
-            amount: expense.amount,
-            compact: false,
+          trailing: V3SpendRowAmount(
+            expense: expense,
+            share: share,
             style: V3Text.monoAmount,
-            color: V3Colors.ink,
           ),
           showSeparator: false,
           semanticLabel: semanticSummary,

@@ -5,11 +5,13 @@ import '../../core/shape/cove_shape.dart';
 import '../../core/utils/cove_currency_formatter.dart';
 import '../../sync/db/app_database.dart';
 import '../add/v3_inline_mono_text.dart';
+import '../commitments/view_share.dart' show V3ViewShare;
 import '../home/home_headline.dart';
 import '../home/v3_home_data.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'spend_in_view.dart';
 import 'spend_maths.dart';
 import 'spend_providers.dart';
 import 'v3_spends_categories_sections.dart';
@@ -45,6 +47,9 @@ class V3AllTabSpendRowEntry extends V3AllTabListEntry {
   final String precomputedSemanticSummary;
   final bool isLastInDay;
 
+  /// What the Who spent pick shows of the spend (`V3.21b`); null in full.
+  final V3ViewShare? share;
+
   const V3AllTabSpendRowEntry({
     required this.expense,
     required this.whoLabel,
@@ -52,13 +57,25 @@ class V3AllTabSpendRowEntry extends V3AllTabListEntry {
     required this.precomputedMetaStr,
     required this.precomputedSemanticSummary,
     required this.isLastInDay,
+    this.share,
   });
 }
 
 /// Memoized flattened entries for a given `'YYYY-MM'` [month] on the `All` tab.
 final v3AllTabEntriesForMonthProvider =
     Provider.family<List<V3AllTabListEntry>, String>((ref, month) {
-  final groups = ref.watch(v3DaySpendGroupsForMonthProvider(month));
+  return _allTabEntries(
+    ref,
+    ref.watch(v3DaySpendGroupsForMonthProvider(month)),
+    V3SpendsPickLens.everyone,
+  );
+});
+
+List<V3AllTabListEntry> _allTabEntries(
+  Ref ref,
+  List<DaySpendGroup> groups,
+  V3SpendsPickLens lens,
+) {
   if (groups.isEmpty) return const <V3AllTabListEntry>[];
 
   final header = ref.watch(v3HomeHeaderProvider);
@@ -101,7 +118,14 @@ final v3AllTabEntriesForMonthProvider =
         ?howLabel,
       ];
       final metaStr = metaParts.join(' · ');
-      final amountStr = '₹${formatCoveAmount(exp.amount)}';
+      final share = lens.isPicked ? lens.share(exp) : null;
+      final amountStr = share == null
+          ? '₹${formatCoveAmount(exp.amount)}'
+          : spendAmountSpeech(
+              exp,
+              share,
+              whose: lens.forViewer! ? 'your' : "$partnerLabel's",
+            );
       final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
       final semanticSummary =
           '${exp.title}, $amountStr, $categoryLabel, paid by $whoLabel$howSpeech.';
@@ -114,17 +138,33 @@ final v3AllTabEntriesForMonthProvider =
           precomputedMetaStr: metaStr,
           precomputedSemanticSummary: semanticSummary,
           isLastInDay: sIdx == spends.length - 1,
+          share: share,
         ),
       );
     }
   }
   return List<V3AllTabListEntry>.unmodifiable(entries);
-});
+}
 
-/// Memoized flattened entries for the currently viewed month on the `All` tab.
+/// Memoized flattened entries for the currently viewed month on the `All` tab:
+/// the spends in view under the Who spent pick (`V3.21b`), each day's total
+/// the sum of what its rows show.
 final v3ActiveAllTabEntriesProvider = Provider<List<V3AllTabListEntry>>((ref) {
   final month = ref.watch(v3EffectiveSpendMonthProvider);
-  return ref.watch(v3AllTabEntriesForMonthProvider(month));
+  if (ref.watch(v3SpendsWhoPickProvider) == null) {
+    return ref.watch(v3AllTabEntriesForMonthProvider(month));
+  }
+  final lens = ref.watch(v3SpendsPickLensProvider);
+  return _allTabEntries(
+    ref,
+    groupSpendsByDayDesc(
+      monthSpends: ref.watch(v3PickedMonthRowSpendsProvider),
+      now: ref.watch(homeClockNowProvider),
+      timeZoneOffset: ref.watch(homeTimeZoneOffsetProvider),
+      amountOf: lens.amountOf,
+    ),
+    lens,
+  );
 });
 
 /// Sliver body of the `All` sub-tab on the v3 Spends page (`V3.2h` item 2 &
@@ -222,6 +262,7 @@ class V3SpendsAllTab extends ConsumerWidget {
                 precomputedDotColor: entry.precomputedDotColor,
                 precomputedMetaStr: entry.precomputedMetaStr,
                 precomputedSemanticSummary: entry.precomputedSemanticSummary,
+                share: entry.share,
                 showSeparator: !entry.isLastInDay,
                 onTap: onTapSpend == null
                     ? null
@@ -288,10 +329,12 @@ class V3SpendsAllTab extends ConsumerWidget {
         ? header.partner!.name.trim()
         : 'Partner';
 
+    final lens = ref.watch(v3SpendsPickLensProvider);
     final groups = groupFilteredSpendsByCalendarDayDesc(
       spends: filteredSpends,
       now: now,
       timeZoneOffset: tzOffset,
+      amountOf: lens.amountOf,
     );
 
     final filteredEntries = <_V3FilteredAllTabEntry>[];
@@ -340,6 +383,8 @@ class V3SpendsAllTab extends ConsumerWidget {
                   expense: entry.expense,
                   whoLabel: entry.whoLabel,
                   accountsById: accountsById,
+                  share: lens.isPicked ? lens.share(entry.expense) : null,
+                  whose: lens.forViewer == false ? "$partnerLabel's" : 'your',
                   showSeparator: !entry.isLastInDay,
                   onTap: onTapSpend == null
                       ? null
@@ -718,6 +763,13 @@ class V3SpendListRow extends StatelessWidget {
   final bool showSeparator;
   final VoidCallback? onTap;
 
+  /// What the Who spent pick shows of [expense] (`V3.21b`): a part of a Both
+  /// spend shows the part, with the full amount small and struck out.
+  final V3ViewShare? share;
+
+  /// Whose part [share] is, for speech: "your" or "Ancy's".
+  final String whose;
+
   const V3SpendListRow({
     super.key,
     required this.expense,
@@ -729,6 +781,8 @@ class V3SpendListRow extends StatelessWidget {
     this.precomputedSemanticSummary,
     this.showSeparator = true,
     this.onTap,
+    this.share,
+    this.whose = 'your',
   });
 
   @override
@@ -763,7 +817,9 @@ class V3SpendListRow extends StatelessWidget {
         ?howLabel,
       ];
       metaStr = metaParts.join(' · ');
-      final amountStr = '₹${formatCoveAmount(expense.amount)}';
+      final amountStr = share == null
+          ? '₹${formatCoveAmount(expense.amount)}'
+          : spendAmountSpeech(expense, share!, whose: whose);
       final dateSpeech = dateLabel != null ? ', $dateLabel' : '';
       final howSpeech = howSpeechLabel != null ? ', $howSpeechLabel' : '';
       semanticSummary =
@@ -801,11 +857,10 @@ class V3SpendListRow extends StatelessWidget {
       ),
     );
 
-    final trailingAmount = CoveAmount(
-      amount: expense.amount,
-      compact: false,
+    final trailingAmount = V3SpendRowAmount(
+      expense: expense,
+      share: share,
       style: V3Text.monoAmount,
-      color: V3Colors.ink,
     );
 
     return V3Row(
