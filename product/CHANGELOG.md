@@ -114,6 +114,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - Android: `android/app/src/appLinks/AndroidManifest.xml` (autoVerify https filter, host `${coveWebHost}`); `build.gradle.kts` decodes `-Pdart-defines` for `COVE_WEB_ORIGIN` and adds that manifest only for an https host. `tool/check_app_links_manifest.sh` checks the merged manifest with no address, an http one and an https one (Gradle; not in check.sh).
     - No server change; the server sees the same `lookup_pairing_code` / join calls as for a typed code.
     - Tests: new `test/v3/v3_qr_link_test.dart` (payload with and without an address, every scanned form, expired from a scan, a code from 10 s before, the landing page at 320 and 393 with 200 percent text, the manifest files); `v3_invite_link_privacy_test.dart` extended (no log names the code or its link, no analytics script on the web page, the code stays in memory). Goldens `v3m_invite_qr_link` (393 and 320).
+- **Phase 21 (`V3.21k`): phase 21 hardening (`Dec 14, 2026`)**:
+  - *Outcome*:
+    - No change on screen. Phase 21 is checked end to end on two phones: Spends with the pill and the Who spent pick on every surface, Delete everything with a partner (yes, no, cancel, expiry, Delete only on this phone, either phone offline, an open invite link), a past-day mood, the birthday and its reminder, every QR form, the words, an alpha.11 database and the frame times.
+    - What the server keeps after a wipe is the accepted list (the home, both member rows, events, deliveries, push tokens, the avatar) and nothing new; the file bucket is empty.
+  - *Under the Hood*:
+    - New tests: `v3_phase21_spends_e2e_test.dart` (15), `v3_phase21_delete_e2e_test.dart` (18), `v3_phase21_mood_birthday_qr_test.dart` (13), `v3_phase21_privacy_tone_test.dart` (12; base 289bd87a, unpinned), `v3_phase21_release_data_test.dart` (3, with `fixtures/phase21_figures_alpha11.json`: 45,208 alpha.11 figures, 0 differ), `test/performance/v3_phase21_perf_test.dart` (4).
+    - `test/compare/v3_21k_pinned_render.dart` (not a test) renders 23 pages scrolled with the pinned row to `build/compare/V3.21k/`.
+    - No app code changed. Schema stays v24.
 
 ## [3.1.0-alpha.11] — 2026-12-13
 
