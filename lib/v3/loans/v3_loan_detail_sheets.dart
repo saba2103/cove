@@ -1239,7 +1239,7 @@ class _V3LoanAllEmisPageState extends ConsumerState<V3LoanAllEmisPage> {
       V3Radius.pill,
       smoothing: V3Radius.smoothing,
     );
-    final backButton = Align(
+    final backButton = V3Pinned(child: Align(
       alignment: Alignment.centerLeft,
       child: Transform.translate(
         offset: const Offset(-V3Space.sm, 0),
@@ -1275,7 +1275,7 @@ class _V3LoanAllEmisPageState extends ConsumerState<V3LoanAllEmisPage> {
           ),
         ),
       ),
-    );
+    ));
 
     if (sub == null) {
       return V3Scaffold(

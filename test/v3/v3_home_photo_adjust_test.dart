@@ -434,6 +434,8 @@ void main() {
         expect(s.width >= 44 && s.height >= 44, isTrue, reason: '$k $s');
       }
       await tester.scrollUntilVisible(find.byKey(V3HomePhotoAdjustPage.saveKey), 100);
+      // V3.21d: the last reveal keeps Save clear of the pinned row; let it land.
+      await tester.pump();
       await tester.tap(find.byKey(V3HomePhotoAdjustPage.saveKey));
       await tester.pumpAndSettle();
       expect(fake.saves, hasLength(1));

@@ -308,7 +308,7 @@ class _V3BudgetHeldCelebrationPageState
               ),
             )
           : null,
-      header: Align(
+      header: V3Pinned(child: Align(
         alignment: Alignment.centerLeft,
         child: Semantics(
           container: true,
@@ -340,7 +340,7 @@ class _V3BudgetHeldCelebrationPageState
             ),
           ),
         ),
-      ),
+      )),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

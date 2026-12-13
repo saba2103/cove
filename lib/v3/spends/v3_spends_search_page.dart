@@ -284,17 +284,19 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             // 1. Search bar + 1dp ink rule
-            SliverPadding(
-              padding: EdgeInsets.only(
-                left: hPad,
-                right: hPad,
-                top: topPad,
-              ),
-              sliver: SliverToBoxAdapter(
+            // The search row stays put while the results scroll (V3.21d).
+            V3PinnedHeaderSliver(
+              color: V3Colors.bg,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: hPad,
+                  right: hPad,
+                  top: topPad,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _V3SearchTopBar(
+                    V3Pinned(child: _V3SearchTopBar(
                       controller: _controller,
                       focusNode: _focusNode,
                       autoFocus: widget.autoFocus,
@@ -302,7 +304,7 @@ class _V3SpendsSearchPageState extends ConsumerState<V3SpendsSearchPage> {
                       onBack: () => Navigator.of(context).maybePop(),
                       onChanged: _handleQueryChanged,
                       onClear: _handleClearQuery,
-                    ),
+                    )),
                     const SizedBox(height: V3Space.xl),
                     const ColoredBox(
                       color: V3Colors.ink,

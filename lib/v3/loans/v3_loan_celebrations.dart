@@ -451,7 +451,7 @@ class _V3LoanClosedCelebrationPageState
         sortKey: const OrdinalSortKey(1.0),
         container: true,
         explicitChildNodes: true,
-        child: Align(
+        child: V3Pinned(child: Align(
           alignment: Alignment.centerLeft,
           child: Semantics(
             container: true,
@@ -483,7 +483,7 @@ class _V3LoanClosedCelebrationPageState
               ),
             ),
           ),
-        ),
+        )),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -860,7 +860,7 @@ class _V3LoanFreeCelebrationPageState
         sortKey: const OrdinalSortKey(1.0),
         container: true,
         explicitChildNodes: true,
-        child: Align(
+        child: V3Pinned(child: Align(
           alignment: Alignment.centerLeft,
           child: Semantics(
             container: true,
@@ -892,7 +892,7 @@ class _V3LoanFreeCelebrationPageState
               ),
             ),
           ),
-        ),
+        )),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

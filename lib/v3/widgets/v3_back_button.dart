@@ -4,6 +4,7 @@ import '../../core/shape/cove_shape.dart';
 import '../../features/app_shell.dart' show AppShell;
 import '../theme/v3_tokens.dart';
 import 'v3_icons.dart';
+import 'v3_pinned_header.dart';
 
 /// The page `<` back button (Figma `486:16728` on Bills): a `40×40dp` visual
 /// slot with the `24dp` ink `chevron-left`, left-aligned inside a
@@ -31,7 +32,8 @@ class V3BackButton extends StatelessWidget {
       V3Radius.pill,
       smoothing: V3Radius.smoothing,
     );
-    return Semantics(
+    // Stays put while the page scrolls (V3.21d).
+    return V3Pinned(child: Semantics(
       button: true,
       enabled: true,
       onTap: onTap,
@@ -63,7 +65,7 @@ class V3BackButton extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

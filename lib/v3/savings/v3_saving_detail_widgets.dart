@@ -25,7 +25,8 @@ class V3SavingBackButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = CoveShape.border(V3Radius.pill, smoothing: V3Radius.smoothing);
-    return Transform.translate(
+    // Stays put while the page scrolls (V3.21d).
+    return V3Pinned(child: Transform.translate(
       offset: const Offset(-V3Space.sm, 0),
       child: Semantics(
         button: true,
@@ -56,7 +57,7 @@ class V3SavingBackButton extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

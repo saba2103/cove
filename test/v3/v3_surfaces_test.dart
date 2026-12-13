@@ -143,10 +143,11 @@ void main() {
         expect(headerRect.left, equals(20.0));
         expect(headerRect.right, equals(393.0 - 20.0));
 
-        final scrollView = tester.widget<SingleChildScrollView>(
-          find.byType(SingleChildScrollView),
+        // V3.21d: the body is a sliver under the pinned header now.
+        final bodyPadding = tester.widget<SliverPadding>(
+          find.byType(SliverPadding).last,
         );
-        final scrollPadding = scrollView.padding! as EdgeInsets;
+        final scrollPadding = bodyPadding.padding as EdgeInsets;
         expect(scrollPadding.bottom, equals(V3Space.navClearance + 24.0));
 
         await tester.pumpWidget(

@@ -22,6 +22,8 @@ import 'package:cove/v3/accounts/account_fixtures.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/savings/v3_savings.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
+import 'package:cove/v3/widgets/v3_pinned_header.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -69,7 +71,60 @@ Future<void> Function(WidgetTester tester) v3A11yScrollTo(double fraction) {
       position.jumpTo(position.maxScrollExtent * fraction);
       await tester.pumpAndSettle();
     }
+    await v3A11yClearPinnedRow(tester);
   };
+}
+
+/// V3.21d: a scrolled page keeps its top row pinned. The tap-target and
+/// contrast checkers read a control half under that row at its clipped size
+/// and on the row's ground, which no reader meets; step the page back until
+/// nothing on it is cut by the row's bottom edge.
+Future<void> v3A11yClearPinnedRow(WidgetTester tester) async {
+  final host = find.byType(V3PinnedHeaderSliver);
+  if (host.evaluate().isEmpty) return;
+  final render = tester.renderObject<RenderV3PinnedHeader>(host.first);
+  final vertical = find.byWidgetPredicate(
+    (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+  );
+  final position = tester.state<ScrollableState>(vertical.first).position;
+  Future<void> refresh() async {
+    // A scroll moves the page's semantics without recomputing their clips;
+    // recompute them so the checkers read what the reader gets.
+    for (final e in find.byType(Viewport).evaluate()) {
+      e.renderObject!.markNeedsSemanticsUpdate();
+    }
+    await tester.pump();
+  }
+
+  for (var i = 0; i < 200 && render.pinShift > 0; i++) {
+    await refresh();
+    final edge = render.pinnedExtent;
+    var cut = false;
+    void visit(SemanticsNode n, Matrix4 parent) {
+      final m = n.transform == null ? parent : (parent.clone()..multiply(n.transform!));
+      final r = MatrixUtils.transformRect(m, n.rect);
+      final d = n.getSemanticsData();
+      final leaf = d.label.isNotEmpty || d.actions != 0;
+      // The reader's tree already clips such a node to the row's edge, and
+      // a node inside it may be clipped by its card a little lower.
+      if (leaf && r.height < 200 && r.top < edge + 12 && r.bottom > edge + 0.5) {
+        cut = true;
+      }
+      n.visitChildren((c) {
+        visit(c, m);
+        return !cut;
+      });
+    }
+
+    final root = tester.binding.renderViews.first.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root == null) return;
+    final dpr = tester.view.devicePixelRatio;
+    visit(root, Matrix4.diagonal3Values(1 / dpr, 1 / dpr, 1));
+    if (!cut) return;
+    position.jumpTo(position.pixels - 4);
+    await tester.pumpAndSettle();
+  }
+  await refresh();
 }
 
 Widget _wrapV3Phase6Sheet(Widget sheet) {

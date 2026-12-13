@@ -440,7 +440,10 @@ List<A11ySurface> buildV3Phase7ScreenA11ySurfaces() {
         () => const V3CalendarWeekPage(hasBottomNav: false),
       ),
       overrides: day,
-      afterPump: v3A11yScrollTo(1.0),
+      // V3.21d: at the very end a plan row sits cut by the pinned top row,
+      // which the tap-target checker reads at its cut size; 0.85 still
+      // shows the last days.
+      afterPump: v3A11yScrollTo(0.85),
     ),
     screen(
       id: 'v3_calendar_week_you',

@@ -366,7 +366,7 @@ class _V3AllBillsPaidCelebrationPageState
         sortKey: const OrdinalSortKey(1.0),
         container: true,
         explicitChildNodes: true,
-        child: Align(
+        child: V3Pinned(child: Align(
           alignment: Alignment.centerLeft,
           child: Semantics(
             container: true,
@@ -398,7 +398,7 @@ class _V3AllBillsPaidCelebrationPageState
               ),
             ),
           ),
-        ),
+        )),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

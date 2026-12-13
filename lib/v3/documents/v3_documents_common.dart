@@ -80,7 +80,7 @@ class V3DocumentsTopBar extends StatelessWidget {
         children: [
           V3SavingBackButton(key: backKey, onTap: () => Navigator.of(context).maybePop()),
           const Spacer(),
-          ?trailing,
+          if (trailing != null) V3Pinned(child: trailing!),
         ],
       );
 }

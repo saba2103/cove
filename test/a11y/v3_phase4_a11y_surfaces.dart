@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show WidgetTester, find;
 
 import 'a11y_harness.dart';
+import 'v3_phase6_a11y_surfaces.dart' show v3A11yClearPinnedRow;
 import '../v3/item_sheet_harness.dart';
 
 A11ySurface _v3CommitmentSurface({
@@ -141,6 +142,7 @@ List<A11ySurface> buildV3Phase4ScreenA11ySurfaces() {
       afterPump: (tester) async {
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
         await tester.pumpAndSettle();
+        await v3A11yClearPinnedRow(tester);
       },
     ),
     screen(

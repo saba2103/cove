@@ -7,6 +7,7 @@ import '../../core/shape/cove_shape.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import 'v3_back_button.dart';
+import 'v3_pinned_header.dart';
 
 /// Page header with [V3Text.pageTitle] on the left and an optional [trailing]
 /// slot (month pill, avatar, `+` round button, settings icon, or a row of them).
@@ -92,7 +93,7 @@ class V3PageHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
+        V3Pinned(child: Semantics(
           header: true,
           child: fitTitle
               ? FittedBox(
@@ -110,7 +111,7 @@ class V3PageHeader extends StatelessWidget {
                   key: titleKey,
                   style: V3Text.pageTitle.copyWith(color: V3Colors.ink),
                 ),
-        ),
+        )),
         if (subtitleChild != null || subtitle != null) ...[
           const SizedBox(height: V3Space.xs),
           _sub(),
@@ -123,12 +124,16 @@ class V3PageHeader extends StatelessWidget {
     }
 
     if (textScale > 1.4) {
-      return Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: V3Space.gridGap,
-        runSpacing: V3Space.sm,
-        children: [titleBlock, trailing!],
+      // At large text the controls wrap under the title and its sub-line, so
+      // the whole block stays put (V3.21d).
+      return V3Pinned(
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: V3Space.gridGap,
+          runSpacing: V3Space.sm,
+          children: [titleBlock, trailing!],
+        ),
       );
     }
 
@@ -137,7 +142,7 @@ class V3PageHeader extends StatelessWidget {
       children: [
         Expanded(child: titleBlock),
         const SizedBox(width: V3Space.gridGap),
-        trailing!,
+        V3Pinned(child: trailing!),
       ],
     );
   }
@@ -167,14 +172,17 @@ class V3PageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            sortKey: const OrdinalSortKey(1),
-            header: true,
-            child: _V3HeaderTitle(key: titleKey, title: title, fit: fitTitle),
+          V3Pinned(
+            child: Semantics(
+              sortKey: const OrdinalSortKey(1),
+              header: true,
+              child: _V3HeaderTitle(key: titleKey, title: title, fit: fitTitle),
+            ),
           ),
           if (subInTitle) ...[
             const SizedBox(height: V3Space.xs),
-            _ordered(2, _sub()),
+            // Scrolls away, unless the controls dropped under it.
+            V3Pinned(onlyWhenRowDrops: true, child: _ordered(2, _sub())),
           ],
         ],
       ),
@@ -193,7 +201,10 @@ class V3PageHeader extends StatelessWidget {
                 )
               : _V3TitleRowLayout(
                   minTitleWidth: _longestWord(context),
-                  children: [titleColumn, _ordered(3, trailing!)],
+                  children: [
+                    titleColumn,
+                    V3Pinned(child: _ordered(3, trailing!)),
+                  ],
                 ),
         ),
         Positioned(
@@ -626,8 +637,15 @@ class _V3TitleRowParentData extends ContainerBoxParentData<RenderBox> {}
 class _RenderV3TitleRow extends RenderBox
     with
         ContainerRenderObjectMixin<RenderBox, _V3TitleRowParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _V3TitleRowParentData> {
+        RenderBoxContainerDefaultsMixin<RenderBox, _V3TitleRowParentData>
+    implements V3PinCondition {
   _RenderV3TitleRow(this._minTitleWidth);
+
+  bool _dropped = false;
+
+  /// The controls sit under the title, so the sub-line between them pins too.
+  @override
+  bool get pinsDroppedParts => _dropped;
 
   double _minTitleWidth;
   set minTitleWidth(double v) {
@@ -653,7 +671,8 @@ class _RenderV3TitleRow extends RenderBox
     final room = maxW - inset - V3Space.gridGap - controls.size.width;
     final titleData = title.parentData! as _V3TitleRowParentData;
     final controlsData = controls.parentData! as _V3TitleRowParentData;
-    if (room >= _minTitleWidth) {
+    _dropped = room < _minTitleWidth;
+    if (!_dropped) {
       title.layout(BoxConstraints(maxWidth: room), parentUsesSize: true);
       titleData.offset = const Offset(inset, 0);
       controlsData.offset = Offset(maxW - controls.size.width, 0);

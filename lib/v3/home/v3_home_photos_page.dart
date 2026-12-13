@@ -17,6 +17,7 @@ import '../theme/v3_type.dart';
 import '../widgets/v3_back_button.dart';
 import '../widgets/v3_icons.dart';
 import '../widgets/v3_photo_viewer.dart';
+import '../widgets/v3_pinned_header.dart';
 import '../widgets/v3_scaffold.dart';
 import '../widgets/v3_toast.dart';
 import 'home_headline.dart' show HomeNowWidgetRef;
@@ -226,7 +227,7 @@ class _V3HomePhotosPageState extends ConsumerState<V3HomePhotosPage> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             V3BackButton(key: V3HomePhotosPage.backKey, onTap: () => Navigator.of(context).maybePop()),
-            _AddButton(onTap: full ? null : _add),
+            V3Pinned(child: _AddButton(onTap: full ? null : _add)),
           ],
         ),
         const SizedBox(height: V3Space.gridGap),

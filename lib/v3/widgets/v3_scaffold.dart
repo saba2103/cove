@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../core/widgets/cove_max_width.dart';
 import '../theme/v3_tokens.dart';
+import 'v3_pinned_header.dart';
 
 /// Light-only page scaffold for Cove v3 ("Ancy's Cove").
 ///
@@ -30,6 +32,10 @@ class V3Scaffold extends StatelessWidget {
   /// Pull down to try again (`V3.17i`); null keeps the page as it was.
   final RefreshCallback? onRefresh;
 
+  /// The header's top row (its [V3Pinned] parts: back, title, controls)
+  /// stays put while the page scrolls (`V3.21d`). Home sets it false.
+  final bool pinTopRow;
+
   const V3Scaffold({
     super.key,
     this.header,
@@ -42,6 +48,7 @@ class V3Scaffold extends StatelessWidget {
     this.topPadding,
     this.backgroundColor = V3Colors.bg,
     this.onRefresh,
+    this.pinTopRow = true,
   }) : bodySlivers = null;
 
   /// Sliver-backed [CustomScrollView] variant of [V3Scaffold] so long lists
@@ -58,6 +65,7 @@ class V3Scaffold extends StatelessWidget {
     this.headerGap = V3Space.md,
     this.topPadding,
     this.backgroundColor = V3Colors.bg,
+    this.pinTopRow = true,
   }) : body = null,
        scrollable = true,
        onRefresh = null;
@@ -118,7 +126,20 @@ class V3Scaffold extends StatelessWidget {
           return CustomScrollView(
             controller: controller,
             slivers: [
-              if (header != null)
+              if (header != null && pinTopRow)
+                V3PinnedHeaderSliver(
+                  color: backgroundColor,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: hPad,
+                      right: hPad,
+                      top: topPad,
+                      bottom: headerGap,
+                    ),
+                    child: header,
+                  ),
+                )
+              else if (header != null)
                 SliverPadding(
                   padding: EdgeInsets.only(
                     left: hPad,
@@ -140,6 +161,65 @@ class V3Scaffold extends StatelessWidget {
           );
         },
       );
+    } else if (scrollable && header != null && pinTopRow) {
+      // Same layout as the plain scroll view below, as two slivers so the
+      // header's top row can stay put (V3.21d).
+      content = CustomScrollView(
+        controller: controller,
+        // A plain ScrollPhysics keeps the platform's physics, as the scroll
+        // view below has: null would make a primary CustomScrollView always
+        // scrollable, and a page that fits would take drags from its body.
+        physics: onRefresh == null
+            ? const ScrollPhysics()
+            : const AlwaysScrollableScrollPhysics(),
+        // The body is one box, built whole either way; a whole-page cache
+        // keeps all of it in the screen reader's tree, as the plain scroll
+        // view did.
+        scrollCacheExtent: const ScrollCacheExtent.pixels(_kWholePageCache),
+        slivers: [
+          V3PinnedHeaderSliver(
+            color: backgroundColor,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: V3Space.pageMargin,
+                right: V3Space.pageMargin,
+                top: topPad,
+                bottom: headerGap,
+              ),
+              child: CoveMaxWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [header!],
+                ),
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.only(
+              left: V3Space.pageMargin,
+              right: V3Space.pageMargin,
+              bottom: bottomPad,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: CoveMaxWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [body!],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      if (onRefresh != null) {
+        content = RefreshIndicator(
+          color: V3Colors.ink,
+          backgroundColor: V3Colors.paper,
+          edgeOffset: topPad,
+          onRefresh: onRefresh!,
+          child: content,
+        );
+      }
     } else if (scrollable) {
       content = SingleChildScrollView(
         controller: controller,
@@ -208,6 +288,10 @@ class V3Scaffold extends StatelessWidget {
     );
   }
 }
+
+/// How far past the screen a pinned box page keeps its body in the
+/// semantics tree: further than any page is long.
+const double _kWholePageCache = 100000.0;
 
 /// Fills the strip behind the phone's status bar with the page's own
 /// background, above the scrolling content (V3.10a, finding 3), so a

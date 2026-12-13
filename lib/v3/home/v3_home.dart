@@ -314,6 +314,8 @@ class _V3HomeContent extends ConsumerWidget {
         child: V3Scaffold(
           key: V3Home.pageKey,
           controller: scrollController,
+          // Home keeps its header scrolling (V3.21d).
+          pinTopRow: false,
           topPadding: V3Scaffold.topPaddingFor(context),
           headerGap: V3Space.pageMargin,
           header: _EditHomeHeader(onDone: exitEditMode),
@@ -363,6 +365,8 @@ class _V3HomeContent extends ConsumerWidget {
     return V3Scaffold(
       key: V3Home.pageKey,
       controller: scrollController,
+      // Home keeps its header scrolling (V3.21d).
+      pinTopRow: false,
       topPadding: V3Scaffold.topPaddingFor(context) -
           V3Home._kHeaderTapOverhang,
       headerGap: (dayOneState.showDayOneBody

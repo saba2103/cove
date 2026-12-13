@@ -281,6 +281,8 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
+      // V3.21d: the last reveal keeps the row clear of the pinned row.
+      await tester.pump();
       await swipe(tester, 'Eating out');
       final name = tester.getRect(find.text('Eating out'));
       expect(name.left, greaterThanOrEqualTo(0));

@@ -81,6 +81,8 @@ Future<void> _tapRow(WidgetTester tester, V3ProfileRow row) async {
     200,
     scrollable: find.byType(Scrollable).first,
   );
+  // V3.21d: the last reveal keeps the row clear of the pinned top row.
+  await tester.pump();
   await tester.tap(f);
   await tester.pumpAndSettle();
 }
@@ -93,6 +95,7 @@ Future<void> _tapSetting(WidgetTester tester, V3MoreSettingsRow row) async {
     200,
     scrollable: find.byType(Scrollable).last,
   );
+  await tester.pump();
   await tester.tap(f);
   await tester.pumpAndSettle();
 }
@@ -372,11 +375,13 @@ void main() {
       await back();
       await back();
 
-      await tester.scrollUntilVisible(
-        find.byKey(V3ProfilePage.editKey),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      // V3.21d: Edit sits in the header, under the pinned back row once
+      // scrolled; go back to the top, where it is.
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(V3ProfilePage.editKey));
       await tester.pumpAndSettle();
       expect(find.byKey(V3EditProfileSheet.sheetKey), findsOneWidget);
