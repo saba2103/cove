@@ -646,7 +646,11 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
               GestureRecognizerFactoryWithHandlers<_StackDragRecognizer>(
                 () =>
                     _StackDragRecognizer(debugOwner: this, mayClaim: _mayClaim),
+                // V3.21f: the phone's touch slop, as Home's scroll uses. A
+                // RawGestureDetector does not pass it on, so the stack kept
+                // the 18 px default while Home took a drag at about 8 dp.
                 (r) => r
+                  ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
                   ..dragStartBehavior = DragStartBehavior.down
                   ..onStart = _onDragStart
                   ..onUpdate = _onDragUpdate
@@ -1031,7 +1035,7 @@ class _MissedStackCard extends StatelessWidget {
   /// A bill's Skip names the bill and the month (V3.16a).
   String get _secondarySemantic => item.kind == V3MissedStackKind.bill
       ? 'Skip ${item.name} for '
-          '${fullSpendMonthName(item.dueDate.month)}'
+            '${fullSpendMonthName(item.dueDate.month)}'
       : '$_secondaryLabel, ${item.name}';
 
   @override

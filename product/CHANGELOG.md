@@ -60,6 +60,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3IncomeDatePickerSheet` gains `latestAllowedDate`, `markedDays`, `markedLabel`, `yearOnlyOutsideToday` and `markKey(day)`, all off by default (other pickers unchanged).
     - New `lib/v3/more/mood/mood_day_pick.dart` (`pickMoodDay`, `moodEarliestDay`, `moodDaysWithMine`, `moodHasMine`, `moodAddTitle`, `kMoodPickDayLabel`, `kMoodPickDaySavedLabel`). `V3MoodAddSheet.show(onOpenDay:)` and `pickDayKey`; `V3MoodDaySheet.show/page(editPast:)`; `V3MoodDeleteConfirm.ask(today:)`; `V3MoodPage.pickDayKey`.
     - Tests: new `test/v3/v3_21e_mood_past_day_test.dart` (two phones). Golden `v3_21e_mood_day_picker` (393 and 320, 1x and 2x). The Mood page goldens now show the button (at 320 the sub-line wraps to two lines).
+- **Phase 21 (`V3.21f`): Home's missed stack swipes on the phone (`Dec 13, 2026`)**:
+  - *Outcome*:
+    - **A slow swipe up or down on Home's stack of missed payments now moves to the next or previous card** on the phone, with the top card following the finger and the cards behind sliding forward (V3.12o). Before, only a quick flick worked; a normal swipe scrolled Home instead.
+    - Works from the card, the peek edge and the buttons, for stacks of 2, 3 and 4 or more, after Mark as paid, after the list changes and with Reduce Motion. Home still scrolls from outside the stack or on a mostly sideways drag. The look, the spring, the peek tap and "Show next missed payment" are unchanged.
+  - *Under the Hood*:
+    - Cause: the stack's `RawGestureDetector` recognizer kept Flutter's default 18 px touch slop, while Home's `Scrollable` uses the phone's (Android reports about 8 dp). Home crossed its slop first and won every slow drag. Widget tests use 18 for both, so the stack won there. Fix: `_StackDragRecognizer` gets `MediaQuery.maybeGestureSettingsOf(context)`.
+    - Also found: a touch while Home is still coasting after a fling goes to Home. Flutter ignores pointers on a flinging page, the same for every widget on Home; unchanged.
+    - Tests: new `test/v3/v3_21f_missed_stack_swipe_test.dart` (Home's `V3Scaffold` with a phone's 8 dp slop: drag and flick on the card, the peek edge and a button; down for previous; each stack size; one card; Mark as paid; a new list; Reduce Motion; screen reader; Home scrolls from outside and sideways; the coasting case). No golden changes.
 ## [3.1.0-alpha.11] — 2026-12-13
 
 ### Release Summary — Cove 3.1.0-alpha.11 (`3.1.0-alpha.11+25`, display `v3.1-alpha.11`)
