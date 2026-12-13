@@ -1043,6 +1043,28 @@ void main() {
       expect(find.textContaining('Ancy'), findsNothing);
     });
 
+    // V3.21i: the reminder line is true now; it holds at 320 wide, 200%.
+    for (final partner in ['Ancy', null]) {
+      testWidgets('320 x 568 at 200%: Edit profile, nothing clipped '
+          '(partner: $partner)', (tester) async {
+        await _pump(
+          tester,
+          profileOverrides(partner: partner),
+          home: V3EditProfileSheet(
+            readBirthday: profileTestBirthday,
+            writeBirthday: (_, _) async {},
+          ),
+          size: const Size(320, 568),
+          textScale: 2.0,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(V3EditProfileSheet.reminderLineKey),
+          partner == null ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('save: the name and a new birthday', (tester) async {
       final written = <DateTime?>[];
       await withClock(Clock.fixed(DateTime(2026, 3, 20)), () async {

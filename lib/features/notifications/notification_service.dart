@@ -22,12 +22,17 @@ import '../../v3/savings/saving_put_in.dart';
 import '../../v3/savings/saving_reminders.dart';
 import '../../v3/documents/paper_reminders.dart' show PaperReminderPlan;
 import '../../v3/more/mood/mood_reminder.dart' show kMoodReminderTag;
+import '../../v3/more/profile/birthday.dart' show
+        nextBirthdayReminder,
+        partnerBirthdayReminderOn,
+        setPartnerBirthdayReminderOn;
 import '../../v3/time/habits/habit_reminders.dart';
 import '../../v3/time/routines/routine_reminders.dart';
 import '../profile/preferences_controller.dart';
 import 'notification_copy.dart';
 import 'notification_models.dart';
 import 'notification_pipeline.dart';
+import 'quiet_hours.dart';
 
 class NotificationService {
   static const String mainIsolatePortName = 'cove_fcm_main_isolate_port';
@@ -1185,6 +1190,76 @@ class NotificationService {
       debugPrint('[NotificationService] Error scheduling plan reminder: $e');
       return null;
     }
+  }
+
+  /// The one partner-birthday reminder on this phone (V3.21i).
+  static const String partnerBirthdayTag = 'partner_birthday_reminder';
+  static const int partnerBirthdayId = 0x0B1D7A1;
+
+  /// Schedules the partner's next birthday reminder (seven days before, at
+  /// 9:00 or the end of quiet hours), or cancels it when [birthday] or
+  /// [name] is missing. The Plans switch and the calendar mute hold it back
+  /// in [NotificationPipeline.scheduleLocalReminder]. Rescheduled on every
+  /// open, so it repeats each year. Returns what was scheduled.
+  Future<({DateTime at, DateTime day})?> syncPartnerBirthdayReminder({
+    required String? name,
+    required DateTime? birthday,
+    String homeId = '',
+    DateTime? now,
+  }) async {
+    if (kIsWeb) return null;
+    final who = name?.trim() ?? '';
+    if (birthday == null || who.isEmpty) {
+      await _cancelPartnerBirthdayIfScheduled();
+      return null;
+    }
+    try {
+      final next = nextBirthdayReminder(
+        birthday: birthday,
+        now: now ?? clock.now(),
+        quiet: await QuietHours.load(),
+      );
+      if (next == null) return null;
+      final day = next.day;
+      final rendered = await pipeline.scheduleLocalReminder(
+        copy: composePartnerBirthdayReminder(name: who, homeId: homeId),
+        scheduledAt: next.at,
+        idOverride: partnerBirthdayId,
+        tag: partnerBirthdayTag,
+        color: CoveTokens.light.accentFill,
+        payload: <String, dynamic>{
+          'day':
+              '${day.year.toString().padLeft(4, '0')}-'
+              '${day.month.toString().padLeft(2, '0')}-'
+              '${day.day.toString().padLeft(2, '0')}',
+        },
+      );
+      // Held back (a switch or the Plans area off): no copy stays behind.
+      if (rendered == null) {
+        await _cancelPartnerBirthdayIfScheduled();
+        return null;
+      }
+      await setPartnerBirthdayReminderOn(true);
+      return next;
+    } catch (_) {
+      // Nothing about the birthday is logged.
+      return null;
+    }
+  }
+
+  /// Cancels the partner's birthday reminder (cleared, Leave, Delete
+  /// everything).
+  Future<void> cancelPartnerBirthdayReminder() async {
+    if (kIsWeb) return;
+    try {
+      await _sink.cancel(id: partnerBirthdayId, tag: partnerBirthdayTag);
+    } catch (_) {}
+    await setPartnerBirthdayReminderOn(false);
+  }
+
+  Future<void> _cancelPartnerBirthdayIfScheduled() async {
+    if (!await partnerBirthdayReminderOn()) return;
+    await cancelPartnerBirthdayReminder();
   }
 
   final Map<String, ({DateTime scheduledAt, String body})>

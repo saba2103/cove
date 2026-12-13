@@ -1200,6 +1200,20 @@ NotificationCopy composePlanReminder({
   );
 }
 
+/// The partner's birthday a week before (V3.21i): "Ancy's birthday is in a
+/// week." PROPOSED wording, no pronoun: Ancy confirms it.
+// NO-FRAME: the birthday reminder notification text.
+NotificationCopy composePartnerBirthdayReminder({
+  required String name,
+  String homeId = '',
+}) => NotificationCopy(
+  title: "${name.trim()}'s birthday is in a week.",
+  body: '',
+  groupKey: NotificationModule.calendar,
+  homeId: homeId,
+  eventType: 'birthday_reminder',
+);
+
 /// A routine's reminder (`V3.7i`): `Evening walk in 10 minutes`, `... in
 /// 1 hour`. New wording: Ancy confirms it.
 // NO-FRAME: the routine reminder notification text.

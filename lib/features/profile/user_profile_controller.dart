@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../../v3/more/profile/birthday.dart';
 import '../auth/auth_controller.dart';
 
 class UserProfileState {
@@ -207,6 +208,12 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
 
     if (homeId != null && homeId.isNotEmpty) {
       try {
+        // V3.21i: the birthday rides in the same encrypted payload ("MM-DD",
+        // or null once cleared); a phone without V3.21i ignores the key.
+        final userId = user?.id ?? '';
+        final birthday = userId.isEmpty
+            ? null
+            : await V3ProfileBirthday.read(userId);
         final emitAction = ref.read(coveEmitActionProvider);
         await emitAction(
           eventType: 'member_profile_updated',
@@ -215,6 +222,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
             'avatar_url': avatarUrl,
             'use_initials': useInitials,
             'user_id': user?.id,
+            if (userId.isNotEmpty) kBirthdayPayloadKey: encodeBirthday(birthday),
           },
           targetHomeId: homeId,
         );

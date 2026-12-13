@@ -26,6 +26,7 @@ import '../../v3/home/home_headline.dart' show homeTimeZoneOffsetProvider;
 import '../../v3/shell/v3_shell.dart';
 import '../../v3/time/asks/ask_notifications.dart';
 import '../../v3/time/time_notifications.dart';
+import 'reminder_switches.dart';
 import '../../v3/time/time_occurrences.dart' show CoveTimeZone;
 import '../app_shell.dart';
 import '../auth/auth_controller.dart';
@@ -138,6 +139,18 @@ class NotificationDetailDispatcher {
       );
       if (delay > Duration.zero) await Future.delayed(delay);
       if (!context.mounted) return;
+      await openTimeAskNotification(context, day);
+      return;
+    }
+
+    // V3.21i: the partner's birthday reminder opens the Calendar on the day.
+    if (ref.read(v3ShellProvider) &&
+        askType == ReminderSwitches.birthdayEvent) {
+      final raw = rawPayload?['day'];
+      final day = raw is String ? DateTime.tryParse(raw) : null;
+      if (delay > Duration.zero) await Future.delayed(delay);
+      if (!context.mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
       await openTimeAskNotification(context, day);
       return;
     }

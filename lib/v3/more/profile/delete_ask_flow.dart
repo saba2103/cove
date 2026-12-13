@@ -1,3 +1,5 @@
+import '../../../features/notifications/notification_controller.dart';
+import 'birthday.dart' show PartnerBirthdayNotifier;
 import 'dart:async';
 import 'dart:convert';
 
@@ -100,11 +102,19 @@ final deleteStepsProvider = Provider<DeleteSteps>((ref) {
         roots: ref.read(appFileRootsProvider),
       );
       ref.invalidate(v3HomePhotoProvider);
+      // V3.21i: no birthday reminder outlives the wipe.
+      try {
+        await ref
+            .read(notificationServiceProvider)
+            .cancelPartnerBirthdayReminder();
+      } catch (_) {}
     },
     deleteKeys: () async {
       try {
         await const FlutterSecureStorage().deleteAll();
       } catch (_) {}
+      // The partner's birthday was in secure storage; the copy here goes too.
+      PartnerBirthdayNotifier.refreshAll();
     },
     signOut: () async {
       ref.read(activeHomeIdProvider.notifier).setActiveHome('');

@@ -14,6 +14,7 @@ import '../../sync/providers/cove_sync_providers.dart' show appDatabaseProvider;
 import '../more/mood/mood_providers.dart'
     show tidyMoodFiles, v3MoodFileVaultProvider;
 import '../more/mood/mood_reminder.dart' show syncMoodReminderFromWidget;
+import '../more/profile/birthday_reminder_sync.dart';
 import '../more/v3_more_page.dart';
 import '../reports/report_providers.dart';
 import '../reports/v3_month_report_sheet.dart';
@@ -23,6 +24,7 @@ import '../spends/v3_spends_page.dart';
 import '../theme/v3_tokens.dart';
 import '../time/habits/habit_reminders.dart';
 import '../time/routines/routine_reminder_sync.dart';
+import '../time/time_page_providers.dart' show v3PartnerBirthdayPlanProvider;
 import '../time/v3_time_tab.dart';
 import '../widgets/v3_toast.dart';
 import 'v3_nav.dart';
@@ -95,6 +97,16 @@ class _V3ShellState extends ConsumerState<V3Shell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // V3.21i: the partner's birthday reminder, on open (after a reboot or
+    // an update too) and whenever the birthday or the name changes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) syncPartnerBirthdayReminder(ref);
+    });
+    ref.listenManual(v3PartnerBirthdayPlanProvider, (prev, next) {
+      if (prev?.title != next?.title || prev?.startTime != next?.startTime) {
+        syncPartnerBirthdayReminder(ref);
+      }
+    });
   }
 
   @override
@@ -125,6 +137,7 @@ class _V3ShellState extends ConsumerState<V3Shell>
       syncActiveHomeSavingReminders(ref);
       syncActiveHomeRoutineReminders(ref);
       syncActiveHomeHabitReminders(ref);
+      syncPartnerBirthdayReminder(ref);
       syncMoodReminderFromWidget(ref);
       syncPaperRemindersFromWidget(ref);
       // Retries sealing any Mood file still plain; the page may be playing,

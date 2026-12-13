@@ -19,6 +19,9 @@ class ReminderSwitches {
   static const String billAdvanceEvent = 'commitment_advance_reminder';
   static const String planEvent = 'plan_reminder';
 
+  /// The partner's birthday a week before (V3.21i): the Plans switch.
+  static const String birthdayEvent = 'birthday_reminder';
+
   /// The one reminder quiet hours let through: a bill due that day.
   static const String billDueTodayEvent = 'commitment_due_today_reminder';
 
@@ -40,6 +43,7 @@ class ReminderSwitches {
     paperEvent => documents,
     billAdvanceEvent => bills,
     planEvent => plans,
+    birthdayEvent => plans,
     _ => true,
   };
 

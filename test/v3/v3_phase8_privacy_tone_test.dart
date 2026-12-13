@@ -738,7 +738,19 @@ void main() {
         'android.appwidget.action.APPWIDGET_UPDATE',
         'android.appwidget.action.APPWIDGET_CONFIGURE',
         'es.antonborri.home_widget.action.BACKGROUND',
+        // V3.21i: system broadcasts to a receiver that is not exported (the
+        // scheduled-reminder boot receiver); no other app can send them.
+        'android.intent.action.BOOT_COMPLETED',
+        'android.intent.action.MY_PACKAGE_REPLACED',
+        'android.intent.action.QUICKBOOT_POWERON',
+        'com.htc.intent.action.QUICKBOOT_POWERON',
       });
+      expect(
+        RegExp(
+          r'<receiver\s+android:exported="false"\s+android:name="com\.dexterous[^"]*ScheduledNotificationBootReceiver"',
+        ).hasMatch(xml),
+        isTrue,
+      );
       // The sign-in callback goes to Supabase auth, never to a page.
       final authHits = <String>[];
       for (final f in _dartFiles('lib')) {

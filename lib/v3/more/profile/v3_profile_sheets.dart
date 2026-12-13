@@ -6,8 +6,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/auth/auth_controller.dart';
 import '../../../features/home/home_controller.dart';
@@ -35,7 +33,10 @@ import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../view/partner_words.dart';
 import '../../widgets/v3_widgets.dart';
+import 'birthday.dart' show V3ProfileBirthday;
 import 'v3_profile_page.dart' show V3ProfilePhoto;
+
+export 'birthday.dart' show V3ProfileBirthday;
 
 // The Profile and settings sheets (`V3.8i` item 7). None has a frame: each
 // is the V3.2c sheet pattern (V3Sheet, caps labels, one burnt button) and
@@ -104,44 +105,6 @@ class V3ProfileConfirmSheet extends StatelessWidget {
 
 // --- Edit profile ---------------------------------------------------------------
 
-/// The birthday Edit profile keeps (change 37): day and month only, on this
-/// phone. NO-FRAME store: Cove had no birthday before V3.20e. Nothing sends
-/// the partner's reminder yet (reported for Saba, V3.20e).
-class V3ProfileBirthday {
-  const V3ProfileBirthday._();
-
-  static String _key(String userId) => 'cove_user_birthday_$userId';
-
-  /// A leap year, so 29 Feb is kept.
-  static const int year = V3IncomeDatePickerSheet.dayAndMonthYear;
-
-  static Future<DateTime?> read(String userId) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key(userId));
-    if (raw == null) return null;
-    final parts = raw.split('-');
-    if (parts.length != 2) return null;
-    final m = int.tryParse(parts[0]);
-    final d = int.tryParse(parts[1]);
-    if (m == null || d == null) return null;
-    return DateTime(year, m, d);
-  }
-
-  static Future<void> write(String userId, DateTime? day) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (day == null) {
-      await prefs.remove(_key(userId));
-      return;
-    }
-    final mm = day.month.toString().padLeft(2, '0');
-    final dd = day.day.toString().padLeft(2, '0');
-    await prefs.setString(_key(userId), '$mm-$dd');
-  }
-
-  /// "14 Mar".
-  static String label(DateTime day) => DateFormat('d MMM').format(day);
-}
-
 enum _PhotoPick { take, pick, remove }
 
 /// "Edit profile" (change 37, Figma 692:13442; prototype `wave7.js` §5
@@ -175,6 +138,7 @@ class V3EditProfileSheet extends ConsumerStatefulWidget {
       : '$partner sees your name and photo.';
 
   /// "Cove reminds Ancy a week before your birthday."; none with no partner.
+  /// True from V3.21i: the birthday travels with the profile.
   static String? reminderLine(String partner) => partner.isEmpty
       ? null
       : 'Cove reminds $partner a week before your birthday.';

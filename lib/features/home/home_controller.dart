@@ -1,3 +1,6 @@
+import '../notifications/notification_controller.dart';
+import '../../v3/more/profile/birthday.dart'
+    show PartnerBirthdayNotifier, partnerBirthdayStoreProvider;
 import 'dart:async';
 import 'dart:convert';
 
@@ -311,6 +314,14 @@ class HomeController {
       files = await ref
           .read(fileSyncServiceProvider)
           ?.deleteAllStoredForHome(homeId);
+    } catch (_) {}
+    // V3.21i: the partner's birthday and its reminder go with the home.
+    try {
+      await ref.read(partnerBirthdayStoreProvider).write(homeId, null);
+      await ref
+          .read(notificationServiceProvider)
+          .cancelPartnerBirthdayReminder();
+      PartnerBirthdayNotifier.refreshAll();
     } catch (_) {}
     _cachedPairingCodes.remove(homeId);
     _sessionInviteLinks.remove(homeId);

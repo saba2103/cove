@@ -25,6 +25,7 @@ import '../../pickers/v3_time_picker.dart';
 import '../../privacy/share_providers.dart';
 import '../../savings/saving_reminder_sync.dart';
 import '../../savings/saving_reminders.dart';
+import 'birthday_reminder_sync.dart';
 import '../../time/habits/habit_reminders.dart';
 import '../../time/routines/routine_reminder_sync.dart';
 import '../mood/mood_reminder.dart';
@@ -445,6 +446,7 @@ void v3ResyncReminders(WidgetRef ref) {
   unawaited(syncActiveHomeHabitReminders(ref));
   unawaited(syncMoodReminderFromWidget(ref));
   unawaited(syncPaperRemindersFromWidget(ref));
+  unawaited(syncPartnerBirthdayReminder(ref));
 }
 
 // --- Reminders (Figma 692:47195) ------------------------------------------------

@@ -21,6 +21,12 @@ import '../../v3/more/more_data.dart';
 import '../../v3/more/more_files.dart';
 import '../../v3/more/more_projection.dart';
 import '../../v3/home/home_photo_store.dart';
+import '../../v3/more/profile/birthday.dart'
+    show
+        PartnerBirthdayNotifier,
+        PartnerBirthdayStore,
+        decodeBirthday,
+        kBirthdayPayloadKey;
 import '../local_state_store.dart';
 import '../delete_ask.dart';
 import '../share_gate.dart';
@@ -1367,12 +1373,28 @@ class LocalStateStoreImpl implements LocalStateStore {
             }
           }
 
+          // V3.21i: the partner's birthday ("MM-DD", or null once cleared).
+          // A payload without the key (an older phone) changes nothing.
+          Future<void> Function()? birthdayCommit;
+          if (payload.containsKey(kBirthdayPayloadKey)) {
+            final raw = payload[kBirthdayPayloadKey];
+            final day = decodeBirthday(raw);
+            if (raw == null || day != null) {
+              birthdayCommit = () async {
+                await PartnerBirthdayStore(storage).write(homeId, day);
+                PartnerBirthdayNotifier.refreshAll();
+              };
+            }
+          }
+          postCommit = birthdayCommit;
+
           if (dName != null &&
               dName.trim().isNotEmpty &&
               dName.trim() != 'Partner' &&
               dName.trim() != 'You') {
             final trimmed = dName.trim();
             postCommit = () async {
+              await birthdayCommit?.call();
               try {
                 final writes = <Future<void>>[
                   storage.write(key: 'cove_partner_name_$homeId', value: trimmed),

@@ -348,7 +348,7 @@ void main() {
         );
         _summary['documents_page_mount_ms'] = _ms(mountMs);
         expect(
-          find.textContaining('${V3MorePerfFixtures.paperCount} papers'),
+          find.textContaining('${V3MorePerfFixtures.paperCount} documents'),
           findsWidgets,
         );
         expect(find.byKey(V3DocStack.stackKey), findsOneWidget);

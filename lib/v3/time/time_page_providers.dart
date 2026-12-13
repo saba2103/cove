@@ -9,6 +9,7 @@ import '../../sync/local_state_store.dart';
 import '../../sync/pending_delete_service.dart';
 import '../../sync/providers/active_home_provider.dart';
 import '../../sync/providers/cove_sync_providers.dart';
+import '../more/profile/birthday.dart' show partnerBirthdayProvider;
 import '../home/home_headline.dart'
     show homeClockNowProvider, homeTimeZoneOffsetProvider;
 import 'time_data.dart';
@@ -105,9 +106,10 @@ final v3TimeSourcesProvider = Provider<AsyncValue<V3TimeSources>>((ref) {
   if (!plansFailed && !parts[0].hasValue) return const AsyncValue.loading();
   if (parts.skip(1).any((p) => !p.hasValue)) return const AsyncValue.loading();
   List<T> v<T>(int i) => (parts[i].value ?? const <Object?>[]).cast<T>();
+  final birthday = ref.watch(v3PartnerBirthdayPlanProvider);
   return AsyncValue.data(
     V3TimeSources(
-      plans: v<LocalCalendarEvent>(0),
+      plans: [...v<LocalCalendarEvent>(0), ?birthday],
       routines: v<LocalRoutine>(1),
       routineEvents: v<LocalRoutineEvent>(2),
       ticks: v<LocalRoutineTick>(3),
@@ -119,6 +121,50 @@ final v3TimeSourcesProvider = Provider<AsyncValue<V3TimeSources>>((ref) {
     ),
   );
 });
+
+/// The id of the partner's birthday on this phone (V3.21i). Not a row:
+/// nothing writes it, it is never sent.
+const String kPartnerBirthdayPlanId = 'partner_birthday';
+
+/// The partner's birthday (V3.21i) as a big day, all day, every year: the
+/// Calendar's gift row and Home's Big days read it like a typed birthday.
+/// Null with no partner, no name, or no birthday shared.
+final v3PartnerBirthdayPlanProvider = Provider<LocalCalendarEvent?>((ref) {
+  final day = ref.watch(partnerBirthdayProvider);
+  final people = ref.watch(v3TimePeopleProvider);
+  final name = people.partnerName;
+  if (day == null || name == null) return null;
+  return partnerBirthdayPlan(
+    homeId: ref.watch(activeHomeIdProvider) ?? '',
+    partnerId: people.partnerId ?? '',
+    name: name,
+    birthday: day,
+  );
+});
+
+/// "Ancy's birthday" on [birthday]'s day and month, from the leap year so
+/// 29 Feb stays (28 Feb in other years, as any yearly big day).
+LocalCalendarEvent partnerBirthdayPlan({
+  required String homeId,
+  required String partnerId,
+  required String name,
+  required DateTime birthday,
+}) {
+  final start = DateTime(2000, birthday.month, birthday.day);
+  return LocalCalendarEvent(
+    id: kPartnerBirthdayPlanId,
+    homeId: homeId,
+    title: "$name's birthday",
+    startTime: start,
+    endTime: DateTime(2000, birthday.month, birthday.day, 23, 59),
+    isAllDay: true,
+    createdAt: start,
+    createdBy: partnerId,
+    recurrence: 'yearly',
+    owner: 'both',
+    isBigDay: true,
+  );
+}
 
 /// The partner's plans could not be read (`V3.17i`, 692:42748): the
 /// calendar's plans failed to load with a partner in the home.
