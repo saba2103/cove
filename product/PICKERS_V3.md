@@ -83,3 +83,12 @@ Decisions:
 ## Day and month only: the birthday (V3.21a)
 
 A birthday is a day and a month, so `V3IncomeDatePickerSheet(dayAndMonth: true)` shows no year anywhere: header "March", no weekday row and no weekday offset (the year is not the person's), days spoken "14 March". The arrows wrap December to January. Tapping the month name opens the twelve months, three across (PROPOSED 5, NO-FRAME; hint "Choose a month", PROPOSED). Picks carry the fixed leap year 2000 (`dayAndMonthYear`) so 29 Feb exists; it is never shown. Only the birthday uses this mode; every other caller keeps its year.
+
+## A mood day: today and the past (V3.21e)
+
+Mood's day control (a calendar button on the Mood page's top row, beside the view pill, and on the right of the add sheet's top row; PROPOSED 6, NO-FRAME) opens `V3IncomeDatePickerSheet` with three opt-in settings, off for every other caller:
+- `latestAllowedDate`: today. Later days are drawn dimmed and disabled (the screen reader says "disabled"); the next-month arrow is off in the current month.
+- `markedDays` / `markedLabel`: your days with a mood carry a small dot under the number and are spoken "Wed 9 Dec, saved" (PROPOSED).
+- `yearOnlyOutsideToday`: the header reads "December" this year and "November 2025" in another; a one-word header shrinks rather than breaks at large text.
+
+The earliest day is the earlier of your first mood entry and the day the home was made (today with neither); the partner's entries do not count. A day with your mood opens its day sheet **with Edit** (a past day opened from the week stays read only, as V3.8e); any other day opens Add for that day ("How was Tue 8 Dec?", PROPOSED). From inside Add, a day with your mood closes Add (asking "Discard this?" first when something is picked) and opens that day. A day's mood is keyed by the day (`moodEntryId(member, date)`), so a second save of a day replaces it on both phones. A past day is shared as its own Just me switch says and starts from Privacy's Your mood as today does. Mood events never notify (`notify-partner` and the phone's pipeline both list `mood_entry_saved` as silent), so a backfilled day sends nothing; Home's Mood widget, the reminder's "checked in today" and the Today card read today's date key only.

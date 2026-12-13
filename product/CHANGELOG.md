@@ -49,6 +49,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
     - `V3Scaffold` puts the header in `V3PinnedHeaderSliver` in both its box and sliver forms (`pinTopRow`, default on; Home passes false). The box form is now a `CustomScrollView` with the same layout, platform physics and a whole-page cache so the screen reader's tree is as before.
     - `V3PageHeader` marks the title and its controls; `V3BackButton`, `V3SavingBackButton` and `V3DocumentsTopBar`'s trailing are pinned parts, so the bare-back pages (celebrations, joining, Profile, habit sticks, the loan's EMIs, the photo pages) pin with no change of their own.
     - Tests: new `test/v3/v3_21d_pinned_top_row_test.dart` (13 kinds of page scrolled: the row stays, is drawn once, its controls take taps, reading order; 200 percent on 320 for five; Home has none; back and the + while scrolled; the sub-line slides away; position survives a rebuild; reveal lands below the row; pull to refresh; the keyboard; dropped controls). Goldens `v3_21d_bills_scrolled` and `v3_21d_activity_scrolled` (393 and 320). Every golden at offset zero is unchanged; goldens captured scrolled were updated (the row now shows). The a11y scrolled screens step clear of the row's edge (`v3A11yClearPinnedRow`).
+- **Phase 21 (`V3.21e`): Mood for any past day (`Dec 13, 2026`)**:
+  - *Outcome*:
+    - **A small calendar button on the Mood page (beside the view pill) and on Add today's mood opens a month calendar** (PROPOSED 6, NO-FRAME). Today and any past day back to your first mood or the day the home was made can be picked; **future days are dimmed and cannot be picked**. Days with your mood have a dot; the year shows only outside this year.
+    - **A day with your mood opens that day with Edit**; a day without one opens Add for that day ("How was Tue 8 Dec?", PROPOSED). Inside Add, the button moves the sheet to another day, keeping what is picked; a day that already has a mood closes Add (asking "Discard this?" first) and opens that day.
+    - A past day is shared as its own Just me switch says and starts from Privacy's Your mood, as today does. Photos and voice notes work as on today. Saving a day again replaces it on both phones.
+    - **A past day is not today**: Home's Mood widget, the reminder and the Today card do not move, and no notification is sent (mood never notifies, today included).
+    - Not in your partner's view. A past day opened from the week stays read only.
+  - *Under the Hood*:
+    - `V3IncomeDatePickerSheet` gains `latestAllowedDate`, `markedDays`, `markedLabel`, `yearOnlyOutsideToday` and `markKey(day)`, all off by default (other pickers unchanged).
+    - New `lib/v3/more/mood/mood_day_pick.dart` (`pickMoodDay`, `moodEarliestDay`, `moodDaysWithMine`, `moodHasMine`, `moodAddTitle`, `kMoodPickDayLabel`, `kMoodPickDaySavedLabel`). `V3MoodAddSheet.show(onOpenDay:)` and `pickDayKey`; `V3MoodDaySheet.show/page(editPast:)`; `V3MoodDeleteConfirm.ask(today:)`; `V3MoodPage.pickDayKey`.
+    - Tests: new `test/v3/v3_21e_mood_past_day_test.dart` (two phones). Golden `v3_21e_mood_day_picker` (393 and 320, 1x and 2x). The Mood page goldens now show the button (at 320 the sub-line wraps to two lines).
 ## [3.1.0-alpha.11] — 2026-12-13
 
 ### Release Summary — Cove 3.1.0-alpha.11 (`3.1.0-alpha.11+25`, display `v3.1-alpha.11`)

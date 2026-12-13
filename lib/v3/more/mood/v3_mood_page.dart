@@ -26,6 +26,7 @@ import '../../widgets/v3_day_one.dart';
 import '../../widgets/v3_widgets.dart';
 import '../more_files.dart';
 import 'mood_data.dart';
+import 'mood_day_pick.dart';
 import 'mood_insights.dart';
 import 'mood_providers.dart';
 import 'mood_reminder.dart';
@@ -88,6 +89,11 @@ class V3MoodPage extends ConsumerStatefulWidget {
   );
   static const ValueKey<String> partnerViewKey = ValueKey<String>(
     'v3_mood_partner_view',
+  );
+
+  /// The day control (V3.21e, PROPOSED 6, NO-FRAME).
+  static const ValueKey<String> pickDayKey = ValueKey<String>(
+    'v3_mood_pick_day',
   );
 
   final bool hasBottomNav;
@@ -186,8 +192,12 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
 
   // --- add, open, delete ----------------------------------------------------
 
-  Future<void> _add() async {
-    final shared = await V3MoodAddSheet.show(context, day: _today);
+  Future<void> _add([DateTime? day]) async {
+    final shared = await V3MoodAddSheet.show(
+      context,
+      day: day ?? _today,
+      onOpenDay: (d) => unawaited(_openPicked(d)),
+    );
     if (shared == null || !mounted) return;
     // Entry 48 and prototype `ACT.mdSave`.
     _toast(
@@ -199,15 +209,36 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
     );
   }
 
-  Future<void> _openDay(DateTime day, {required bool mine}) =>
-      V3MoodDaySheet.show(
-        context,
-        day: day,
-        today: _today,
-        canEdit: true,
-        mine: mine,
-        onDelete: mine ? () => _delete(day) : null,
-      );
+  Future<void> _openDay(
+    DateTime day, {
+    required bool mine,
+    bool editPast = false,
+  }) => V3MoodDaySheet.show(
+    context,
+    day: day,
+    today: _today,
+    canEdit: true,
+    mine: mine,
+    editPast: editPast,
+    onDelete: mine ? () => _delete(day) : null,
+  );
+
+  /// The day control (V3.21e): a day with your mood opens to update, any
+  /// other day opens Add for that day.
+  Future<void> _pickDay() async {
+    final day = await pickMoodDay(context, ref, initial: _today);
+    if (day == null || !mounted) return;
+    await _openPicked(day);
+  }
+
+  Future<void> _openPicked(DateTime day) async {
+    if (!mounted) return;
+    if (moodHasMine(ref, day)) {
+      await _openDay(day, mine: true, editPast: true);
+    } else {
+      await _add(day);
+    }
+  }
 
   /// Delete today's mood (prototype `SHEETS.delMood`): asks once, then the
   /// toast's Undo puts the day back with its good things and files.
@@ -232,6 +263,7 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
       hasVoice: files.any((a) => a.kind == 'voice'),
       shared: entry.isShared,
       partnerName: people.partnerName,
+      today: moodDay(day) == _today,
     );
     if (!yes || !mounted) return false;
     final writer = ref.read(v3MoodWriterProvider);
@@ -818,9 +850,30 @@ class _V3MoodPageState extends ConsumerState<V3MoodPage> {
               proseStyle: graphite,
             )
           : Text(sub, key: V3MoodPage.viewSubKey, style: graphite),
-      trailing: people.hasPartner
-          ? const V3ViewPill()
-          : V3AvatarStack(people: [people.viewer], size: V3AvatarSize.s32),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // PROPOSED 6, NO-FRAME (V3.21e): the day control. Not in your
+          // partner's view: their days are read only.
+          if (view != V3View.partner)
+            V3HeaderIconButton(
+              key: V3MoodPage.pickDayKey,
+              semanticLabel: kMoodPickDayLabel,
+              filled: false,
+              onTap: () => unawaited(_pickDay()),
+              icon: V3Icons.of(
+                V3IconKey.calendar,
+                size: V3Size.navIcon,
+                color: V3Colors.ink,
+                excludeFromSemantics: true,
+              ),
+            ),
+          if (people.hasPartner)
+            const V3ViewPill()
+          else
+            V3AvatarStack(people: [people.viewer], size: V3AvatarSize.s32),
+        ],
+      ),
     );
   }
 

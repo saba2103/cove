@@ -1283,6 +1283,12 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
     return ValueKey<String>('v3_income_cal_day_${d.year}_${mm}_$dd');
   }
 
+  /// The dot under a marked day (V3.21e).
+  static ValueKey<String> markKey(DateTime day) {
+    final d = incomeCalendarDateUtc(day);
+    return ValueKey<String>('v3_income_cal_mark_${d.year}_${d.month}_${d.day}');
+  }
+
   static ValueKey<String> shortcutKey(String label) =>
       ValueKey<String>('v3_income_cal_shortcut_$label');
 
@@ -1310,6 +1316,20 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
   /// the twelve months. The picked date is in [dayAndMonthYear].
   final bool dayAndMonth;
 
+  /// The last day that can be picked (Mood, V3.21e: today). Later days are
+  /// drawn but disabled.
+  final DateTime? latestAllowedDate;
+
+  /// Days drawn with a small dot and spoken with [markedLabel] (Mood: the
+  /// days that already have a mood).
+  final Set<DateTime> markedDays;
+
+  /// What a marked day adds to its spoken label (", saved").
+  final String markedLabel;
+
+  /// The month header shows its year only outside [today]'s year (Mood).
+  final bool yearOnlyOutsideToday;
+
   const V3IncomeDatePickerSheet({
     super.key,
     required this.title,
@@ -1320,6 +1340,10 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
     required this.onDone,
     required this.onCancel,
     this.dayAndMonth = false,
+    this.latestAllowedDate,
+    this.markedDays = const <DateTime>{},
+    this.markedLabel = '',
+    this.yearOnlyOutsideToday = false,
   }) : assert(!dayAndMonth || earliestAllowedDate == null);
 
   static Future<DateTime?> show({
@@ -1330,6 +1354,10 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
     DateTime? earliestAllowedDate,
     List<V3IncomeDateShortcut> shortcuts = const <V3IncomeDateShortcut>[],
     bool dayAndMonth = false,
+    DateTime? latestAllowedDate,
+    Set<DateTime> markedDays = const <DateTime>{},
+    String markedLabel = '',
+    bool yearOnlyOutsideToday = false,
   }) {
     return V3Popup.show<DateTime>(
       context: context,
@@ -1341,6 +1369,10 @@ class V3IncomeDatePickerSheet extends StatefulWidget {
         earliestAllowedDate: earliestAllowedDate,
         shortcuts: shortcuts,
         dayAndMonth: dayAndMonth,
+        latestAllowedDate: latestAllowedDate,
+        markedDays: markedDays,
+        markedLabel: markedLabel,
+        yearOnlyOutsideToday: yearOnlyOutsideToday,
         onDone: (picked) => Navigator.of(dialogContext).pop(picked),
         onCancel: () => Navigator.of(dialogContext).pop(),
       ),
@@ -1365,6 +1397,12 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
   DateTime? get _minAllowed => widget.earliestAllowedDate == null
       ? null
       : incomeCalendarDateUtc(widget.earliestAllowedDate!);
+  DateTime? get _maxAllowed => widget.latestAllowedDate == null
+      ? null
+      : incomeCalendarDateUtc(widget.latestAllowedDate!);
+  late final Set<DateTime> _marked = {
+    for (final d in widget.markedDays) incomeCalendarDateUtc(d),
+  };
 
   @override
   void initState() {
@@ -1373,13 +1411,17 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
     if (_minAllowed != null && init.isBefore(_minAllowed!)) {
       init = _minAllowed!;
     }
+    if (_maxAllowed != null && init.isAfter(_maxAllowed!)) {
+      init = _maxAllowed!;
+    }
     _selectedDate = init;
     _visibleMonth = DateTime.utc(init.year, init.month, 1);
   }
 
   bool _isAllowed(DateTime day) {
     final clean = incomeCalendarDateUtc(day);
-    return _minAllowed == null || !clean.isBefore(_minAllowed!);
+    return (_minAllowed == null || !clean.isBefore(_minAllowed!)) &&
+        (_maxAllowed == null || !clean.isAfter(_maxAllowed!));
   }
 
   void _selectDate(DateTime day) {
@@ -1523,6 +1565,7 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
     final allowed = _isAllowed(clean);
     final isSelected = clean == _selectedDate;
     final isToday = clean == _today;
+    final isMarked = _marked.contains(clean);
 
     final side = isSelected
         ? BorderSide.none
@@ -1535,17 +1578,27 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
       smoothing: V3Radius.smoothing,
     );
 
+    final number = Text(
+      '${clean.day}',
+      style: V3Text.monoRow
+          .copyWith(
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? V3Colors.paper : V3Colors.ink,
+          )
+          .resolveBold(context),
+    );
     return Semantics(
       container: true,
       button: true,
       enabled: allowed,
       selected: isSelected,
-      label: widget.dayAndMonth
-          ? '${clean.day} ${fullSpendMonthName(clean.month)}'
-          : formatIncomeShortWeekdayDate(
-              clean,
-              referenceYear: _today.year,
-            ),
+      label: (widget.dayAndMonth
+              ? '${clean.day} ${fullSpendMonthName(clean.month)}'
+              : formatIncomeShortWeekdayDate(
+                  clean,
+                  referenceYear: _today.year,
+                )) +
+          (isMarked ? widget.markedLabel : ''),
       onTap: allowed ? () => _selectDate(clean) : null,
       excludeSemantics: true,
       child: Opacity(
@@ -1563,16 +1616,27 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
                 minHeight: V3Size.minTapTarget,
               ),
               child: Center(
-                child: Text(
-                  '${clean.day}',
-                  style: V3Text.monoRow
-                      .copyWith(
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w500,
-                        color: isSelected ? V3Colors.paper : V3Colors.ink,
+                child: isMarked
+                    // PROPOSED 6, NO-FRAME (V3.21e): a day with a mood
+                    // carries a small dot under its number.
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          number,
+                          const SizedBox(height: V3Space.xxs),
+                          Container(
+                            key: V3IncomeDatePickerSheet.markKey(clean),
+                            width: V3Space.navPadding,
+                            height: V3Space.navPadding,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color:
+                                  isSelected ? V3Colors.paper : V3Colors.ink,
+                            ),
+                          ),
+                        ],
                       )
-                      .resolveBold(context),
-                ),
+                    : number,
               ),
             ),
           ),
@@ -1598,7 +1662,16 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
     );
     final canGoPrev =
         _minAllowed == null || !prevMonthEnd.isBefore(_minAllowed!);
-    final monthHeader = widget.dayAndMonth
+    final nextMonthStart = DateTime.utc(
+      _visibleMonth.year,
+      _visibleMonth.month + 1,
+      1,
+    );
+    final canGoNext = widget.dayAndMonth ||
+        _maxAllowed == null ||
+        !nextMonthStart.isAfter(_maxAllowed!);
+    final monthHeader = widget.dayAndMonth ||
+            (widget.yearOnlyOutsideToday && _visibleMonth.year == _today.year)
         ? fullSpendMonthName(_visibleMonth.month)
         : '${fullSpendMonthName(_visibleMonth.month)} ${_visibleMonth.year}';
     final headerText = V3InlineMonoText(
@@ -1684,6 +1757,14 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
                           ),
                         ),
                       )
+                    : widget.yearOnlyOutsideToday
+                    // V3.21e: one word never breaks ("December" at 200%
+                    // on 320); it shrinks instead.
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: headerText,
+                      )
                     : headerText,
               ),
               if (!_choosingMonth) ...[
@@ -1698,7 +1779,7 @@ class _V3IncomeDatePickerSheetState extends State<V3IncomeDatePickerSheet> {
                   key: V3IncomeDatePickerSheet.nextMonthKey,
                   label: 'Next month',
                   icon: V3IconKey.chevronRight,
-                  enabled: true,
+                  enabled: canGoNext,
                   onTap: () => _moveMonth(1),
                 ),
               ],

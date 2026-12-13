@@ -30,7 +30,8 @@ import 'v3_mood_widgets.dart';
 /// - **Yours, today:** Edit on top turns the sheet into the check-in form
 ///   (the same form as Add today's mood) under Cancel · Edit today · Save,
 ///   and the form ends with **Delete today's mood**. A past day stays read
-///   only (V3.8e).
+///   only (V3.8e) unless opened through the day control ([editPast],
+///   V3.21e), where it has the same Edit.
 /// - **Your partner's day** is read only: no Edit.
 abstract final class V3MoodDaySheet {
   static const ValueKey<String> viewKey = ValueKey<String>('v3_mood_day_view');
@@ -45,6 +46,7 @@ abstract final class V3MoodDaySheet {
     required DateTime today,
     required bool canEdit,
     bool mine = true,
+    bool editPast = false,
     Future<bool> Function()? onDelete,
   }) {
     final isToday = moodDay(day) == moodDay(today);
@@ -55,9 +57,10 @@ abstract final class V3MoodDaySheet {
       editTitle: isToday ? 'Edit today' : 'Edit $title',
       editKey: editKey,
       view: (_) => V3MoodDayView(day: moodDay(day), mine: mine),
-      edit: mine && canEdit && isToday
+      edit: mine && canEdit && (isToday || editPast)
           ? (_, form) => _V3MoodDayForm(
               day: moodDay(day),
+              isToday: isToday,
               form: form,
               onDelete: onDelete,
             )
@@ -66,13 +69,15 @@ abstract final class V3MoodDaySheet {
   }
 
   /// Opens [day] over Mood: yours ([mine]) or your partner's (read only).
-  /// Edit shows only when [canEdit], [mine] and [day] is today.
+  /// Edit shows only when [canEdit], [mine] and [day] is today, or a past
+  /// day with [editPast] (the day control, V3.21e).
   static Future<void> show(
     BuildContext context, {
     required DateTime day,
     required DateTime today,
     required bool canEdit,
     bool mine = true,
+    bool editPast = false,
     Future<bool> Function()? onDelete,
   }) => V3ItemSheet.open(
     context,
@@ -81,6 +86,7 @@ abstract final class V3MoodDaySheet {
       today: today,
       canEdit: canEdit,
       mine: mine,
+      editPast: editPast,
       onDelete: onDelete,
     ),
   );
@@ -456,10 +462,16 @@ class _PartnerRow extends StatelessWidget {
 /// ending with **Delete today's mood** (entry 33).
 class _V3MoodDayForm extends ConsumerStatefulWidget {
   final DateTime day;
+  final bool isToday;
   final V3ItemForm form;
   final Future<bool> Function()? onDelete;
 
-  const _V3MoodDayForm({required this.day, required this.form, this.onDelete});
+  const _V3MoodDayForm({
+    required this.day,
+    required this.isToday,
+    required this.form,
+    this.onDelete,
+  });
 
   @override
   ConsumerState<_V3MoodDayForm> createState() => _V3MoodDayFormState();
@@ -567,7 +579,10 @@ class _V3MoodDayFormState extends ConsumerState<_V3MoodDayForm> {
             const SizedBox(height: V3Space.lg),
             V3DeleteLink(
               buttonKey: V3MoodDaySheet.deleteKey,
-              label: 'Delete today’s mood',
+              // PROPOSED (V3.21e): a past day's words.
+              label: widget.isToday
+                  ? 'Delete today’s mood'
+                  : 'Delete this day’s mood',
               onPressed: () => unawaited(_delete()),
             ),
           ],

@@ -96,6 +96,7 @@ abstract final class V3MoodDeleteConfirm {
     required bool hasVoice,
     required bool shared,
     required String partnerName,
+    bool today = true,
   }) {
     final goes = hasVoice
         ? 'The line, the voice note and your good things go too.'
@@ -103,7 +104,8 @@ abstract final class V3MoodDeleteConfirm {
     return V3ConfirmPopup.ask(
       context,
       key: popupKey,
-      question: 'Delete today’s mood?',
+      // PROPOSED (V3.21e): a past day's question.
+      question: today ? 'Delete today’s mood?' : 'Delete this day’s mood?',
       title: levelName,
       line: shared ? '$goes $partnerName won’t see it anymore.' : goes,
       yesLabel: 'Delete',

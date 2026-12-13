@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../privacy/share_providers.dart' show shareSwitchesProvider;
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
+import '../../home/home_headline.dart' show HomeNowWidgetRef;
 import '../../widgets/v3_widgets.dart';
 import 'mood_data.dart';
+import 'mood_day_pick.dart';
 import 'mood_form.dart';
 import 'mood_providers.dart';
 
@@ -29,18 +31,35 @@ class V3MoodAddSheet extends ConsumerStatefulWidget {
     'v3_mood_pick_face',
   );
 
+  /// The day control (V3.21e, PROPOSED 6, NO-FRAME).
+  static const ValueKey<String> pickDayKey = ValueKey<String>(
+    'v3_mood_add_pick_day',
+  );
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'v3_mood_add_title',
+  );
+
   final DateTime day;
 
-  const V3MoodAddSheet({super.key, required this.day});
+  /// Opens a day that already has your mood (V3.21e); the add sheet has
+  /// closed by then. Without it the day control is not drawn.
+  final void Function(DateTime day)? onOpenDay;
+
+  const V3MoodAddSheet({super.key, required this.day, this.onOpenDay});
 
   /// Null when closed without saving; otherwise whether the day was saved
-  /// shared (true) or "Just me" (false).
-  static Future<bool?> show(BuildContext context, {required DateTime day}) =>
-      V3Sheet.show<bool>(
-        context: context,
-        barrierLabel: 'Close',
-        builder: (_) => V3MoodAddSheet(day: day),
-      );
+  /// shared (true) or "Just me" (false). The day control can move the sheet
+  /// to another past day; a day with your mood closes it and calls
+  /// [onOpenDay].
+  static Future<bool?> show(
+    BuildContext context, {
+    required DateTime day,
+    void Function(DateTime day)? onOpenDay,
+  }) => V3Sheet.show<bool>(
+    context: context,
+    barrierLabel: 'Close',
+    builder: (_) => V3MoodAddSheet(day: day, onOpenDay: onOpenDay),
+  );
 
   @override
   ConsumerState<V3MoodAddSheet> createState() => _V3MoodAddSheetState();
@@ -52,6 +71,7 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
   bool _saving = false;
   bool _saved = false;
   bool _askFace = false;
+  late DateTime _day = moodDay(widget.day);
 
   @override
   void initState() {
@@ -92,7 +112,7 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
       ref,
       _form,
       memberId: people.viewerId,
-      dateKey: moodDateKey(widget.day),
+      dateKey: moodDateKey(_day),
     );
     if (!mounted) return;
     if (!ok) {
@@ -101,6 +121,24 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
     }
     _saved = true;
     Navigator.of(context).pop(_form.draft.shared);
+  }
+
+  /// The day control: a day with your mood opens it to update (after the
+  /// usual "Discard this?" when something is typed); any other day becomes
+  /// this sheet's day, keeping what is typed.
+  Future<void> _pickDay() async {
+    final day = await pickMoodDay(context, ref, initial: _day);
+    if (day == null || !mounted || day == _day) return;
+    if (moodHasMine(ref, day)) {
+      final open = widget.onOpenDay;
+      if (open == null) return;
+      final ok = await _guard.currentState?.confirmLeave() ?? true;
+      if (!ok || !mounted) return;
+      Navigator.of(context).pop();
+      open(day);
+      return;
+    }
+    setState(() => _day = day);
   }
 
   @override
@@ -115,16 +153,32 @@ class _V3MoodAddSheetState extends ConsumerState<V3MoodAddSheet> {
         key: V3MoodAddSheet.sheetKey,
         semanticLabel: 'Add today’s mood',
         onDismiss: () => unawaited(_guard.currentState?.requestClose()),
-        topBar: Align(
-          alignment: Alignment.centerLeft,
-          child: V3Icons.of(
-            V3IconKey.smile,
-            size: V3Size.avatar,
-            color: V3Colors.ink,
-            excludeFromSemantics: true,
-          ),
+        topBar: Row(
+          children: [
+            V3Icons.of(
+              V3IconKey.smile,
+              size: V3Size.avatar,
+              color: V3Colors.ink,
+              excludeFromSemantics: true,
+            ),
+            const Spacer(),
+            if (widget.onOpenDay != null)
+              // PROPOSED 6, NO-FRAME (V3.21e): the day control.
+              V3HeaderIconButton(
+                key: V3MoodAddSheet.pickDayKey,
+                semanticLabel: kMoodPickDayLabel,
+                filled: false,
+                onTap: () => unawaited(_pickDay()),
+                icon: V3Icons.of(
+                  V3IconKey.calendar,
+                  size: V3Size.navIcon,
+                  color: V3Colors.ink,
+                  excludeFromSemantics: true,
+                ),
+              ),
+          ],
         ),
-        title: 'How was today?',
+        title: moodAddTitle(_day, moodDay(ref.homeNow())),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
