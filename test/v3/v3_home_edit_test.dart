@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:clock/clock.dart';
+import 'package:cove/v3/more/profile/v3_activity_seen.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/backup/backup_crypto.dart';
 import 'package:cove/features/backup/backup_snapshot_service.dart';
@@ -187,6 +188,8 @@ List<Override> _buildOverrides({
     // V3.7m: Home now reads the Time rows; these tests keep the v2 lists.
     v3TimeSourcesProvider.overrideWithValue(const AsyncValue.loading()),
     v3TimeAsksProvider.overrideWith((ref) => Stream.value(const [])),
+    // V3.21p: the bell's dot reads Activity; these tests keep it quiet.
+    v3LatestPartnerActivityProvider.overrideWith((ref) => Stream.value(null)),
     appDatabaseProvider.overrideWithValue(db),
     activeHomeProvider.overrideWith((ref) => Stream.value(_kHome)),
     checkinRemindersProvider.overrideWith(_FakeReminderNotifier.new),

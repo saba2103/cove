@@ -49,6 +49,22 @@ void main() {
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 
+  // V3.21p: when this phone last opened Activity stays on this phone.
+  test('no log line carries the Activity last-opened time', () {
+    final seen = RegExp(r'ActivitySeen|activity_seen|seenAt|lastOpened');
+    final hits = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (!_call.hasMatch(lines[i])) continue;
+        final text = lines[i] + (i + 1 < lines.length ? lines[i + 1] : '');
+        if (seen.hasMatch(text)) hits.add('${f.path}:${i + 1}');
+      }
+    }
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
   test('the partner profile log line has no name or id', () {
     final src = File(
       'lib/features/profile/partner_profile_controller.dart',

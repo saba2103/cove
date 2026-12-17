@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/shape/cove_shape.dart';
 import '../brand/cove_logo.dart';
 import '../launch/v3_launch_handoff.dart';
+import '../more/profile/v3_activity_page.dart';
+import '../more/profile/v3_activity_seen.dart';
 import '../more/profile/v3_profile_page.dart';
 import '../shell/v3_shell.dart';
 import '../theme/v3_tokens.dart';
@@ -75,6 +77,10 @@ class V3Home extends ConsumerWidget {
       ValueKey<String>('v3_home_header_names');
   static const ValueKey<String> settingsButtonKey =
       ValueKey<String>('v3_home_settings_button');
+  static const ValueKey<String> bellButtonKey =
+      ValueKey<String>('v3_home_bell_button');
+  static const ValueKey<String> bellDotKey =
+      ValueKey<String>('v3_home_bell_dot');
   static const ValueKey<String> editHomePillKey =
       ValueKey<String>('v3_home_edit_pill');
   static const ValueKey<String> editDoneButtonKey =
@@ -486,12 +492,23 @@ class _V3HomeHeaderBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: V3Space.sm),
+          // V3.21p: the bell fades in with the gear.
           V3LaunchHeaderFade(
             delayMs: V3LaunchHomeMotion.trailingDelay,
-            child: _V3HomeSettingsButton(
-              key: V3Home.settingsButtonKey,
-              semanticsSortKey: const OrdinalSortKey(0.1),
-              onTap: onOpenSettings,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _V3HomeBellButton(
+                  key: V3Home.bellButtonKey,
+                  semanticsSortKey: const OrdinalSortKey(0.05),
+                  onTap: () => unawaited(V3ActivityPage.push(context)),
+                ),
+                _V3HomeSettingsButton(
+                  key: V3Home.settingsButtonKey,
+                  semanticsSortKey: const OrdinalSortKey(0.1),
+                  onTap: onOpenSettings,
+                ),
+              ],
             ),
           ),
         ],
@@ -903,6 +920,81 @@ class _EditHomePill extends StatelessWidget {
                     ),
                   ),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bell (V3.21p; Ancy's 5 Dec Home): opens Activity. A 9dp burnt dot
+/// sits on the bell's top right while the partner has done something since
+/// Activity was last opened here (PROPOSED 3). The icon sits at the right of
+/// its 48dp target, next to the gear's.
+class _V3HomeBellButton extends ConsumerWidget {
+  final VoidCallback onTap;
+  final OrdinalSortKey? semanticsSortKey;
+
+  const _V3HomeBellButton({
+    super.key,
+    required this.onTap,
+    this.semanticsSortKey,
+  });
+
+  static const double _dot = 9;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasNew = ref.watch(v3ActivityHasNewProvider);
+    final shape = CoveShape.border(
+      V3Radius.pill,
+      smoothing: V3Radius.smoothing,
+    );
+
+    return Semantics(
+      sortKey: semanticsSortKey,
+      button: true,
+      enabled: true,
+      onTap: onTap,
+      label: 'Activity',
+      value: hasNew ? 'new' : null,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: SizedBox(
+            width: V3Size.minTapTarget,
+            height: V3Size.minTapTarget,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  V3Icons.of(
+                    V3IconKey.bell,
+                    size: V3Size.navIcon,
+                    color: V3Colors.graphite,
+                    excludeFromSemantics: true,
+                  ),
+                  if (hasNew)
+                    Positioned(
+                      top: -1,
+                      right: 0,
+                      child: Container(
+                        key: V3Home.bellDotKey,
+                        width: _dot,
+                        height: _dot,
+                        decoration: const BoxDecoration(
+                          color: V3Colors.burnt,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:cove/v3/more/profile/v3_activity_seen.dart';
 import 'package:cove/features/notifications/notification_controller.dart';
 import 'package:cove/features/notifications/notification_pipeline.dart';
 import 'package:cove/features/notifications/notification_service.dart';
@@ -62,6 +63,8 @@ Future<ProviderContainer> _pump(
         savingsGoalsOverride: goalsOverride,
         pendingDeleteCommitmentIds: sortedCommitmentIds,
       ),
+      // V3.21p: the bell's dot reads Activity; keep it quiet here.
+      v3LatestPartnerActivityProvider.overrideWith((ref) => Stream.value(null)),
       ...extra,
     ],
   );

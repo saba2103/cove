@@ -37,6 +37,9 @@ import 'package:cove/v3/home/v3_home_money_left_data.dart';
 import 'package:cove/v3/home/widgets/money_left_widget.dart';
 import 'package:cove/v3/theme/v3_tokens.dart';
 import 'package:cove/v3/theme/v3_type.dart';
+import 'package:cove/features/activity/activity_models.dart';
+import 'package:cove/v3/more/profile/v3_activity_page.dart';
+import 'package:cove/v3/more/profile/v3_activity_seen.dart';
 import 'package:cove/v3/more/v3_add_todo_sheet.dart';
 import 'package:cove/v3/widgets/v3_widgets.dart';
 import 'package:cove/v3/time/calendar/v3_calendar_day_page.dart';
@@ -1239,6 +1242,7 @@ void main() {
       required double width,
       required double textScale,
       required bool hasPartner,
+      List<Override> extra = const <Override>[],
     }) async {
       final size = Size(width, 852);
       await tester.binding.setSurfaceSize(size);
@@ -1249,16 +1253,137 @@ void main() {
             const V3Home(),
             size: size,
             textScale: textScale,
-            overrides: _buildHomeOverrides(
-              viewerName: 'Saba',
-              partnerName: 'Ancy',
-              hasPartner: hasPartner,
-            ),
+            overrides: [
+              ..._buildHomeOverrides(
+                viewerName: 'Saba',
+                partnerName: 'Ancy',
+                hasPartner: hasPartner,
+              ),
+              ...extra,
+            ],
           ),
         );
         await tester.pumpAndSettle();
       });
     }
+
+    // V3.21p: the bell (Ancy's 5 Dec Home) opens Activity; its dot is
+    // PROPOSED 3.
+    List<Override> bell({required bool hasNew}) => [
+          v3ActivityHasNewProvider.overrideWithValue(hasNew),
+          v3ActivityItemsProvider.overrideWith(
+            (ref) => Stream.value(const <FormattedActivityItem>[]),
+          ),
+        ];
+
+    group('V3.21p: the bell', () {
+      for (final width in const [320.0, 393.0]) {
+        for (final hasNew in const [false, true]) {
+          testWidgets(
+              'header golden ${hasNew ? 'with' : 'without'} the dot at '
+              '${width.toInt()}', (tester) async {
+            await pumpHeader(tester,
+                width: width,
+                textScale: 1,
+                hasPartner: true,
+                extra: bell(hasNew: hasNew));
+            expect(find.byKey(V3Home.bellDotKey),
+                hasNew ? findsOneWidget : findsNothing);
+            await expectLater(
+              find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_V3HomeHeaderBar',
+              ),
+              matchesGoldenFile('../golden/goldens/v3_21p_home_bell_'
+                  '${hasNew ? 'dot' : 'no_dot'}.${width.toInt()}dp.light.png'),
+            );
+          });
+        }
+        for (final scale in const [1.0, 2.0]) {
+          testWidgets(
+              'bell and gear never clip at ${width.toInt()} wide, ${scale}x',
+              (tester) async {
+            await pumpHeader(tester,
+                width: width,
+                textScale: scale,
+                hasPartner: true,
+                extra: bell(hasNew: true));
+            expect(tester.takeException(), isNull);
+            final b = tester.getRect(find.byKey(V3Home.bellButtonKey));
+            final g = tester.getRect(find.byKey(V3Home.settingsButtonKey));
+            expect(b.width, greaterThanOrEqualTo(48));
+            expect(b.height, greaterThanOrEqualTo(48));
+            expect(g.width, greaterThanOrEqualTo(48));
+            expect(b.right, lessThanOrEqualTo(g.left + 0.01));
+            expect(g.right, lessThanOrEqualTo(width - 20 + 0.01));
+            final dot = tester.getRect(find.byKey(V3Home.bellDotKey));
+            expect(dot.size, const Size(9, 9));
+            expect(b.contains(dot.center), isTrue);
+            expect(find.text('SABA\uFFFCANCY'), findsOneWidget);
+          });
+        }
+      }
+
+      testWidgets('the header height and the headline do not move',
+          (tester) async {
+        await pumpHeader(tester,
+            width: 393, textScale: 1, hasPartner: true,
+            extra: bell(hasNew: true));
+        final header = find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_V3HomeHeaderBar');
+        expect(tester.getSize(header).height, 48);
+        final g = tester.getRect(find.byKey(V3Home.settingsButtonKey));
+        final b = tester.getRect(find.byKey(V3Home.bellButtonKey));
+        expect(b.top, g.top);
+        expect(b.height, g.height);
+      });
+
+      testWidgets('screen reader: "Activity", with "new" when the dot shows',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpHeader(tester,
+            width: 393, textScale: 1, hasPartner: true,
+            extra: bell(hasNew: true));
+        expect(
+          tester.getSemantics(find.byKey(V3Home.bellButtonKey)),
+          matchesSemantics(
+            label: 'Activity',
+            value: 'new',
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+        await pumpHeader(tester,
+            width: 393, textScale: 1, hasPartner: true,
+            extra: bell(hasNew: false));
+        expect(
+          tester.getSemantics(find.byKey(V3Home.bellButtonKey)),
+          matchesSemantics(
+            label: 'Activity',
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+          ),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('a tap opens Activity with the back arrow', (tester) async {
+        await pumpHeader(tester,
+            width: 393, textScale: 1, hasPartner: true,
+            extra: bell(hasNew: true));
+        await withClock(Clock.fixed(_kNow), () async {
+          await tester.tap(find.byKey(V3Home.bellButtonKey));
+          await tester.pumpAndSettle();
+        });
+        expect(find.byKey(V3ActivityPage.pageKey), findsOneWidget);
+        expect(find.text('Activity'), findsWidgets);
+        final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+        expect(nav.canPop(), isTrue);
+      });
+    });
 
     for (final width in const [320.0, 393.0]) {
       for (final scale in const [1.0, 2.0]) {

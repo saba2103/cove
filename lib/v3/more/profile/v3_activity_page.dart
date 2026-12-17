@@ -1,5 +1,7 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -15,6 +17,7 @@ import '../../shell/v3_nav.dart';
 import '../../theme/v3_tokens.dart';
 import '../../theme/v3_type.dart';
 import '../../widgets/v3_widgets.dart';
+import 'v3_activity_seen.dart';
 import 'v3_profile_pages.dart';
 
 /// How long Activity looks back ("It keeps 90 days.").
@@ -120,7 +123,8 @@ String v3ActivityDay(DateTime day, DateTime now) {
 
 /// Activity (Profile › More settings; Figma `692:47105`): what changed and
 /// who changed it, by day, and the line that it stays between the two of you.
-class V3ActivityPage extends ConsumerWidget {
+/// Opening it clears the Home bell's dot (V3.21p).
+class V3ActivityPage extends ConsumerStatefulWidget {
   static const ValueKey<String> pageKey = ValueKey('v3_activity_page');
   static const ValueKey<String> footKey = ValueKey('v3_activity_foot');
   static const ValueKey<String> emptyKey = ValueKey('v3_activity_empty');
@@ -133,8 +137,32 @@ class V3ActivityPage extends ConsumerWidget {
 
   const V3ActivityPage({super.key, this.onSelectNavPlace});
 
+  /// The same push More settings makes, with the back arrow (V3.21p: the bell).
+  static Future<void> push(
+    BuildContext context, {
+    ValueChanged<V3NavPlace>? onSelectNavPlace,
+  }) => Navigator.of(context).push<void>(
+    CupertinoPageRoute<void>(
+      builder: (_) => V3ActivityPage(onSelectNavPlace: onSelectNavPlace),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<V3ActivityPage> createState() => _V3ActivityPageState();
+}
+
+class _V3ActivityPageState extends ConsumerState<V3ActivityPage> {
+  @override
+  void initState() {
+    super.initState();
+    // After this frame: a provider must not change while the tree builds.
+    final seen = ref.read(v3ActivitySeenProvider.notifier);
+    unawaited(Future<void>(seen.markOpened));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onSelectNavPlace = widget.onSelectNavPlace;
     final items = ref.watch(v3ActivityItemsProvider).value ?? const [];
     final now = clock.now();
     final symbol = ref.watch(currencyPreferenceProvider).symbol;
@@ -148,7 +176,7 @@ class V3ActivityPage extends ConsumerWidget {
       // NO-FRAME: no activity yet, in the old Activity page's words.
       children.add(
         Padding(
-          key: emptyKey,
+          key: V3ActivityPage.emptyKey,
           padding: const EdgeInsets.only(top: V3Space.sm),
           child: Text(
             'No activity yet',
@@ -163,7 +191,7 @@ class V3ActivityPage extends ConsumerWidget {
       if (!first) children.add(const SizedBox(height: V3Space.lg));
       first = false;
       children.add(
-        V3Section(key: dayKey(label), label: label, monoDigits: true),
+        V3Section(key: V3ActivityPage.dayKey(label), label: label, monoDigits: true),
       );
       for (var n = 0; n < e.value.length; n++) {
         final (title, line) = v3ActivityLines(e.value[n], now, symbol: symbol);
@@ -179,10 +207,10 @@ class V3ActivityPage extends ConsumerWidget {
       }
     }
     children
-      ..add(v3SettingsFoot(foot, key: footKey))
+      ..add(v3SettingsFoot(V3ActivityPage.foot, key: V3ActivityPage.footKey))
       ..add(const SizedBox(height: V3Space.lg));
     return V3SettingsPageShell(
-      pageKey: pageKey,
+      pageKey: V3ActivityPage.pageKey,
       title: 'Activity',
       onSelectNavPlace: onSelectNavPlace,
       lazy: true,

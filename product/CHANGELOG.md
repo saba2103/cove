@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21p`): the Home bell opens Activity (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **A bell sits next to the settings gear in Home's header** (Ancy's 5 Dec Home; decision of 14 Dec). A tap opens Activity, the same page More settings opens, with the back arrow.
+    - **A small burnt dot on the bell** shows when your partner has done something in Activity since you last opened it on this phone; opening Activity clears it. Your own changes never light it, and a phone with no partner never shows it (PROPOSED 3). The screen reader says "Activity", and "new" when the dot shows.
+    - The bell fades in with the gear after the launch. Nothing else on Home moves: same header height, same headline; at 320 wide and 200% text the names shrink as before and the bell and gear never clip.
+  - *Under the Hood*:
+    - New `lib/v3/more/profile/v3_activity_seen.dart`: `v3ActivitySeenProvider` (one timestamp, `cove_v3_activity_seen_at` in shared preferences, never synced, logged or sent), `v3LatestPartnerActivityProvider` (the newest non-private row of the last 90 days from someone else, from `watchActivityEvents`) and `v3ActivityHasNewProvider`. `ActivityFormatter.isLocalActorId` is the one "is this me" rule for Activity's rows and the dot.
+    - `V3ActivityPage` marks itself opened after its first frame and gains `V3ActivityPage.push` (More settings uses it too). `_V3HomeBellButton` in `v3_home.dart`: the set's `bell` icon at 22 in a 48 target, the 9dp `V3Colors.burnt` dot on its top right; one `V3LaunchHeaderFade` holds the bell and the gear.
+    - The bell's icon sits 48 from the gear's (the frame draws 42) so both keep a 48 tap target without overlapping.
+    - Tests: `test/v3/v3_activity_bell_test.dart` (the dot for a partner event, not your own, not private, not with no partner, not older than 90 days; opening clears it and it stays cleared across a restart; the key in no sync, backup, log or analytics code), the V3.21p group in `test/v3/v3_home_widgets_test.dart` (goldens with and without the dot at 393 and 320, no clip at 200%, screen reader, the tap opens Activity), the launch fade in `launch_to_home_cases.dart`, the log grep in `v3_log_privacy_test.dart`. Home goldens that show the header updated (header only).
+
 - **Phase 21b (`V3.21o`): Free together shows the current or next window (`Dec 17, 2026`)**:
   - *Outcome*:
     - **Home's Free together widget shows when you are both free as a time range** (Ancy, 14 Dec): at 12 PM with nothing from 1 to 5 PM it says "1 to 5 PM" and keeps saying it until 5 PM; at 5 PM with an event to 6 PM and the next at 9 PM it says "6 to 9 PM". On a 24-hour phone, "13:00 to 17:00". The times are in Space Mono Cove 44, the words as the Routines widget's "PM" (NO-FRAME, PROPOSED 1). The screen reader says the range ("1 PM to 5 PM").

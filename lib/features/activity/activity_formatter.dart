@@ -217,6 +217,14 @@ class ActivityFormatter {
     );
   }
 
+  /// Whether [actorId] is this phone's own user (the row reads "You").
+  static bool isLocalActorId(String actorId, String? currentUserId) =>
+      currentUserId != null &&
+      (actorId == currentUserId ||
+          actorId == 'local_user' ||
+          actorId == 'user_alex' ||
+          actorId == 'demo-user-alex');
+
   static FormattedActivityItem formatFromPayload({
     required LocalActivityEvent rawEvent,
     required Map<String, dynamic> payload,
@@ -225,11 +233,7 @@ class ActivityFormatter {
     String? preferredCurrencySymbol,
     bool spendDayOnly = false,
   }) {
-    final isLocalActor = currentUserId != null &&
-        (rawEvent.actorId == currentUserId ||
-            rawEvent.actorId == 'local_user' ||
-            rawEvent.actorId == 'user_alex' ||
-            rawEvent.actorId == 'demo-user-alex');
+    final isLocalActor = isLocalActorId(rawEvent.actorId, currentUserId);
 
     final effectivePartnerName = (partnerName != null &&
             partnerName.trim().isNotEmpty &&

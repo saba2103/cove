@@ -319,6 +319,11 @@ void launchToHomeTests() {
       final gear = find.ancestor(
           of: find.byKey(V3Home.settingsButtonKey),
           matching: find.byType(V3LaunchHeaderFade));
+      // V3.21p: the bell fades in with the gear (one fade holds both).
+      final bell = find.ancestor(
+          of: find.byKey(V3Home.bellButtonKey),
+          matching: find.byType(V3LaunchHeaderFade));
+      expect(bell.evaluate().single, same(gear.evaluate().single));
       await _at(tester, h, 700);
       expect(h.headerLoopShown, isFalse);
       expect(h.headerOpacity(0), 0);
@@ -328,6 +333,7 @@ void launchToHomeTests() {
       expect(h.headerOpacity(0), greaterThan(0));
       expect(_opacityOf(tester, avatars), 0);
       expect(_opacityOf(tester, gear), 0);
+      expect(_opacityOf(tester, bell), 0);
       await _at(tester, h, 900);
       expect(_opacityOf(tester, avatars), greaterThan(0));
       expect(_opacityOf(tester, gear), greaterThan(0));

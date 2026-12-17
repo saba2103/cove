@@ -156,9 +156,9 @@ class V3MoreSettingsPage extends ConsumerWidget {
       V3MoreSettingsRow.currency => showV3CurrencyPicker(context, ref),
       // V3.20b: one page pairs a phone, the partner's or another of yours.
       V3MoreSettingsRow.pairDevice => openV3PairingInvite(context, ref),
-      V3MoreSettingsRow.activity => _push(
+      V3MoreSettingsRow.activity => V3ActivityPage.push(
         context,
-        V3ActivityPage(onSelectNavPlace: nav),
+        onSelectNavPlace: nav,
       ),
       V3MoreSettingsRow.backup => _push(
         context,
