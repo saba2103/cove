@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21n`): the web address and App Links for covepro.vercel.app (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **The web build and the next APK use `https://covepro.vercel.app`** (Saba, 14 Dec). An APK built with it puts `https://covepro.vercel.app/join#c=<code>` in the QR, so any phone camera opens it, and the 7-day link is `https://covepro.vercel.app/join#<token>`; Android opens Cove for both once the address is verified. An APK built without it is as alpha.12 (six digits, `cove://` link).
+    - **The web page at `/join#c=<code>` and `/join#<token>` shows** the landing page with Open in Cove.
+    - Nothing on screen changes; phone goldens are unchanged.
+  - *Under the Hood*:
+    - **One place for the address:** new `tool/cove_web_origin.sh` (`COVE_WEB_ORIGIN_DEFAULT`); `build.sh` and `tool/web_smoke.sh` pass it as `--dart-define=COVE_WEB_ORIGIN`; a set value wins and a set-but-empty value builds with none. The APK command is in `product/APP_LINKS_SETUP.md`.
+    - **New `web/.well-known/assetlinks.json`**: `com.app.cove` and the debug key's SHA-256 (`8F:F2:0D:1D:…:9B:E4`, read with keytool on Saba's Mac; release builds are signed with it today). Flutter's web build copies the dot-folder; Vercel serves the real file before the rewrite, as `application/json`. `vercel.json` unchanged.
+    - `tool/check_app_links_manifest.sh` now merges with covepro.vercel.app and another https address too, and fails if `assetlinks.json` is invalid, not for `com.app.cove`, or holds a placeholder. `tool/web_smoke.sh` checks the file in `build/web`, its content type, and the two `/join` forms.
+    - `product/APP_LINKS_SETUP.md` rewritten for this address and fingerprint (Saba's phone steps and the end-to-end order); `product/WEB_BUILD.md` updated.
+    - Tests: new `test/v3/v3_web_origin_test.dart` (the three states of the address in the QR and the link, the one place being read by every script, the assetlinks file).
+
 - **Phase 21b (`V3.21m`): the web build opens (`Dec 17, 2026`)**:
   - *Outcome*:
     - **The web build shows Cove instead of a blank page**: the light splash (the Cove lockup on the light canvas, NO-FRAME), then the same first screen as a phone, "Sign in with Google". `/join` loads the same way.

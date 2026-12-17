@@ -25,7 +25,9 @@ flutter config --enable-web
 echo "==> Resolving dependencies..."
 flutter pub get
 
-echo "==> Building Flutter Web (release mode)..."
-flutter build web --release
+# V3.21n: the web address, from the one place (tool/cove_web_origin.sh).
+. "$(dirname "$0")/tool/cove_web_origin.sh"
+echo "==> Building Flutter Web (release mode), COVE_WEB_ORIGIN=${COVE_WEB_ORIGIN:-<none>}..."
+flutter build web --release --dart-define=COVE_WEB_ORIGIN="$COVE_WEB_ORIGIN"
 
 echo "==> Build complete! Output available in build/web"

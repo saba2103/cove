@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.app.cove",
+      "sha256_cert_fingerprints": [
+        "8F:F2:0D:1D:C1:81:6E:9E:50:CE:29:A9:DD:B5:AB:32:9C:21:D7:69:54:3F:FB:83:60:97:7A:C8:60:AF:9B:E4"
+      ]
+    }
+  }
+]
