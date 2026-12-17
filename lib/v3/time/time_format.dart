@@ -61,3 +61,14 @@ String formatClockRangeFull(int start, int end) {
   return '${formatClockFull(start, withPeriod: !samePeriod)} to '
       '${formatClockFull(end)}';
 }
+
+/// `13:00 to 17:00`, for a phone set to the 24-hour clock (V3.21o).
+String formatClockRange24(int start, int end) {
+  String hm(int minutes) {
+    final m = ((minutes % 1440) + 1440) % 1440;
+    return '${(m ~/ 60).toString().padLeft(2, '0')}:'
+        '${(m % 60).toString().padLeft(2, '0')}';
+  }
+
+  return '${hm(start)} to ${hm(end)}';
+}

@@ -128,7 +128,7 @@ V3HomeData kV3Phase13HomeData() => V3HomeData(
     nextVerbCaps: 'RENEWS',
   ),
   routines: const V3RoutinesWidgetData(hasRoutines: false),
-  freeTogether: const V3FreeTogetherWidgetData(hasCalendar: true, windowsToday: [60, 30, 45], weekMinutes: 23 * 60 + 20),
+  freeTogether: const V3FreeTogetherWidgetData(hasCalendar: true, windowsToday: [60, 30, 45], startMinute: 19 * 60, endMinute: 20 * 60, weekMinutes: 23 * 60 + 20),
 );
 
 const List<HomeWidgetKind> kV3Phase13EveryWidget = <HomeWidgetKind>[

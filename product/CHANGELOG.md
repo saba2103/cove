@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21o`): Free together shows the current or next window (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **Home's Free together widget shows when you are both free as a time range** (Ancy, 14 Dec): at 12 PM with nothing from 1 to 5 PM it says "1 to 5 PM" and keeps saying it until 5 PM; at 5 PM with an event to 6 PM and the next at 9 PM it says "6 to 9 PM". On a 24-hour phone, "13:00 to 17:00". The times are in Space Mono Cove 44, the words as the Routines widget's "PM" (NO-FRAME, PROPOSED 1). The screen reader says the range ("1 PM to 5 PM").
+    - The line ("Today · 3 short gaps") counts the shown window and the ones after it; the week label is unchanged. No window left and no calendar read as before (PROPOSED 2).
+    - Home's headline, the Calendar Day, Week and Month pages and the Time page are unchanged. Every other Home widget is pixel-identical in the goldens.
+  - *Under the Hood*:
+    - `V3FreeTogetherWidgetData` gains `startMinute` / `endMinute`; `bigMain` / `bigSuffix` become `big({use24Hour})`, `semanticLabel` becomes `semanticLabel({use24Hour})`. New `shownFreeWindow()`; `buildFreeTogetherWidgetData` reads today's windows through `freeDayFor` from 06:00 (the rule in `free_together.dart` is untouched). New `formatClockRange24` in `time_format.dart`.
+    - `v3FreeTogetherWidgetDataProvider` reads the live time (`homeNowFrom`) and sets one timer for a second after the shown window ends (cancelled on rebuild), so the window changes then and never flickers at the boundary.
+    - Tests: the V3.21o group in `test/v3/v3_home_routines_free_widgets_test.dart` (fixed clock: 12:00, 14:30, 16:59:59 and 17:00, under 30 minutes, all-day plans, one person's routine, Lights out, rounding, none left, no calendar, 24 hour, a daylight-saving day, 200% at 320 and 393, screen reader). New goldens `test/golden/v3_21o_free_together_golden_test.dart` (nine states at 393 and 320); the Free together tile in the existing Home goldens updated.
+
 - **Phase 21b (`V3.21n`): the web address and App Links for covepro.vercel.app (`Dec 17, 2026`)**:
   - *Outcome*:
     - **The web build and the next APK use `https://covepro.vercel.app`** (Saba, 14 Dec). An APK built with it puts `https://covepro.vercel.app/join#c=<code>` in the QR, so any phone camera opens it, and the 7-day link is `https://covepro.vercel.app/join#<token>`; Android opens Cove for both once the address is verified. An APK built without it is as alpha.12 (six digits, `cove://` link).

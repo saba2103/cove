@@ -177,7 +177,7 @@ List<Override> _fourWidgetData() => [
     ),
   ),
   v3FreeTogetherWidgetDataProvider.overrideWithValue(
-    const V3FreeTogetherWidgetData(hasCalendar: true, windowsToday: [60, 30, 45], weekMinutes: 23 * 60 + 20),
+    const V3FreeTogetherWidgetData(hasCalendar: true, windowsToday: [60, 30, 45], startMinute: 19 * 60, endMinute: 20 * 60, weekMinutes: 23 * 60 + 20),
   ),
 ];
 

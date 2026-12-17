@@ -532,9 +532,9 @@ Map<String, Object?> _homeTimeAt(ProviderContainer c, DateTime now) {
             'windows': free.windowsToday,
             'weekMinutes': free.weekMinutes,
             'line': free.line,
-            'big': [free.bigMain, free.bigSuffix],
+            'big': free.big(),
             'label': free.label,
-            'semantics': free.semanticLabel,
+            'semantics': free.semanticLabel(),
           },
     'askCards': [
       for (final a in r(v3AskCardsProvider))

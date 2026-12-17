@@ -117,9 +117,10 @@ V3RoutinesWidgetData _routines(_Src s, DateTime now) {
 V3FreeTogetherWidgetData _free(_Src s, DateTime now) =>
     buildFreeTogetherWidgetData(sources: s.sources, now: now, zone: _utc);
 
-Widget _at171(Widget child, {double textScale = 1}) => MediaQuery(
+Widget _at171(Widget child, {double textScale = 1, bool use24 = false}) => MediaQuery(
       data: MediaQueryData(
         size: const Size(393, 852),
+        alwaysUse24HourFormat: use24,
         textScaler: TextScaler.linear(textScale),
         disableAnimations: true,
       ),
@@ -265,52 +266,50 @@ void main() {
       final d = _free(_Src(), _at(21, 18, 30));
       expect(d.hasCalendar, isFalse);
       expect(d.line, 'Add your plans');
-      expect(d.bigMain, isNull);
+      expect(d.big(), isNull);
       expect(d.label, 'Cove finds the gaps');
     });
 
-    test('no window left today', () {
+    test('no window left today: the old reading (PROPOSED 2)', () {
       final s = _Src()..plan('p', _at(21, 18), _at(21, 23));
       final d = _free(s, _at(21, 18, 30));
       expect(d.line, 'Today · 0 gaps');
-      expect((d.bigMain, d.bigSuffix), ('0', ' min'));
+      expect(d.big(), '0 min');
+      expect(d.hasWindow, isFalse);
       // Thursday to Sunday, 06:00 to 23:00 each.
       expect(d.weekMinutes, 4 * 17 * 60);
       expect(d.label, '68h this week');
     });
 
-    test('one window', () {
+    test('a window that began before now keeps its real start', () {
       final s = _Src()..plan('p', _at(21, 20), _at(21, 23));
       final d = _free(s, _at(21, 18, 30));
-      expect(d.line, 'Today · 1 short gap');
-      expect(d.bigMain, '1h 30');
-      expect(d.bigSuffix, isNull);
+      expect(d.big(), '6 AM to 8 PM');
+      expect(d.line, 'Today · 1 gap');
     });
 
     test('several, all under 2 hours: "short"', () {
       final s = _Src()
-        ..plan('a', _at(21, 19), _at(21, 19, 45))
+        ..plan('m', _at(21, 6), _at(21, 19))
+        ..plan('a', _at(21, 19, 30), _at(21, 19, 45))
         ..plan('b', _at(21, 20, 15), _at(21, 21))
         ..plan('c', _at(21, 22), _at(21, 23));
       final d = _free(s, _at(21, 18, 30));
+      // 19:00 to 19:30 is shown; 19:45 to 20:15 and 21:00 to 22:00 follow.
       expect(d.windowsToday, [30, 30, 60]);
       expect(d.line, 'Today · 3 short gaps');
-      expect((d.bigMain, d.bigSuffix), ('30', ' min'));
+      expect(d.big(), '7 to 7:30 PM');
     });
 
     test('some 2 hours or more: no "short"', () {
       final s = _Src()
+        ..plan('m', _at(21, 6), _at(21, 12))
         ..plan('a', _at(21, 15), _at(21, 16))
         ..plan('b', _at(21, 16, 30), _at(21, 23));
       final d = _free(s, _at(21, 12));
       expect(d.windowsToday, [180, 30]);
       expect(d.line, 'Today · 2 gaps');
-      expect(d.bigMain, '3h');
-    });
-
-    test('a window of exactly 2 hours is not short', () {
-      final s = _Src()..plan('a', _at(21, 20, 30), _at(21, 23));
-      expect(_free(s, _at(21, 18, 30)).line, 'Today · 1 gap');
+      expect(d.big(), '12 to 3 PM');
     });
 
     test('the week total: today from now plus each day to Sunday', () {
@@ -347,19 +346,138 @@ void main() {
         ],
         zone: _utc,
       );
-      expect(d.windowsToday, [for (final w in shared.today.windows) w.lengthMinutes]);
-      expect(d.windowsToday, [210]);
+      // The rule is untouched: from now, the shared rule has 18:31 to 22:00.
+      expect(shared.today.windows.single.rawEndMinutes, 22 * 60);
+      expect(d.endMinute, 22 * 60);
+      expect(d.big(), '6 AM to 10 PM');
     });
 
-    test('semantics: spelled out', () {
+    test('semantics: spelled out, the range in words', () {
       final s = _Src()
-        ..plan('a', _at(21, 19), _at(21, 19, 45))
+        ..plan('m', _at(21, 6), _at(21, 19))
+        ..plan('a', _at(21, 19, 30), _at(21, 19, 45))
         ..plan('b', _at(21, 20, 15), _at(21, 21))
         ..plan('c', _at(21, 22), _at(21, 23));
       expect(
-        _free(s, _at(21, 18, 30)).semanticLabel,
-        'Free together: today, 3 short gaps left, the next 30 minutes. 70 hours this week.',
+        _free(s, _at(21, 18, 30)).semanticLabel(),
+        'Free together: today, 3 short gaps left, 7 PM to 7:30 PM. 70 hours this week.',
       );
+    });
+  });
+
+  group('Free together: the current or next window (V3.21o)', () {
+    // Busy 06:00 to 13:00 and 17:00 to 23:00: free 13:00 to 17:00.
+    _Src afternoon() => _Src()
+      ..plan('am', _at(21, 6), _at(21, 13))
+      ..plan('pm', _at(21, 17), _at(21, 23));
+
+    test('12:00, free 13:00 to 17:00: the range 1 to 5 PM', () {
+      final d = _free(afternoon(), _at(21, 12));
+      expect((d.startMinute, d.endMinute), (13 * 60, 17 * 60));
+      expect(d.big(), '1 to 5 PM');
+    });
+
+    test('14:30, inside: still 1 to 5 PM (it does not shrink)', () {
+      expect(_free(afternoon(), _at(21, 14, 30)).big(), '1 to 5 PM');
+      expect(_free(afternoon(), DateTime.utc(2026, 10, 21, 16, 59, 59)).big(), '1 to 5 PM');
+    });
+
+    test('17:00, event to 18:00 and another at 21:00: 6 to 9 PM', () {
+      final s = _Src()
+        ..plan('am', _at(21, 6), _at(21, 13))
+        ..plan('e1', _at(21, 17), _at(21, 18))
+        ..plan('e2', _at(21, 21), _at(21, 23));
+      final d = _free(s, _at(21, 17));
+      expect(d.big(), '6 to 9 PM');
+      expect(d.line, 'Today · 1 gap');
+    });
+
+    test('the boundary minute: one window up to the end, the next from it', () {
+      final s = _Src()
+        ..plan('am', _at(21, 6), _at(21, 13))
+        ..plan('e1', _at(21, 17), _at(21, 18))
+        ..plan('e2', _at(21, 21), _at(21, 23));
+      String at(int h, int m, int sec) =>
+          _free(s, DateTime.utc(2026, 10, 21, h, m, sec)).big()!;
+      expect(at(16, 59, 59), '1 to 5 PM');
+      expect(at(17, 0, 0), '6 to 9 PM');
+      expect(at(17, 0, 1), '6 to 9 PM');
+    });
+
+    test('a window under 30 minutes is skipped', () {
+      final s = _Src()
+        ..plan('am', _at(21, 6), _at(21, 13))
+        ..plan('b', _at(21, 13, 20), _at(21, 15))
+        ..plan('c', _at(21, 16), _at(21, 23));
+      expect(_free(s, _at(21, 12)).big(), '3 to 4 PM');
+    });
+
+    test('all-day plans do not block', () {
+      final s = afternoon()
+        ..plans.add(LocalCalendarEvent(
+          id: 'bday',
+          homeId: 'h',
+          title: 'Birthday',
+          startTime: _at(21, 0),
+          endTime: _at(22, 0),
+          isAllDay: true,
+          createdAt: _created,
+          createdBy: _me,
+          owner: 'both',
+        ));
+      expect(_free(s, _at(21, 12)).big(), '1 to 5 PM');
+    });
+
+    test('one person’s routine blocks together', () {
+      final s = afternoon()..routine('gym', 'Gym', 14 * 60, owner: _her, takes: 60);
+      final d = _free(s, _at(21, 12));
+      expect(d.big(), '1 to 2 PM');
+      expect(d.windowsToday, [60, 120]);
+    });
+
+    test('Lights out ends the day', () {
+      final s = _Src()
+        ..plan('am', _at(21, 6), _at(21, 19))
+        ..routine('lo', 'Lights out', 21 * 60 + 30, takes: 30);
+      expect(_free(s, _at(21, 18)).big(), '7 to 9:30 PM');
+      final late = _free(s, _at(21, 21, 45));
+      expect(late.hasWindow, isFalse);
+      expect(late.big(), '0 min');
+    });
+
+    test('a start between five-minute marks rounds up, as before', () {
+      final s = _Src()
+        ..plan('am', _at(21, 6), _at(21, 13, 2))
+        ..plan('pm', _at(21, 17), _at(21, 23));
+      expect(_free(s, _at(21, 12)).big(), '1:05 to 5 PM');
+    });
+
+    test('no windows left; no calendar', () {
+      expect(_free(afternoon(), _at(21, 17, 30)).big(), '0 min');
+      expect(_free(afternoon(), _at(21, 17, 30)).line, 'Today · 0 gaps');
+      expect(_free(_Src(), _at(21, 12)).line, 'Add your plans');
+    });
+
+    test('24 hour phone', () {
+      final d = _free(afternoon(), _at(21, 12));
+      expect(d.big(use24Hour: true), '13:00 to 17:00');
+      expect(d.semanticLabel(use24Hour: true), contains('13:00 to 17:00'));
+    });
+
+    test('daylight-saving day: wall times, whole lengths', () {
+      // 25 Oct 2026, Europe-style fall back at 03:00 wall (UTC+2 to UTC+1).
+      final zone = _DstZone();
+      final s = _Src()
+        ..plan('am', DateTime.utc(2026, 10, 25, 4), DateTime.utc(2026, 10, 25, 11))
+        ..plan('pm', DateTime.utc(2026, 10, 25, 15), DateTime.utc(2026, 10, 25, 22));
+      // Wall: busy 05:00 to 12:00 and 16:00 to 23:00; free 12:00 to 16:00.
+      final d = buildFreeTogetherWidgetData(
+        sources: s.sources,
+        now: DateTime.utc(2026, 10, 25, 12),
+        zone: zone,
+      );
+      expect(d.big(), '12 to 4 PM');
+      expect(d.windowsToday, [240]);
     });
   });
 
@@ -405,16 +523,21 @@ void main() {
 
   group('Free together widget', () {
     final s = _Src()
-      ..plan('a', _at(21, 19), _at(21, 19, 45))
+      ..plan('m', _at(21, 6), _at(21, 19))
+      ..plan('a', _at(21, 19, 30), _at(21, 19, 45))
       ..plan('b', _at(21, 20, 15), _at(21, 21))
       ..plan('c', _at(21, 22), _at(21, 23));
+    final afternoon = _Src()
+      ..plan('am', _at(21, 6), _at(21, 13))
+      ..plan('pm', _at(21, 17), _at(21, 23));
 
-    testWidgets('line, big thing, label; tap opens; 48 target', (tester) async {
+    testWidgets('line, range, label; tap opens; 48 target', (tester) async {
       final handle = tester.ensureSemantics();
       var taps = 0;
       await tester.pumpWidget(_at171(V3FreeTogetherWidget(data: _free(s, _at(21, 18, 30)), onTap: () => taps++)));
       expect(find.text('FREE TOGETHER'), findsOneWidget);
       expect(find.text('Today · 3 short gaps', findRichText: true), findsOneWidget);
+      expect(find.text('7 to 7:30 PM', findRichText: true), findsOneWidget);
       expect(find.text('70H THIS WEEK'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^Free together: today, 3 short gaps')), findsOneWidget);
       await tester.tap(find.byKey(V3FreeTogetherWidget.cardKey));
@@ -435,6 +558,56 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('70H THIS WEEK'), findsOneWidget);
     });
+
+    testWidgets('24 hour phone and the screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _at171(V3FreeTogetherWidget(data: _free(afternoon, _at(21, 12)), onTap: () {}), use24: true),
+      );
+      expect(find.text('13:00 to 17:00', findRichText: true), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('13:00 to 17:00')), findsOneWidget);
+      await tester.pumpWidget(_at171(V3FreeTogetherWidget(data: _free(afternoon, _at(21, 12)), onTap: () {})));
+      expect(find.bySemanticsLabel(RegExp('1 PM to 5 PM')), findsOneWidget);
+      handle.dispose();
+    });
+
+    for (final width in [320.0, 393.0]) {
+      testWidgets('a long range at ${width.toInt()} wide and 200 percent: no clipping', (tester) async {
+        final long = _Src()
+          ..plan('am', _at(21, 6), _at(21, 10, 30))
+          ..plan('pm', _at(21, 12, 30), _at(21, 23));
+        final data = _free(long, _at(21, 9));
+        expect(data.big(), '10:30 AM to 12:30 PM');
+        tester.view.physicalSize = Size(width, 852);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        for (final scale in [1.0, 2.0]) {
+          await tester.pumpWidget(MediaQuery(
+            data: MediaQueryData(size: Size(width, 852), textScaler: TextScaler.linear(scale)),
+            child: MaterialApp(
+              theme: buildV3GoldenTheme(),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(children: [
+                      Expanded(child: V3FreeTogetherWidget(data: data, onTap: () {})),
+                      const SizedBox(width: 11),
+                      const Expanded(child: SizedBox()),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          ));
+          expect(tester.takeException(), isNull);
+          final card = tester.getRect(find.byKey(V3FreeTogetherWidget.cardKey));
+          final range = tester.getRect(find.text('10:30 AM to 12:30 PM', findRichText: true));
+          expect(range.right, lessThanOrEqualTo(card.right));
+          expect(range.bottom, lessThanOrEqualTo(card.bottom));
+        }
+      });
+    }
   });
 
   group('Registry and Add a widget', () {
@@ -539,4 +712,13 @@ void main() {
       }
     });
   });
+}
+
+/// UTC+2 before 01:00 UTC on 25 Oct 2026, UTC+1 after (fall back).
+class _DstZone extends CoveTimeZone {
+  @override
+  Duration offsetAt(DateTime instant) =>
+      instant.toUtc().isBefore(DateTime.utc(2026, 10, 25, 1))
+          ? const Duration(hours: 2)
+          : const Duration(hours: 1);
 }

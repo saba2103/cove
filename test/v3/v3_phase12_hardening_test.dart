@@ -74,7 +74,7 @@ const Map<String, List<String>> _order = {
   'v3_documents_widget_empty_171': ['Documents: nothing here yet.'],
   'v3_routines_widget_set_171': ["Routines: next, Lyla and Cabo's dinner at 6:35 PM, Ancy’s. 4 left today."],
   'v3_routines_widget_empty_171': ['Routines: nothing set up yet.'],
-  'v3_free_together_widget_set_171': ['Free together: today, 3 short gaps left, the next 30 minutes. 70 hours this week.'],
+  'v3_free_together_widget_set_171': ['Free together: today, 3 short gaps left, 7 PM to 7:30 PM. 70 hours this week.'],
   'v3_free_together_widget_empty_171': ['Free together: add your plans. Cove finds the gaps.'],
 };
 

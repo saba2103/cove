@@ -733,6 +733,8 @@ void main() {
           data: V3FreeTogetherWidgetData(
             hasCalendar: true,
             windowsToday: [120],
+            startMinute: 13 * 60,
+            endMinute: 15 * 60,
             weekMinutes: 600,
           ),
         ),

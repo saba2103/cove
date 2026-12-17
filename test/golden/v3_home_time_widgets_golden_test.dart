@@ -65,6 +65,8 @@ V3DocumentsWidgetData get _docs => V3DocumentsWidgetData(
 const _freeFrame = V3FreeTogetherWidgetData(
   hasCalendar: true,
   windowsToday: [60, 30, 45],
+  startMinute: 19 * 60,
+  endMinute: 20 * 60,
   weekMinutes: 23 * 60 + 20,
 );
 
@@ -105,16 +107,20 @@ void main() {
       'loading': null,
       'no_data': const V3FreeTogetherWidgetData(hasCalendar: false),
       'none_left': const V3FreeTogetherWidgetData(hasCalendar: true, weekMinutes: 68 * 60),
-      'one': const V3FreeTogetherWidgetData(hasCalendar: true, windowsToday: [90], weekMinutes: 69 * 60 + 30),
+      'one': const V3FreeTogetherWidgetData(hasCalendar: true, windowsToday: [90], startMinute: 21 * 60 + 30, endMinute: 23 * 60, weekMinutes: 69 * 60 + 30),
       'several_short': _freeFrame,
       'some_long': const V3FreeTogetherWidgetData(
         hasCalendar: true,
         windowsToday: [180, 30],
+        startMinute: 12 * 60,
+        endMinute: 15 * 60,
         weekMinutes: 40 * 60,
       ),
       'under_an_hour': const V3FreeTogetherWidgetData(
         hasCalendar: true,
         windowsToday: [45],
+        startMinute: 22 * 60 + 15,
+        endMinute: 23 * 60,
         weekMinutes: 45,
       ),
     };

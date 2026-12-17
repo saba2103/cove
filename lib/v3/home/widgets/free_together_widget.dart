@@ -8,8 +8,8 @@ import '../v3_home_time_widgets_data.dart';
 import 'home_small_widget.dart';
 
 /// Half-width Home `Free together` widget (change 18, Figma 692:12913,
-/// `V3.12j`): "Today · 3 short gaps", the next window ("1h" in Space Mono
-/// Cove 44) and "23H THIS WEEK". A tap opens Time.
+/// `V3.12j`): "Today · 3 short gaps", the current or next window ("1 to 5
+/// PM", V3.21o) and "23H THIS WEEK". A tap opens Time.
 ///
 /// What the three numbers count is PROPOSED (see
 /// [V3FreeTogetherWidgetData]). [data] null is the loading state (NO-FRAME).
@@ -43,43 +43,55 @@ class V3FreeTogetherWidget extends StatelessWidget {
     final digits = V3Text.monoSmall
         .copyWith(color: V3Colors.graphite)
         .withBoldText(boldText);
-    final main = d.bigMain;
+    final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
+    final big = d.big(use24Hour: use24);
+    final bigDigits = V3Text.monoBig
+        .copyWith(color: V3Colors.ink)
+        .withBoldText(boldText);
+    final bigWords = V3Text.small
+        .copyWith(fontWeight: FontWeight.w600, color: V3Colors.ink)
+        .withBoldText(boldText);
     return V3HomeSmallWidget(
       key: cardKey,
       title: 'Free together',
       icon: V3IconKey.clock,
-      semanticLabel: d.semanticLabel,
+      semanticLabel: d.semanticLabel(use24Hour: use24),
       onTap: open,
       line: V3HomeSmallWidget.monoDigits(d.line, words, digits),
-      // Figma sets "1h" whole in Space Mono Cove; under an hour the unit is
-      // a word ("45 min").
-      big: main == null
+      // NO-FRAME (V3.21o, PROPOSED 1): the window as a range, "1 to 5 PM".
+      // Times in Space Mono Cove 44 like the Routines widget's "6:35"; the
+      // words ("to", "PM", "min") as its "PM". It scales down, then wraps
+      // between words, never clipped.
+      big: big == null
           ? null
           : V3MonoFloorBox(
               child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: main,
-                      style: V3Text.monoBig
-                          .copyWith(color: V3Colors.ink)
-                          .withBoldText(boldText),
-                    ),
-                    if (d.bigSuffix != null)
-                      TextSpan(
-                        text: d.bigSuffix,
-                        style: V3Text.small
-                            .copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: V3Colors.ink,
-                            )
-                            .withBoldText(boldText),
-                      ),
-                  ],
-                ),
+                _rangeSpan(big, words: bigWords, digits: bigDigits),
               ),
             ),
       label: d.label,
     );
+  }
+
+  /// [text] with each clock time (`1`, `5:30`, `13:00`) in [digits] and the
+  /// rest in [words].
+  static TextSpan _rangeSpan(
+    String text, {
+    required TextStyle words,
+    required TextStyle digits,
+  }) {
+    final spans = <TextSpan>[];
+    text.splitMapJoin(
+      RegExp(r'\d+(?::\d+)?'),
+      onMatch: (m) {
+        spans.add(TextSpan(text: m[0], style: digits));
+        return '';
+      },
+      onNonMatch: (s) {
+        if (s.isNotEmpty) spans.add(TextSpan(text: s, style: words));
+        return '';
+      },
+    );
+    return TextSpan(children: spans);
   }
 }

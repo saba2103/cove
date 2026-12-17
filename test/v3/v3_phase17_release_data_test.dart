@@ -103,6 +103,10 @@ final Map<RegExp, String> _allowed = <RegExp, String>{
       '7 PM?", "Take Lyla and Cabo’s dinner tonight?") with its line, in '
       'place of the name, time and free line. Only move and hand-over cards '
       'change; a join card, or a move with no time, reads as before.',
+  RegExp(r'/freeTogether/(windows(\[\d+\])?|big|line|semantics)$'):
+      'V3.21o (Ancy, 14 Dec): Free together shows the current or next '
+      'window as a range, from its real start; the line counts that window '
+      'and the ones after it. The week label is unchanged.',
 };
 
 void main() {

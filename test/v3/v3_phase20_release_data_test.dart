@@ -560,6 +560,11 @@ void main() {
                 (m) => 'document${m[1]}',
               ),
     );
+    // V3.21o: Free together shows the current or next window as a range;
+    // the line counts that window and the ones after it.
+    diffs.removeWhere(
+      (k, _) => RegExp(r'/freeTogether/(windows(\[\d+\])?|big|line|semantics)$').hasMatch(k),
+    );
     expect(
       diffs.entries.map((e) => '${e.key}: ${jsonEncode(e.value.$1)} -> ${jsonEncode(e.value.$2)}'),
       isEmpty,

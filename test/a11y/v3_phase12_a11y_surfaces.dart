@@ -71,6 +71,8 @@ const V3RoutinesWidgetData kV3Phase12RoutinesEmpty = V3RoutinesWidgetData(hasRou
 const V3FreeTogetherWidgetData kV3Phase12FreeSet = V3FreeTogetherWidgetData(
   hasCalendar: true,
   windowsToday: [30, 30, 60],
+  startMinute: 19 * 60,
+  endMinute: 19 * 60 + 30,
   weekMinutes: 70 * 60,
 );
 const V3FreeTogetherWidgetData kV3Phase12FreeEmpty = V3FreeTogetherWidgetData(hasCalendar: false);
