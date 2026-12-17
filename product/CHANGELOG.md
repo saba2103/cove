@@ -7,6 +7,13 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21t`): phase 21b hardening (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - No change on screen. Phase 21b is checked end to end: the web build (first screen, `/join#c=…`, the error page) in headless Chrome; App Links with and without the address and the hosted file; Free together every five minutes of a whole day; the Home bell across a restart, on two phones, after a partner leaves and with Reduce Motion; accounts on two phones with and without Type, Note and Joint owner; a v24 phone and a v24 backup in v25 with the same Accounts figures as alpha.12; the words; the frame times.
+  - *Under the Hood*:
+    - New tests: `v3_phase21b_web_applinks_test.dart` (6), `v3_phase21b_free_together_day_test.dart` (16: four days x 288 steps against tables, boundaries to the second, the headline's code identical to alpha.12), `v3_phase21b_bell_test.dart` (4), `v3_phase21b_accounts_e2e_test.dart` (7, with `fixtures/phase21b_accounts_alpha12.json`, captured by alpha.12's own code through `test/helpers/phase21b_accounts_capture.dart`), `v3_phase21b_privacy_tone_test.dart` (13; base 9a4f75d7, unpinned), `test/performance/v3_phase21b_perf_test.dart` (2); a Reduce Motion case for the bell in `launch_to_home_cases.dart`.
+    - `v3_phase21_privacy_tone_test.dart` is pinned to the alpha.12 release (`_end = 9a4f75d7`); the Phase 21b strings moved to the new test.
+    - No app code changed. Schema stays v25.
 - **Phase 21b (`V3.21s`): "document" in the singular, everywhere (`Dec 17, 2026`)**:
   - *Outcome*:
     - **Every place that said "paper" now says "document"** (Saba's decision of 17 Dec): "Add a document", "Add your first document", "Save document", "Edit document", "New document", "Delete this document?", "Name the document first", "You pick who sees each document", "What Ancy sees, document by document", "Every spend, bill, plan and document", "A document runs out in 30 days.", "Document files on documents marked Just you", and the export README's "The document files in this zip are not encrypted." Screen reader labels follow.

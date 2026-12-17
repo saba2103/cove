@@ -46,6 +46,7 @@ Future<void> _pumpLaunch(
   double textScale = 1,
   bool reduceMotion = false,
   Widget? first,
+  List<Override> extra = const <Override>[],
 }) async {
   final size = Size(width, 852);
   tester.view
@@ -62,6 +63,7 @@ Future<void> _pumpLaunch(
           ),
           v3ShellProvider.overrideWith(_EnabledV3ShellFlag.new),
           coveAppReadyProvider.overrideWith((ref) => true),
+          ...extra,
         ],
         child: MediaQuery(
           data: MediaQueryData(
@@ -473,6 +475,30 @@ void launchToHomeTests() {
       expect(_flier, findsNothing);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(V3LaunchPage), findsNothing);
+    });
+
+    // V3.21t: with Reduce Motion the bell and its dot are there at once,
+    // with the gear, and a tap opens Activity.
+    _clockedTest('Reduce Motion: the bell and its dot show at once',
+        (tester) async {
+      await _pumpLaunch(tester, reduceMotion: true, extra: [
+        v3ActivityHasNewProvider.overrideWithValue(true),
+        v3ActivityItemsProvider.overrideWith(
+          (ref) => Stream.value(const <FormattedActivityItem>[]),
+        ),
+      ]);
+      final h = await _toExit(tester);
+      expect(h.mode, V3LaunchMode.still);
+      final bell = find.ancestor(
+          of: find.byKey(V3Home.bellButtonKey),
+          matching: find.byType(V3LaunchHeaderFade));
+      expect(_opacityOf(tester, bell), 1);
+      expect(find.byKey(V3Home.bellDotKey), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(V3LaunchPage), findsNothing);
+      await tester.tap(find.byKey(V3Home.bellButtonKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(V3ActivityPage.pageKey), findsOneWidget);
     });
 
     for (final width in const [393.0, 320.0]) {

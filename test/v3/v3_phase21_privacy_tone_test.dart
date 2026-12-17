@@ -1,6 +1,7 @@
 // V3.21k item 5: Phase 21 tone, wording and logs (base 289bd87a, the
 // alpha.11 release; everything after it is Phase 21). The diff runs from the
-// base to the working tree; the next phase's first prompt pins its end.
+// base to the alpha.12 release (pinned by V3.21t; Phase 21b's strings are in
+// v3_phase21b_privacy_tone_test.dart).
 // (a) No string added in Phase 21 says "overdue", "kept" (no exception
 //     remains), "fixed costs", "went out", "came in", "The Nest", "Nest",
 //     "laptop" or "cove.app/pair"; no phone-number field is added; no new
@@ -18,6 +19,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = '289bd87a'; // release 3.1.0-alpha.11
+const _end = '9a4f75d7'; // release 3.1.0-alpha.12 (pinned in V3.21t)
 
 const _banned = <String>[
   'overdue',
@@ -69,6 +71,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -271,13 +274,14 @@ void main() {
 
     test('no file Phase 21 added logs anything', () {
       final r = Process.runSync('git', [
-        'diff', '--name-only', '--diff-filter=A', _base, '--', 'lib',
+        'diff', '--name-only', '--diff-filter=A', _base, _end, '--', 'lib',
       ]);
       final added = (r.stdout as String)
           .split('\n')
           .where((l) => l.endsWith('.dart') && !l.endsWith('.g.dart'));
       for (final p in added) {
-        expect(_logCalls(File(p).readAsStringSync()).toList(), isEmpty, reason: p);
+        final src = Process.runSync('git', ['show', '$_end:$p']).stdout as String;
+        expect(_logCalls(src).toList(), isEmpty, reason: p);
       }
     });
 
@@ -334,16 +338,6 @@ const _wording = <String, String>{
       'PROPOSED 9, NO-FRAME (V3.21h, a PDF heading)',
   'Put in by':
       'PROPOSED 9, NO-FRAME (V3.21h, a PDF column)',
-  'Current account':
-      'PROPOSED 4, NO-FRAME (V3.21q, the passbook top row for the Current '
-      'Type chip; the frames show Savings account and Salary account)',
-  'For the home':
-      'change log 53, frame "Edit account": the NOTE hint (V3.21r)',
-  'Joint, both of you':
-      'change log 09, prototype SCREENS.bank: a joint account\'s page line '
-      '(V3.21r)',
-  'Salary lands here':
-      'change log 09, prototype ACCTS: demo data in the V3.21r fixture only',
   'Choose a month':
       'PROPOSED 5, NO-FRAME (V3.21a, the month chooser\'s spoken hint)',
   'Delete this day’s mood':
@@ -388,34 +382,6 @@ const _wording = <String, String>{
       'Saba\'s decision 13 Dec 2026: Documents, not Papers (V3.21g; the earlier words with that one word changed)',
   'photos, documents and their files, mood entries with their photos and':
       'Saba\'s decision 13 Dec 2026: Documents, not Papers (V3.21g; the earlier words with that one word changed)',
-  'A document runs out':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Add a document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Add your first document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Delete this document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Delete this document?':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Document files on documents marked Just you':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Edit document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Every spend, bill, plan and document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Locked with your phone\'s lock. You pick who sees each document.':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Name the document first':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'New document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Save document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'You pick who sees each document':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'You pick who sees each document.':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
 };
 
 /// New literals that are not copy (keys, ids, file names, semantics ids).
@@ -427,5 +393,4 @@ const _notCopy = <String>{
   // V3.21l: the release's version label.
   '3.1.0-alpha.12',
   'Cove v3.1-alpha.12 (26) · Designed for Two',
-  'Document number', // V3.21s: the perf fixture's names, never on a real screen.
 };
