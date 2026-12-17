@@ -9,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/utils/isolate_ports.dart';
 import '../../core/theme/cove_tokens.dart';
 import '../../sync/db/app_database.dart';
 import '../../sync/key_management/home_key_store.dart';
@@ -1702,6 +1703,7 @@ class NotificationService {
   /// Acknowledges receipt immediately by sending `'received'` on `reply_port`
   /// before processing anything, then runs [handleIncomingMessage].
   void registerMainIsolatePort({String portName = mainIsolatePortName}) {
+    if (!CoveIsolatePorts.supported) return; // V3.21m: no ports on web.
     unregisterMainIsolatePort(portName: portName);
     final receivePort = ReceivePort();
     _mainIsolateReceivePort = receivePort;
@@ -1735,6 +1737,7 @@ class NotificationService {
 
   /// Unregisters the main-isolate [ReceivePort] from [IsolateNameServer].
   void unregisterMainIsolatePort({String? portName}) {
+    if (!CoveIsolatePorts.supported) return; // V3.21m: no ports on web.
     final targetName = portName ?? _registeredPortName ?? mainIsolatePortName;
     if (_mainIsolateReceivePort != null) {
       _mainIsolateReceivePort!.close();

@@ -4,6 +4,24 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.13] — unreleased
+
+### Changed
+- **Phase 21b (`V3.21m`): the web build opens (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **The web build shows Cove instead of a blank page**: the light splash (the Cove lockup on the light canvas, NO-FRAME), then the same first screen as a phone, "Sign in with Google". `/join` loads the same way.
+    - **The web build opens the v3 shell by default** (PROPOSED 6). The phones are unchanged: a phone release with no stored choice still starts on v2; Saba's and Ancy's phones reach v3 through the stored "Try the new Cove" choice.
+    - **If a service the web needs fails at startup**, the page shows "Something went wrong" with Try again (the existing calm error page, NO-FRAME) and the reason in the browser console, never a blank page.
+    - Phone screens, launch and goldens are unchanged.
+  - *Under the Hood*:
+    - **Cause:** `web/index.html` never loaded `sodium.js`, so `SodiumInit.init()` (sodium 4.0.4's JS loader) waited forever for `window.sodium.onload` and `main()` never reached `runApp`; the old index.html then removed its dark splash after 2 s over an empty page. With sodium fixed, two more web-only throws stopped the first frame: `IsolateNameServer` (`UnimplementedError`, in `notificationServiceProvider`) and `Isolate.current` (in `PendingDeleteService`).
+    - `web/sodium.js` (libsodium.js 0.8.2, from `dart run sodium:update_web --no-edit-index`) and its `<script async>` in `web/index.html`. New light splash (`#E8E8E8`, ink lockup from `cove-lockup.svg`), removed on `flutter-first-frame` only (the 2 s timer is gone); theme colour `#E8E8E8`.
+    - New `lib/core/utils/isolate_ports.dart` (`CoveIsolatePorts.supported`, false on web): `NotificationService` and `CoveWidgetTickService` register no main-isolate port on web; `PendingDeleteService.currentIsolateLooksBackground()` returns false on web.
+    - New `lib/v3/launch/web_startup.dart`: `webStartupTimeout` gives Firebase, Supabase and sodium 15 s each on web (the phone path and its log lines are unchanged) and `CoveStartupErrorApp` (Try again runs `main()` again). `main()` shows it on web when sodium fails.
+    - `V3ShellFlagNotifier.resolveDefault(isDebug:, isWeb:)` is `isDebug || isWeb`.
+    - `tool/web_smoke.sh` (with `tool/web_serve.py` and `tool/web_smoke.mjs`): builds web like `build.sh`, serves it with the index.html rule, loads `/` and `/join` in headless Chrome over the DevTools protocol (Node's built-in WebSocket, nothing installed) and fails on a console error or no "Sign in with Google" within 20 s.
+    - Tests: new `test/v3/v3_web_startup_test.dart` (flag default on web and off in the phone release, each web guard, the startup timeout, the error page and Try again at 320 with 200% text, the splash rules in index.html). Notes: [`WEB_BUILD.md`](./WEB_BUILD.md).
+
 ## [3.1.0-alpha.12] — 2026-12-14
 
 ### Release Summary — Cove 3.1.0-alpha.12 (`3.1.0-alpha.12+26`, display `v3.1-alpha.12`)

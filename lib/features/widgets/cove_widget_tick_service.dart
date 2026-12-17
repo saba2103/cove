@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/utils/isolate_ports.dart';
 import '../../v3/home/home_photo_store.dart';
 import '../../core/utils/uuid_generator.dart';
 import '../../sync/crypto/sodium_crypto_service.dart';
@@ -279,6 +280,7 @@ class CoveWidgetTickService {
   /// Registers the main isolate's receive port in [IsolateNameServer] so
   /// background widget tick callbacks can forward intents when the app is alive.
   void registerMainIsolatePort() {
+    if (!CoveIsolatePorts.supported) return; // V3.21m: no ports on web.
     if (_mainIsolateReceivePort != null) {
       IsolateNameServer.removePortNameMapping(mainIsolatePortName);
       IsolateNameServer.registerPortWithName(
@@ -334,6 +336,7 @@ class CoveWidgetTickService {
 
   /// Unregisters the main isolate port from [IsolateNameServer].
   void unregisterMainIsolatePort() {
+    if (!CoveIsolatePorts.supported) return; // V3.21m: no ports on web.
     IsolateNameServer.removePortNameMapping(mainIsolatePortName);
     _mainIsolatePortSubscription?.cancel();
     _mainIsolatePortSubscription = null;

@@ -5,6 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Persisted feature flag for the Cove v3 shell ("Try the new Cove", `V3.1a`).
 ///
 /// - **Release builds**: defaults to `false` (`off`) until enabled on Profile.
+///   The phones reach v3 through the stored preference (`cove_v3_shell`,
+///   switched on in alpha.1 with "Try the new Cove").
+/// - **Web builds** (V3.21m): default to `true`; the v3 shell is the web app.
+///   A stored preference still wins.
 /// - **Debug builds**: defaults to `true` (`on`) at app startup (`main()` sets
 ///   [useRuntimeBuildDefault] to `true` and preloads [cachedInitialValue] from
 ///   [SharedPreferences] before `runApp`).
@@ -23,8 +27,9 @@ class V3ShellFlagNotifier extends Notifier<bool> {
   static bool useRuntimeBuildDefault = false;
 
   /// Build-mode default when no persisted preference exists:
-  /// `false` in release/profile builds, `true` in debug builds.
-  static bool resolveDefault({bool isDebug = kDebugMode}) => isDebug;
+  /// `false` in phone release/profile builds, `true` in debug and web builds.
+  static bool resolveDefault({bool isDebug = kDebugMode, bool isWeb = kIsWeb}) =>
+      isDebug || isWeb;
 
   /// Resets static state between unit tests.
   @visibleForTesting

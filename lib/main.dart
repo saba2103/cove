@@ -41,6 +41,7 @@ import 'features/widgets/cove_widget_tick_service.dart';
 import 'firebase_options.dart';
 import 'v3/launch/v3_launch.dart';
 import 'v3/launch/v3_launch_handoff.dart';
+import 'v3/launch/web_startup.dart';
 import 'sync/db/app_database.dart';
 import 'sync/key_management/pairing_crypto.dart';
 import 'sync/pending_delete_service.dart';
@@ -111,21 +112,35 @@ Future<void> main() async {
   ]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
+  // V3.21m: on web no service may hang startup (webStartupTimeout); the
+  // phone path is unchanged.
   try {
-    await Firebase.initializeApp(
+    await webStartupTimeout(Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
-    );
+    ));
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   } catch (e) {
     debugPrint('Firebase initialization failed: $e');
   }
 
-  await _ensureSupabaseInitialized();
-
   try {
-    await PairingCrypto.ensureInitialized();
+    await webStartupTimeout(_ensureSupabaseInitialized());
+  } catch (_) {
+    // No Supabase: the client provider stays null and the app works offline.
+  }
+
+  Object? sodiumError;
+  try {
+    await webStartupTimeout(PairingCrypto.ensureInitialized());
   } catch (e) {
     debugPrint('Sodium initialization failed: $e');
+    sodiumError = e;
+  }
+  // V3.21m: the web cannot sign in or sync without sodium.js; it shows the
+  // error page (Try again starts over) instead of a blank page.
+  if (kIsWeb && sodiumError != null) {
+    runApp(const CoveStartupErrorApp(onRetry: main));
+    return;
   }
 
   try {

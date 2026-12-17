@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/utils/isolate_ports.dart';
 import '../features/calendar/calendar_controller.dart';
 import '../features/expenses/expense_controller.dart';
 import '../features/habits/habit_controller.dart';
@@ -305,17 +306,21 @@ class PendingDeleteService {
     this.isBackgroundIsolate = false,
   }) : _prefsOverride = sharedPreferences;
 
-  bool get _effectiveIsBackgroundIsolate {
-    if (isBackgroundIsolate || _processMarkedBackgroundIsolate) {
-      return true;
-    }
+  bool get _effectiveIsBackgroundIsolate =>
+      isBackgroundIsolate ||
+      _processMarkedBackgroundIsolate ||
+      currentIsolateLooksBackground();
+
+  /// Whether this isolate's name marks it as a push, widget or WorkManager
+  /// isolate.
+  @visibleForTesting
+  static bool currentIsolateLooksBackground() {
+    // V3.21m: the browser has one isolate and no `Isolate.current`.
+    if (!CoveIsolatePorts.supported) return false;
     final debugName = Isolate.current.debugName?.toLowerCase() ?? '';
-    if (debugName.contains('background') ||
+    return debugName.contains('background') ||
         debugName.contains('workmanager') ||
-        debugName.contains('fcm')) {
-      return true;
-    }
-    return false;
+        debugName.contains('fcm');
   }
 
   Future<SharedPreferences> _prefs() async =>
