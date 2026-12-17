@@ -548,8 +548,12 @@ class _V3AccountsAndCardsPageState
               container: true,
               explicitChildNodes: true,
               child: _V3AccountsKeepInHeroBlock(
+                // V3.21r: in a person's view a joint account counts half.
                 amount:
-                    V3AccountPageHelpers.keepForAutoDebitsPaise(activeBanks) /
+                    V3AccountPageHelpers.keepForViewPaise(
+                      activeBanks,
+                      viewer: together ? null : view == V3View.viewer,
+                    ) /
                     100,
                 monthName: debitBanks.first.bankAutoDebits!.monthName,
                 subline: V3AccountPageHelpers.formatAccountsHeroNote(
@@ -595,8 +599,13 @@ class _V3AccountsAndCardsPageState
                   type: passbookAccountType(
                     salaryGoesIn: salaryInto.contains(entry.id),
                     storedType: entry.account.accountType,
+                    joint: entry.isJoint && hasPartner,
                   ),
-                  holders: [ownerOf(entry)],
+                  // V3.21r (change 09): a joint account has both photos and
+                  // "Saba and Ancy" under NAME.
+                  holders: entry.isJoint && hasPartner
+                      ? [header.viewer, header.partner!]
+                      : [ownerOf(entry)],
                   onTap: () => _handleOpenEntry(itemContext, entry),
                 ),
               );

@@ -356,6 +356,13 @@ class V3AccountSheet extends ConsumerStatefulWidget {
   static ValueKey<String> whoseChipKey(V3AccountWhose whose) =>
       ValueKey<String>('v3_account_whose_${whose.name}');
 
+  /// V3.21r: a bank account's TYPE chip (Savings, Salary, Current).
+  static ValueKey<String> typeChipKey(AccountType type) =>
+      ValueKey<String>('v3_account_type_${type.wireValue}');
+  static const ValueKey<String> noteInputKey = ValueKey<String>(
+    'v3_account_note_input',
+  );
+
   final AccountKind initialKind;
   final V3AddAccountDraft? initialDraft;
   final LocalAccount? existingAccount;
@@ -415,6 +422,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
   late int _statementDay;
   int? _dueDay;
   late int _topUpDay;
+  AccountType? _accountType;
 
   bool _nicknameTouched = false;
   bool _last4Touched = false;
@@ -423,6 +431,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
 
   late final TextEditingController _nicknameController;
   late final TextEditingController _last4Controller;
+  late final TextEditingController _noteController;
+  late final FocusNode _noteFocusNode;
   late final FocusNode _nicknameFocusNode;
   late final FocusNode _last4FocusNode;
 
@@ -433,12 +443,16 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
   late int _initialStatementDaySnap;
   int? _initialDueDaySnap;
   late int _initialTopUpDaySnap;
+  AccountType? _initialAccountTypeSnap;
+  late String _initialNoteSnap;
 
   @override
   void initState() {
     super.initState();
     _nicknameController = TextEditingController();
     _last4Controller = TextEditingController();
+    _noteController = TextEditingController();
+    _noteFocusNode = FocusNode();
     _applyInitialState();
     _nicknameFocusNode = FocusNode()
       ..addListener(() {
@@ -483,7 +497,11 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           (ownerTrimmed == household.partnerUserId ||
               (ownerTrimmed != household.viewerUserId &&
                   ownerTrimmed != 'local_user'));
-      _whose = isPartner ? V3AccountWhose.partner : V3AccountWhose.you;
+      _whose = household.hasPartner && existing.isJoint == true
+          ? V3AccountWhose.joint
+          : (isPartner ? V3AccountWhose.partner : V3AccountWhose.you);
+      _accountType = AccountType.tryFromWire(existing.accountType);
+      _noteController.text = existing.accountNote ?? '';
       _statementDay = (existing.statementDay ?? kDefaultNewCardStatementDay)
           .clamp(0, 31);
       _dueDay = existing.dueDay;
@@ -499,6 +517,9 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
       _topUpDay = (draft?.topUpDay ?? kDefaultBankTopUpDay).clamp(1, 31);
       _nicknameController.text = draft?.nickname ?? '';
       _last4Controller.text = draft?.last4 ?? '';
+      // The Add account frame picks Savings to start with.
+      _accountType = draft?.accountType ?? AccountType.savings;
+      _noteController.text = '';
     }
 
     _nicknameTouched = false;
@@ -511,19 +532,29 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
     _initialStatementDaySnap = _statementDay;
     _initialDueDaySnap = _dueDay;
     _initialTopUpDaySnap = _topUpDay;
+    _initialAccountTypeSnap = _accountType;
+    _initialNoteSnap = _noteController.text.trim();
   }
 
   @override
   void dispose() {
     _nicknameController.dispose();
     _last4Controller.dispose();
+    _noteController.dispose();
+    _noteFocusNode.dispose();
     _nicknameFocusNode.dispose();
     _last4FocusNode.dispose();
     super.dispose();
   }
 
-  V3AccountWhose _effectiveWhose(bool hasPartner) =>
-      hasPartner ? _whose : V3AccountWhose.you;
+  V3AccountWhose _effectiveWhose(bool hasPartner) {
+    if (!hasPartner) return V3AccountWhose.you;
+    // Cards are never joint (no frame draws it).
+    if (_kind == AccountKind.card && _whose == V3AccountWhose.joint) {
+      return V3AccountWhose.you;
+    }
+    return _whose;
+  }
 
   bool _computeHasUnsavedInput(bool hasPartner) {
     if (_nicknameController.text.trim() != _initialNicknameSnap) return true;
@@ -533,6 +564,10 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
     if (_statementDay != _initialStatementDaySnap) return true;
     if (_dueDay != _initialDueDaySnap) return true;
     if (_topUpDay != _initialTopUpDaySnap) return true;
+    if (_kind == AccountKind.bank) {
+      if (_accountType != _initialAccountTypeSnap) return true;
+      if (_noteController.text.trim() != _initialNoteSnap) return true;
+    }
     return false;
   }
 
@@ -626,6 +661,7 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
   Future<void> _handleSave({
     required AccountFormValidation validation,
     required String ownerUserId,
+    required bool isJoint,
     required DateTime now,
   }) async {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -649,6 +685,14 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           dueDay: _kind == AccountKind.card ? _dueDay : null,
           clearDueDay: _kind == AccountKind.card && _dueDay == null,
           topUpDay: _kind == AccountKind.bank ? _topUpDay : null,
+          // V3.21r: Type, Note and Joint are a bank account's only.
+          accountType: _kind == AccountKind.bank ? _accountType : null,
+          accountNote: _kind == AccountKind.bank ? _noteController.text : null,
+          // Untouched (never joint) stays null rather than false.
+          isJoint:
+              _kind == AccountKind.bank && (isJoint || existing.isJoint == true)
+              ? isJoint
+              : null,
           nowOverride: now,
         );
         if (!mounted) return;
@@ -672,6 +716,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           topUpDay: _kind == AccountKind.bank
               ? _topUpDay
               : kDefaultBankTopUpDay,
+          accountType: _kind == AccountKind.bank ? _accountType : null,
+          isJoint: _kind == AccountKind.bank && isJoint ? true : null,
           nowOverride: now,
         );
         if (!mounted) return;
@@ -921,9 +967,15 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
             (_last4Touched && !_last4FocusNode.hasFocus));
 
     final effectiveWhose = _effectiveWhose(household.hasPartner);
+    final isJoint = effectiveWhose == V3AccountWhose.joint;
+    // A joint account keeps one owner for reminders (V3.21q): the one it
+    // already has, or the person adding it.
+    final existingOwner = widget.existingAccount?.ownerUserId.trim() ?? '';
     final ownerUserId = effectiveWhose == V3AccountWhose.partner
         ? household.partnerUserId
-        : household.viewerUserId;
+        : (isJoint && existingOwner.isNotEmpty
+              ? existingOwner
+              : household.viewerUserId);
 
     final hasUnsavedInput = _computeHasUnsavedInput(household.hasPartner);
     final isCard = _kind == AccountKind.card;
@@ -959,8 +1011,12 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
 
     final embedded = widget.form;
     final canSave = !_busy && validation.isValid;
-    void save() =>
-        _handleSave(validation: validation, ownerUserId: ownerUserId, now: now);
+    void save() => _handleSave(
+      validation: validation,
+      ownerUserId: ownerUserId,
+      isJoint: isJoint,
+      now: now,
+    );
     if (embedded != null) {
       embedded.isChanged = () => hasUnsavedInput;
       embedded.setSave(canSave ? save : null);
@@ -1047,6 +1103,42 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
             ),
           ),
         ],
+        // V3.21r (1133:* "Add an account" / "Edit account"): a bank
+        // account's TYPE chips under LAST 4, then in Edit its NOTE.
+        if (!isCard) ...[
+          const SizedBox(height: V3Space.cardPadding),
+          Text(
+            'TYPE',
+            style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
+          ),
+          const SizedBox(height: V3Space.xs),
+          Wrap(
+            spacing: V3Space.sm,
+            runSpacing: V3Space.xs,
+            children: [
+              for (final type in AccountType.values)
+                V3Chip(
+                  key: V3AccountSheet.typeChipKey(type),
+                  label: accountTypeChipLabel(type),
+                  selected: _accountType == type,
+                  onSelected: (_) => setState(() => _accountType = type),
+                ),
+            ],
+          ),
+          if (widget.isEdit) ...[
+            const SizedBox(height: V3Space.cardPadding),
+            V3IncomeUnderlineTextField(
+              fieldKey: V3AccountSheet.noteInputKey,
+              capsLabel: 'NOTE',
+              semanticLabel: 'Note',
+              hintText: 'For the home',
+              controller: _noteController,
+              focusNode: _noteFocusNode,
+              maxLength: kAccountNoteMax,
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ],
         const SizedBox(height: V3Space.gridGap),
 
         // 3. Kind-specific schedule rows (`Statement day` + optional `Payment due day`
@@ -1101,26 +1193,34 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
           style: V3Text.widgetCaps.copyWith(color: V3Colors.graphite),
         ),
         const SizedBox(height: V3Space.xs),
-        Wrap(
-          spacing: V3Space.sm,
-          runSpacing: 0.0,
-          children: [
-            V3Chip(
-              key: V3AccountSheet.whoseChipKey(V3AccountWhose.you),
-              label: 'You',
-              selected: effectiveWhose == V3AccountWhose.you,
-              onSelected: (_) => setState(() => _whose = V3AccountWhose.you),
-            ),
-            if (household.hasPartner)
+        if (isCard)
+          Wrap(
+            spacing: V3Space.sm,
+            runSpacing: 0.0,
+            children: [
               V3Chip(
-                key: V3AccountSheet.whoseChipKey(V3AccountWhose.partner),
-                label: household.partnerName,
-                selected: effectiveWhose == V3AccountWhose.partner,
-                onSelected: (_) =>
-                    setState(() => _whose = V3AccountWhose.partner),
+                key: V3AccountSheet.whoseChipKey(V3AccountWhose.you),
+                label: 'You',
+                selected: effectiveWhose == V3AccountWhose.you,
+                onSelected: (_) => setState(() => _whose = V3AccountWhose.you),
               ),
-          ],
-        ),
+              if (household.hasPartner)
+                V3Chip(
+                  key: V3AccountSheet.whoseChipKey(V3AccountWhose.partner),
+                  label: household.partnerName,
+                  selected: effectiveWhose == V3AccountWhose.partner,
+                  onSelected: (_) =>
+                      setState(() => _whose = V3AccountWhose.partner),
+                ),
+            ],
+          )
+        else
+          _BankWhoseChips(
+            selected: effectiveWhose,
+            hasPartner: household.hasPartner,
+            partnerName: household.partnerName,
+            onSelected: (whose) => setState(() => _whose = whose),
+          ),
         const SizedBox(height: V3Space.md),
 
         // 5. Primary CTA + Edit stop-tracking / delete actions (inside
@@ -1179,6 +1279,63 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
         }
       },
       child: column,
+    );
+  }
+}
+
+/// V3.21r (1133:* "Add an account" / "Edit account"): a bank account's
+/// WHOSE chips, each with its photo: You, the partner and **Joint** (both
+/// photos), the way Add spend draws Both. With no partner only You shows,
+/// as before (Joint needs two of you).
+class _BankWhoseChips extends ConsumerWidget {
+  final V3AccountWhose selected;
+  final bool hasPartner;
+  final String partnerName;
+  final ValueChanged<V3AccountWhose> onSelected;
+
+  const _BankWhoseChips({
+    required this.selected,
+    required this.hasPartner,
+    required this.partnerName,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final header = ref.watch(v3HomeHeaderProvider);
+    final viewer = header.viewer;
+    final partner = header.partner ?? V3AvatarPerson(name: partnerName);
+    Widget chip(
+      V3AccountWhose whose,
+      String label,
+      List<V3AvatarPerson> people,
+    ) {
+      final on = selected == whose;
+      return V3Chip(
+        key: V3AccountSheet.whoseChipKey(whose),
+        label: label,
+        hasLeadingAvatar: true,
+        selected: on,
+        onSelected: (_) => onSelected(whose),
+        leading: V3AvatarStack(
+          people: people,
+          size: V3AvatarSize.s24,
+          overlap: V3Space.sm,
+          ringColor: on ? V3Colors.paper : V3Colors.bg,
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: V3Space.sm,
+      runSpacing: V3Space.xs,
+      children: [
+        chip(V3AccountWhose.you, 'You', [viewer]),
+        if (hasPartner) ...[
+          chip(V3AccountWhose.partner, partnerName, [partner]),
+          chip(V3AccountWhose.joint, 'Joint', [viewer, partner]),
+        ],
+      ],
     );
   }
 }

@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21r`): account Type, Note and Joint owner on the screens (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **Add an account** asks for the **Type** (Savings, Salary or Current; Savings to start, as the frame draws it) under LAST 4, and WHOSE has a third choice, **Joint**, with both photos. **Edit account** has the Type, a **Note** (optional, hint "For the home", up to 40 characters) and the same Whose. Cards ask for none of them.
+    - **The account's page** says "Joint, both of you" in place of "Yours", adds the Type when no income lands there ("Yours · Current") and ends with the Note ("Joint, both of you · Savings · For the home"). **The passbook** shows the stored Type, "JOINT SAVINGS ACCOUNT" for a joint one, both photos and "Saba and Ancy" under NAME.
+    - **A joint account shows in Together, Saba's and Ancy's views**, and in a person's view its keep-for-auto-debits counts half (Phase 15's "their half"); Together's "Yours · Ancy's" line splits it the same way. The account's own page still counts the whole account. Accounts without a Joint owner count exactly as before.
+    - With no partner yet, Whose offers only You (no Joint). Accounts with none of the new fields look exactly as before.
+  - *Under the Hood*:
+    - `V3AccountSheet` (`v3_account_sheets.dart`): `_accountType`, a Note controller (`kAccountNoteMax` = 40, the To-do list name limit), `V3AccountWhose.joint` and `_BankWhoseChips` (You / partner / Joint with `V3AvatarStack`, as Add spend draws Both); saving passes `accountType`, `accountNote`, `isJoint` (left null when an account was never joint). A joint account keeps its owner (or the person adding it) for reminders. New keys `typeChipKey`, `noteInputKey`; `V3AddAccountDraft.accountType`.
+    - `V3AccountListEntry.isJoint`; `accountsInView` keeps joint accounts in both views; `V3AccountPageHelpers.keepForViewPaise` / `jointSharePaise` (an odd paisa goes to the viewer) drive the hero and the Together line; `bankPageSubtitleWithFields` builds the page line; `passbookAccountType(joint:)`.
+    - Fixture `V3AccountFixtures.passbooksWithFields()` (the prototype's demo accounts). Tests: new `test/v3/v3_21r_account_fields_screens_test.dart` (21) and goldens `test/golden/v3_21r_account_fields_golden_test.dart` (Add, Edit and the account page, empty and filled, 393 and 320; Accounts with a joint passbook). Re-recorded only the bank Add/Edit sheet goldens the new rows move (`v3_16g_add_account`, `v3_16g_edit_account`, `v3_14e_edit_account`, `v3_accounts_add_bank_sheet`); every card and page golden is unchanged.
+
 - **Phase 21b (`V3.21q`): account Type, Note and Joint owner, the data (schema v25) (`Dec 17, 2026`)**:
   - *Outcome*:
     - **Cove can now keep an account's Type (Savings, Salary or Current), its Note ("For the home") and whether it is Joint** (decision of 14 Dec). Nothing on screen changes yet; V3.21r adds them to Add account, Edit account and the account's page.

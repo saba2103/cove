@@ -2,6 +2,7 @@ import '../../sync/db/app_database.dart';
 import '../income/income_data.dart';
 import 'account_maths.dart';
 import 'account_providers.dart';
+import 'account_sheet_helpers.dart';
 
 /// Pure copy & layout helpers for the Cove v3 Accounts and cards pages (`V3.5e`:
 /// `486:33983`, `486:34073`, `486:34200`, `486:36226`).
@@ -48,6 +49,34 @@ abstract final class V3AccountPageHelpers {
             sum + (e.isStopped ? 0 : e.bankAutoDebits?.keepInHerePaise ?? 0),
       );
 
+  /// One person's part of a joint account's keep-in-here (`V3.21r`, Phase
+  /// 15's "their half"): half each; an odd paisa goes to the viewer so the
+  /// two parts add up to the whole.
+  static int jointSharePaise(int paise, {required bool viewer}) =>
+      viewer ? paise - paise ~/ 2 : paise ~/ 2;
+
+  /// What one person keeps for auto-debits (`V3.21r`): their own accounts in
+  /// full and half of each joint one. [viewer] null is Together: every
+  /// account in full (as before). Accounts without a Joint owner count as
+  /// they always have.
+  static int keepForViewPaise(
+    Iterable<V3AccountListEntry> banks, {
+    bool? viewer,
+  }) {
+    if (viewer == null) return keepForAutoDebitsPaise(banks);
+    var sum = 0;
+    for (final e in banks) {
+      if (e.isStopped) continue;
+      final keep = e.bankAutoDebits?.keepInHerePaise ?? 0;
+      if (e.isJoint) {
+        sum += jointSharePaise(keep, viewer: viewer);
+      } else if (e.isPartnerOwned != viewer) {
+        sum += keep;
+      }
+    }
+    return sum;
+  }
+
   /// The banks with auto-debits this month, in list order.
   static List<V3AccountListEntry> autoDebitBanks(
     Iterable<V3AccountListEntry> banks,
@@ -70,12 +99,9 @@ abstract final class V3AccountPageHelpers {
     required String partnerName,
   }) {
     if (together) {
-      final mine = keepForAutoDebitsPaise(
-        banks.where((e) => !e.isPartnerOwned),
-      );
-      final theirs = keepForAutoDebitsPaise(
-        banks.where((e) => e.isPartnerOwned),
-      );
+      // V3.21r: a joint account counts half for each of you.
+      final mine = keepForViewPaise(banks, viewer: true);
+      final theirs = keepForViewPaise(banks, viewer: false);
       return 'Yours ${formatAccountRupees(mine / 100)} · '
           "$partnerName's ${formatAccountRupees(theirs / 100)}";
     }
@@ -280,6 +306,33 @@ abstract final class V3AccountPageHelpers {
     final datePart =
         '${item.localDate.day} ${shortAccountMonthName(item.localDate.month)}';
     return '${item.cleanCategory} · $datePart · $payerLabel';
+  }
+
+  /// The bank account page's sub-line with the schema v25 fields (`V3.21r`,
+  /// prototype `wave2.js` `SCREENS.bank`: "Joint, both of you · Joint
+  /// savings · For the home"):
+  /// - [base] is the line as before ("Yours · salary lands here on the 1st"
+  ///   or "Yours · Savings"); with no income going in, a stored Type names
+  ///   the type ("Yours · Current");
+  /// - a joint account reads "Joint, both of you" in place of the owner;
+  /// - a Note is added at the end.
+  /// An account with none of them reads exactly as before.
+  static String bankPageSubtitleWithFields({
+    String? incomeSubtitle,
+    required String ownerWord,
+    String? storedType,
+    bool joint = false,
+    String? note,
+  }) {
+    final type = AccountType.tryFromWire(storedType);
+    // NO-FRAME: "Yours · Current" / "Yours · Salary" (PROPOSED 4, V3.21r):
+    // the prototype's "<whose> · <type>" with the stored Type.
+    final typeWord = type == null ? 'Savings' : accountTypeChipLabel(type);
+    final parts = (incomeSubtitle ?? '$ownerWord · $typeWord').split(' · ');
+    if (joint) parts[0] = 'Joint, both of you';
+    final cleanNote = note?.trim() ?? '';
+    if (cleanNote.isNotEmpty) parts.add(cleanNote);
+    return parts.join(' · ');
   }
 
   /// Formats the header subtitle on a bank account page (`486:34208` & `V3.5e`

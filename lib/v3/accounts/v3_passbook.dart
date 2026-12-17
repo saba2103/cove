@@ -15,12 +15,21 @@ import 'account_label_format.dart';
 /// v25, `V3.21q`) when it has one; otherwise worked out as since V3.16g
 /// (PROPOSED, as Pays from reads it): an account a salary goes into is a
 /// salary account and the rest savings accounts.
+///
+/// V3.21r (change 09): a joint account reads "Joint savings account" (caps
+/// on the passbook: "JOINT SAVINGS ACCOUNT").
 String passbookAccountType({
   required bool salaryGoesIn,
   String? storedType,
-}) =>
-    AccountType.tryFromWire(storedType)?.passbookLabel ??
-    (salaryGoesIn ? 'Salary account' : 'Savings account');
+  bool joint = false,
+}) {
+  final type =
+      AccountType.tryFromWire(storedType)?.passbookLabel ??
+      (salaryGoesIn ? 'Salary account' : 'Savings account');
+  // NO-FRAME: "Joint salary account" / "Joint current account" (PROPOSED
+  // 4, V3.21r): change 09 shows only "JOINT SAVINGS ACCOUNT".
+  return joint ? 'Joint ${type.toLowerCase()}' : type;
+}
 
 /// One account as the first page of its passbook: details only, no
 /// transactions. `paper`, a 1dp `line` outline, radius 6, a stitched binding

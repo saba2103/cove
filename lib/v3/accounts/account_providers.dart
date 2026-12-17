@@ -171,6 +171,9 @@ class V3AccountListEntry {
   bool get isBank => kind == AccountKind.bank;
   bool get isCard => kind == AccountKind.card;
   bool get isStopped => account.closedAt != null;
+
+  /// V3.21r: a bank account held by both of you (`is_joint`, schema v25).
+  bool get isJoint => isBank && account.isJoint == true;
   bool get isStatementIn => statementInStatus?.isIn ?? false;
 
   @override
@@ -542,7 +545,8 @@ V3AccountsOverview accountsInView(
   V3AccountsOverview overview, {
   required bool viewer,
 }) {
-  bool keep(V3AccountListEntry e) => e.isPartnerOwned != viewer;
+  // V3.21r (change 09): a joint account shows in both people's views.
+  bool keep(V3AccountListEntry e) => e.isJoint || e.isPartnerOwned != viewer;
   final cards = overview.activeCardEntries.where(keep).toList();
   return V3AccountsOverview(
     allEntries: overview.allEntries.where(keep).toList(),

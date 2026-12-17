@@ -375,6 +375,44 @@ abstract final class V3AccountFixtures {
     );
   }
 
+  /// V3.21r: [passbooks] with the schema v25 fields set as the prototype's
+  /// demo accounts (`wave2.js` `ACCTS`): HDFC ··7781 Savings "Salary lands
+  /// here", ICICI ··2290 Salary, SBI ··4410 none, Kotak ··6015 **joint**
+  /// Savings "For the home".
+  static V3AccountFixture passbooksWithFields() {
+    final full = passbooks();
+    final accounts = <LocalAccount>[
+      for (final a in full.accounts)
+        switch (a.id) {
+          V3AccountFixture.bank7781Id => a.copyWith(
+            accountType: const Value<String?>('savings'),
+            accountNote: const Value<String?>('Salary lands here'),
+          ),
+          V3AccountFixture.bank2290Id => a.copyWith(
+            accountType: const Value<String?>('salary'),
+          ),
+          'acc_bank_6015' => a.copyWith(
+            accountType: const Value<String?>('savings'),
+            accountNote: const Value<String?>('For the home'),
+            isJoint: const Value<bool?>(true),
+          ),
+          _ => a,
+        },
+    ];
+    return V3AccountFixture(
+      scenario: V3AccountScenario.today,
+      base: full.base,
+      accounts: accounts,
+      statementChecks: full.statementChecks,
+      expenses: full.expenses,
+      subscriptions: full.subscriptions,
+      payments: full.payments,
+      incomes: full.incomes,
+      incomeAmounts: full.incomeAmounts,
+      incomeReceipts: full.incomeReceipts,
+    );
+  }
+
   /// 9. **Card with no spends yet (`"Nothing yet"`)** (`V3.5a` item 6): single
   /// card (`IndusInd ··6631`, `statementDay: 20`, `dueDay: 9`) with zero linked
   /// spends and zero linked EMIs in its current `21 Oct .. 20 Nov` cycle

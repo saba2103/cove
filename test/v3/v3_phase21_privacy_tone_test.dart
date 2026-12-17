@@ -337,6 +337,13 @@ const _wording = <String, String>{
   'Current account':
       'PROPOSED 4, NO-FRAME (V3.21q, the passbook top row for the Current '
       'Type chip; the frames show Savings account and Salary account)',
+  'For the home':
+      'change log 53, frame "Edit account": the NOTE hint (V3.21r)',
+  'Joint, both of you':
+      'change log 09, prototype SCREENS.bank: a joint account\'s page line '
+      '(V3.21r)',
+  'Salary lands here':
+      'change log 09, prototype ACCTS: demo data in the V3.21r fixture only',
   'Choose a month':
       'PROPOSED 5, NO-FRAME (V3.21a, the month chooser\'s spoken hint)',
   'Delete this day’s mood':

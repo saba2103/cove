@@ -15,6 +15,7 @@ import '../bills/v3_bill_item_sheet.dart';
 import '../commitments/commitment_backfill.dart';
 import '../commitments/commitment_providers.dart';
 import '../home/home_headline.dart';
+import '../home/v3_home_data.dart';
 import '../income/income_data.dart';
 import '../loans/v3_loan_view.dart';
 import '../savings/v3_saving_detail_sheet.dart';
@@ -263,12 +264,20 @@ class _V3BankAccountViewState extends ConsumerState<V3BankAccountView> {
 
     // V3.19e: the page carries the type. With no salary or income going in
     // it reads "Yours · Savings" (PROPOSED, Pays from's Salary/Savings rule).
-    final subtitle =
-        V3AccountPageHelpers.formatBankPageIncomeSubtitle(
-          entry: resolvedEntry,
-          allActiveIncomes: activeIncomes,
-        ) ??
-        '${resolvedEntry.ownerBadgeLabel == 'You' ? 'Yours' : resolvedEntry.ownerBadgeLabel} · Savings';
+    // V3.21r: the stored Type, Joint and Note join the line.
+    final hasPartner = ref.watch(v3HomeHeaderProvider).partner != null;
+    final subtitle = V3AccountPageHelpers.bankPageSubtitleWithFields(
+      incomeSubtitle: V3AccountPageHelpers.formatBankPageIncomeSubtitle(
+        entry: resolvedEntry,
+        allActiveIncomes: activeIncomes,
+      ),
+      ownerWord: resolvedEntry.ownerBadgeLabel == 'You'
+          ? 'Yours'
+          : resolvedEntry.ownerBadgeLabel,
+      storedType: account.accountType,
+      joint: hasPartner && account.isJoint == true,
+      note: account.accountNote,
+    );
     final autoDebits = resolvedSummary.autoDebits;
 
     // V3.16g (692:32876): a stopped account is read only. Its page keeps

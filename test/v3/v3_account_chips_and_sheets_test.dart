@@ -619,7 +619,11 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('25th of every month'), findsOneWidget);
 
-            // Pick Whose -> Ancy:
+            // Pick Whose -> Ancy (V3.21r: TYPE makes the sheet taller):
+            await tester.ensureVisible(
+              find.byKey(V3AccountSheet.whoseChipKey(V3AccountWhose.partner)),
+            );
+            await tester.pumpAndSettle();
             await tester.tap(
               find.byKey(V3AccountSheet.whoseChipKey(V3AccountWhose.partner)),
             );

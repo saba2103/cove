@@ -207,3 +207,10 @@ All rupee arithmetic runs in integer paise (`moneyAmountInPaise` / `paiseToRupee
 - **Sync rule:** a payload without a key keeps what the row has (an alpha.12 phone never wipes a field); a key sent as null clears it; a type this build does not know keeps the stored one; unknown keys are ignored.
 - **Passbook:** the stored Type, else the worked-out one (salary goes in, else savings). Pays from still reads the worked-out kind (V3.21r decides).
 - **Privacy:** the Note and Joint owner are shared with the partner like the rest of the account and never appear in a log, analytics event, notification or crash report (`test/v3/v3_log_privacy_test.dart`, `test/v3/v3_21q_account_fields_test.dart`).
+
+## 12. Type, Note and Joint owner: the screens (`V3.21r`)
+- **Where they are asked.** Add an account: TYPE chips under LAST 4 (Savings picked to start), WHOSE You / <partner> / **Joint** (both photos). Edit account: TYPE chips, NOTE (hint "For the home", optional, 40 characters), the same WHOSE. Cards: none. With no partner, Whose is You only (no Joint), as before. Edit's TYPE is chips, not the frame's text field: the Type is one of three (deliberate difference).
+- **Where they show.** The passbook: the stored Type, "Joint …" before it for a joint account, both photos, "<you> and <partner>" under NAME. The account's page line: "Joint, both of you" in place of the owner; the stored Type when no income lands there; the Note at the end. The card page and the list's card faces never show them.
+- **What a joint account counts for whom.** It shows in all three views. In a person's view its keep-for-auto-debits counts half; Together counts it whole and its "Yours · <partner>'s" line splits it half each (an odd paisa to the viewer). The account's own page counts the whole account. Accounts without a Joint owner count as before.
+- **Pays from** still reads the worked-out kind (salary goes in, else savings); not changed here.
+

@@ -11,7 +11,25 @@ const int kDefaultNewCardStatementDay = 12;
 enum V3AccountWhose {
   you,
   partner,
+
+  /// A bank account held by both of you (`V3.21r`, the WHOSE "Joint" chip of
+  /// Add and Edit account; stored as `is_joint`). Cards are never joint.
+  joint,
 }
+
+/// The Note's length limit in Edit account (`V3.21r`): the nearest existing
+/// limited text field of the same kind (`kTodoListNameMax`, a To-do list
+/// name, 40). The frames' notes ("For the home", "Salary lands here") are
+/// short.
+const int kAccountNoteMax = 40;
+
+/// The Type chips of Add and Edit account (`V3.21r`, frames 1133:* "Add an
+/// account" / "Edit account"): Savings, Salary, Current.
+String accountTypeChipLabel(AccountType type) => switch (type) {
+  AccountType.savings => 'Savings',
+  AccountType.salary => 'Salary',
+  AccountType.current => 'Current',
+};
 
 /// Optional pre-populated draft for `V3AccountSheet` in Add mode (used by golden
 /// fixtures and deterministic widget tests; `openAddAccount` leaves [nickname]
@@ -26,10 +44,14 @@ class V3AddAccountDraft {
   final int? dueDay;
   final int topUpDay;
 
+  /// A bank account's Type chip; null picks Savings, as the frame does.
+  final AccountType? accountType;
+
   const V3AddAccountDraft({
     this.nickname = '',
     this.last4 = '',
     this.whose,
+    this.accountType,
     this.statementDay = kDefaultNewCardStatementDay,
     this.dueDay,
     this.topUpDay = kDefaultBankTopUpDay,
