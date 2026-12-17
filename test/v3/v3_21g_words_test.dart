@@ -115,7 +115,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(find.textContaining('Partner'), findsNothing);
-        expect(find.text('What $word sees, paper by paper'), findsOneWidget);
+        expect(find.text('What $word sees, document by document'), findsOneWidget);
         if (!has) {
           expect(find.text('Invite your partner'), findsOneWidget);
           expect(
@@ -146,6 +146,13 @@ void main() {
         expect(find.textContaining('Papers'), findsNothing);
         expect(find.text('What $word sees'), findsOneWidget);
         expect(find.text('Documents'), findsWidgets);
+        // V3.21s: the longest new singular, on one row, with its label.
+        expect(find.text('You pick who sees each document'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Documents. You pick who sees each document'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('paper'), findsNothing);
         // The same-switches line names the partner, so it needs a name.
         expect(
           find.textContaining('has the same switches'),

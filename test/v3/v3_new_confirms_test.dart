@@ -176,7 +176,7 @@ void main() {
       );
     });
 
-    testWidgets('Delete this paper? says no Undo (692:44595)', (tester) async {
+    testWidgets('Delete this document? says no Undo (692:44595)', (tester) async {
       await _expectConfirm(
         tester,
         show: (c) => V3DeletePaperSheet.show(
@@ -185,7 +185,7 @@ void main() {
           body: V3DeletePaperSheet.sharedLine,
         ),
         words: const [
-          'DELETE THIS PAPER?',
+          'DELETE THIS DOCUMENT?',
           'Car insurance',
           'The file goes too, for both of you. You can’t undo this.',
           'Delete',
@@ -324,7 +324,7 @@ void main() {
       expect(find.byType(V3Popup), findsOneWidget);
       expect(find.byType(V3Sheet), findsNothing);
       expect(find.text('DELETE EVERYTHING?'), findsOneWidget);
-      expect(find.text('Every spend, bill, plan and paper'), findsOneWidget);
+      expect(find.text('Every spend, bill, plan and document'), findsOneWidget);
       expect(find.text('TYPE DELETE TO CONFIRM'), findsOneWidget);
       expect(find.text('Keep it all'), findsOneWidget);
       expect(find.text('This cannot be undone.'), findsOneWidget);

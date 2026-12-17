@@ -680,7 +680,7 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
   }
 
   /// The frame's name line.
-  static const String title = 'Every spend, bill, plan and paper';
+  static const String title = 'Every spend, bill, plan and document';
 
   /// Opens the pop-up; with an ask already out, the waiting page, and with
   /// the other phone's ask here, its confirm (`V3.20i`).

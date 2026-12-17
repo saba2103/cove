@@ -260,7 +260,7 @@ void main() {
     test('no papers', () {
       final d = _docs([]);
       expect(d.line, 'Nothing here yet');
-      expect(d.label, 'Add a paper');
+      expect(d.label, 'Add a document');
     });
 
     test('papers, none due soon (the page\'s 90-day "Coming up" rule)', () {
@@ -397,7 +397,7 @@ void main() {
 
     testWidgets('none and nothing due', (tester) async {
       await tester.pumpWidget(_at171(V3DocumentsWidget(data: _docs([]), onTap: () {})));
-      expect(find.text('ADD A PAPER'), findsOneWidget);
+      expect(find.text('ADD A DOCUMENT'), findsOneWidget);
       await tester.pumpWidget(_at171(V3DocumentsWidget(data: _docs([_paper('Will', null)]), onTap: () {})));
       expect(find.text('NOTHING DUE SOON'), findsOneWidget);
       expect(find.text('1 document', findRichText: true), findsWidgets);

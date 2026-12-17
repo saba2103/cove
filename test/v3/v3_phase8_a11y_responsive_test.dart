@@ -542,12 +542,12 @@ void main() {
       _expectInOrder(_traversal(tester), [
         _is('Back'),
         _is('Documents'),
-        _is('Add a paper'),
+        _is('Add a document'),
         _is('IDs, 4 documents'),
         _is('Insurance, 3 documents'),
         _is('Vehicle, 2 documents, next due 14 Oct'),
         _is('Warranties, 2 documents, next due 1 May'),
-        _is("Locked with your phone's lock. You pick who sees each paper."),
+        _is("Locked with your phone's lock. You pick who sees each document."),
         _is('Edit folders'),
       ]);
       h.dispose();
@@ -558,7 +558,7 @@ void main() {
       final h = tester.ensureSemantics();
       await _pumpSurface(tester, byId('v3_paper_car_insurance'), size: tall);
       _expectInOrder(_traversal(tester), [
-        // V3.14f: a tall item sheet; the pencil opens Edit paper.
+        // V3.14f: a tall item sheet; the pencil opens Edit document.
         _is('Edit Car insurance'),
         _is('Close'),
         _is('Car insurance'),
@@ -586,7 +586,7 @@ void main() {
         _is('Insurance, 3 documents'),
         _is('Car insurance, both of you, renews 22 Nov 2026'),
         _is('Term life cover, just you, ends 30 Jun 2051'),
-        _is('Add a paper'),
+        _is('Add a document'),
       ]);
       h.dispose();
     });
@@ -719,13 +719,13 @@ void main() {
       ]);
       await _pumpSurface(tester, byId('v3_add_paper_sheet'), size: tall);
       _expectInOrder(_traversal(tester), [
-        _is('Add a paper'),
+        _is('Add a document'),
         // V3.19d: with a page picked, the Pages row stands in for the tiles.
         _is('Pages, 1'),
         _is('Name'),
         _is('Insurance'),
         _is('Both of you'),
-        _is('Save paper'),
+        _is('Save document'),
       ]);
       await _pumpSurface(tester, byId('v3_paper_choice_sheet'), size: tall);
       expect(

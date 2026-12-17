@@ -169,7 +169,7 @@ void main() {
         expect(find.text(t), findsOneWidget, reason: t);
       }
       expect(find.text('Invite by link or QR'), findsOneWidget);
-      expect(find.text('What Ancy sees, paper by paper'), findsOneWidget);
+      expect(find.text('What Ancy sees, document by document'), findsOneWidget);
       expect(find.text('Quiet from 10 PM to 7 AM'), findsOneWidget);
       expect(
         find.text('Notifications, devices, backup, about'),
@@ -491,7 +491,7 @@ void main() {
         V3PrivacyCopy.sharedLines.any((l) => l.toLowerCase().contains('mood')),
         isFalse,
       );
-      expect(V3PrivacyCopy.neverLines.join(' '), contains('Paper files'));
+      expect(V3PrivacyCopy.neverLines.join(' '), contains('Document files')); // V3.21s
       expect(V3PrivacyCopy.neverLines.join(' '), contains('voice notes'));
     });
   });
@@ -902,7 +902,7 @@ void main() {
       await _pump(tester, profileOverrides(), size: const Size(393, 2600));
       for (final l in [
         'You and Ancy. Invite by link or QR',
-        'Privacy. What Ancy sees, paper by paper',
+        'Privacy. What Ancy sees, document by document',
         'Reminders. Quiet from 10 PM to 7 AM',
         'More settings. Notifications, devices, backup, about',
         'Export. Spends, bills and documents, as a file',

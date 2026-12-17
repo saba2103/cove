@@ -540,7 +540,7 @@ class V3DeletePaperSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => V3ConfirmPopup(
-        question: 'Delete this paper?',
+        question: 'Delete this document?',
         title: name,
         line: body,
         yesLabel: 'Delete',

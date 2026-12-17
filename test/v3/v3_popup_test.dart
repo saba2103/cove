@@ -305,7 +305,7 @@ void main() {
       unawaited(V3ConfirmPopup.ask(
         ctx,
         question: 'Delete everything?',
-        title: 'Every spend, bill, plan and paper',
+        title: 'Every spend, bill, plan and document',
         rows: _rows,
         line: 'For both of you, on both phones. This can’t be undone.',
         yesLabel: 'Delete everything',
@@ -388,7 +388,7 @@ void main() {
       final res = V3ConfirmPopup.ask(
         ctx,
         question: 'Delete everything?',
-        title: 'Every spend, bill, plan and paper',
+        title: 'Every spend, bill, plan and document',
         line: 'For both of you, on both phones. This can’t be undone.',
         yesLabel: 'Delete everything',
         noLabel: 'Keep it all',

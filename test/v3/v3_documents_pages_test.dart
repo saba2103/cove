@@ -537,7 +537,7 @@ void main() {
 
   // ---------------------------------------------------------------------------
   group('V3.8h a folder (V3.19b: open in place)', () {
-    _tw('rows say who sees it and the date; Add a paper picks the folder', (tester) async {
+    _tw('rows say who sees it and the date; Add a document picks the folder', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, const V3FolderPage(folderId: _insurance, hasBottomNav: false));
       expect(find.text('3 documents'), findsOneWidget);
@@ -620,12 +620,12 @@ void main() {
       expect(colours.whereType<Color>(), everyElement(V3Colors.burnt));
     });
 
-    _tw('Edit paper changes the details (V3.14f)', (tester) async {
+    _tw('Edit document changes the details (V3.14f)', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, paperSheetPreview('paper_car_insurance'));
 
       await _tap(tester, find.byKey(V3PaperView.editKey));
-      expect(find.text('Edit paper'), findsOneWidget);
+      expect(find.text('Edit document'), findsOneWidget);
       await tester.enterText(find.byKey(V3AddPaperSheet.insurerKey), 'Digit');
       await tester.enterText(find.byKey(V3AddPaperSheet.policyKey), '');
       await tester.enterText(find.byKey(V3AddPaperSheet.policyKey), '12345678');
@@ -696,7 +696,7 @@ void main() {
       await _tap(tester, find.byKey(V3PaperView.editKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.deleteKey));
       expect(find.byType(V3ConfirmPopup), findsOneWidget);
-      expect(find.text('DELETE THIS PAPER?'), findsOneWidget);
+      expect(find.text('DELETE THIS DOCUMENT?'), findsOneWidget);
       expect(find.text('Bike insurance'), findsWidgets);
       expect(find.textContaining('its 2 pages go from this phone'), findsOneWidget);
       expect(find.textContaining('This cannot be undone.'), findsOneWidget);
@@ -710,12 +710,12 @@ void main() {
   });
 
   // ---------------------------------------------------------------------------
-  group('V3.8h Add a paper', () {
+  group('V3.8h Add a document', () {
     _tw('a photo, end to end: Just you by default, sealed on disk', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
       await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
-      expect(find.text('Add a paper'), findsOneWidget);
+      expect(find.text('Add a document'), findsOneWidget);
       final justYou = tester.widget<V3Chip>(find.byKey(V3AddPaperSheet.justYouKey));
       expect(justYou.selected, isTrue);
       expect(find.text(addPaperLockLine(both: false)), findsOneWidget);
@@ -807,7 +807,7 @@ void main() {
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false));
       await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.saveKey));
-      expect(find.text('Name the paper first'), findsOneWidget);
+      expect(find.text('Name the document first'), findsOneWidget);
 
       await tester.enterText(find.byKey(V3AddPaperSheet.nameKey), 'Lease');
       await tester.pumpAndSettle();
@@ -1067,7 +1067,7 @@ void main() {
       await _tap(tester, find.byKey(V3PaperView.editKey));
       expect(find.byKey(V3AddPaperSheet.justYouKey), findsNothing, reason: 'only the owner changes who sees it');
 
-      // Saba switches it to Just you in Edit paper.
+      // Saba switches it to Just you in Edit document.
       await _pump(tester, saba, paperSheetPreview(paper.id));
       await _tap(tester, find.byKey(V3PaperView.editKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.justYouKey));
@@ -1128,7 +1128,7 @@ void main() {
       });
     }
 
-    _tw('Add a paper at 320 wide and 200% text has no overflow', (tester) async {
+    _tw('Add a document at 320 wide and 200% text has no overflow', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, const V3DocumentsPage(hasBottomNav: false), size: const Size(320, 700), textScale: 2);
       await _tap(tester, find.byKey(V3DocumentsPage.plusKey));
@@ -1180,14 +1180,14 @@ void main() {
       expect(find.byType(V3SecureScope), findsWidgets);
     });
 
-    _tw('the pencil makes the same sheet Edit paper; Save lands on the view', (tester) async {
+    _tw('the pencil makes the same sheet Edit document; Save lands on the view', (tester) async {
       final phone = await _Phone.create(tester);
       await openFromFolder(tester, phone);
       final sheet = tester.state(find.byType(V3ItemSheet));
       await _tap(tester, find.byKey(V3PaperView.editKey));
       expect(find.byType(V3ItemSheet), findsOneWidget);
       expect(identical(tester.state(find.byType(V3ItemSheet)), sheet), isTrue, reason: 'no second sheet');
-      expect(find.text('Edit paper'), findsOneWidget);
+      expect(find.text('Edit document'), findsOneWidget);
       expect(find.byKey(V3AddPaperSheet.editSubtitleKey), findsOneWidget);
       expect(find.byKey(V3AddPaperSheet.saveKey), findsNothing, reason: 'the bar has Save');
       expect(find.byType(V3SecureScope), findsWidgets);
@@ -1211,15 +1211,15 @@ void main() {
       await _tap(tester, find.byKey(V3ItemSheet.cancelKey));
       expect(find.byKey(V3DiscardPopup.popupKey), findsOneWidget);
       await _tap(tester, find.byKey(V3DiscardPopup.keepButtonKey));
-      expect(find.text('Edit paper'), findsOneWidget, reason: 'Keep editing stays in the form');
+      expect(find.text('Edit document'), findsOneWidget, reason: 'Keep editing stays in the form');
     });
 
-    _tw('Delete this paper asks, closes the sheet and has no Undo', (tester) async {
+    _tw('Delete this document asks, closes the sheet and has no Undo', (tester) async {
       final phone = await _Phone.create(tester);
       await openFromFolder(tester, phone);
       await _tap(tester, find.byKey(V3PaperView.editKey));
       await _tap(tester, find.byKey(V3AddPaperSheet.deleteKey));
-      expect(find.text('DELETE THIS PAPER?'), findsOneWidget);
+      expect(find.text('DELETE THIS DOCUMENT?'), findsOneWidget);
       await _tap(tester, find.byKey(V3DeletePaperSheet.deleteKey));
       await _until(tester, () async => (await phone.papers()).every((p) => p.id != 'paper_car_insurance'));
       expect(find.byType(V3ItemSheet), findsNothing);
@@ -1227,13 +1227,13 @@ void main() {
       expect(find.text('Undo'), findsNothing);
     });
 
-    _tw('Edit paper at 320 by 568 and 200% text has no overflow', (tester) async {
+    _tw('Edit document at 320 by 568 and 200% text has no overflow', (tester) async {
       final phone = await _Phone.create(tester);
       await _pump(tester, phone, paperSheetPreview('paper_car_insurance'), size: const Size(320, 568), textScale: 2);
       await _tap(tester, find.byKey(V3PaperView.editKey));
-      expect(find.text('Edit paper'), findsOneWidget);
+      expect(find.text('Edit document'), findsOneWidget);
       await _tap(tester, find.byKey(V3AddPaperSheet.deleteKey), rounds: 2);
-      expect(find.text('DELETE THIS PAPER?'), findsOneWidget);
+      expect(find.text('DELETE THIS DOCUMENT?'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -1765,7 +1765,7 @@ void main() {
       final phone = await _Phone.create(tester);
       await openPages(tester, phone, 3);
       expect(find.text('Pages'), findsOneWidget);
-      expect(find.text('New paper · 2/3', findRichText: true), findsOneWidget);
+      expect(find.text('New document · 2/3', findRichText: true), findsOneWidget);
       expect(find.text('Three pages, in this order. Drag to change it.'), findsOneWidget);
       for (var i = 0; i < 3; i++) {
         expect(find.byKey(V3AddPaperSheet.pageThumbKey(i)), findsOneWidget);
@@ -1803,7 +1803,7 @@ void main() {
       // Remove the first row: 3, 1.
       await _tap(tester, find.byKey(V3AddPaperSheet.removePageKey(0)));
       expect(find.text('Two pages, in this order. Drag to change it.'), findsOneWidget);
-      expect(phone.sealedFiles(), isEmpty, reason: 'nothing is saved before Save paper');
+      expect(phone.sealedFiles(), isEmpty, reason: 'nothing is saved before Save document');
 
       await _tap(tester, find.byKey(V3AddPaperSheet.nextKey));
       await tester.enterText(find.byKey(V3AddPaperSheet.nameKey), 'Lease');

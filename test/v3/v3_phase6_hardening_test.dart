@@ -1133,6 +1133,75 @@ void main() {
       expect(hits, isEmpty, reason: hits.join('\n'));
     });
 
+    // V3.21s (Saba, 17 Dec 2026): "document" in the singular too.
+    test('V3.21s: no visible string anywhere in lib/ says paper or papers '
+        '(code names, wire values, file names and the exact exceptions '
+        'below allowed)', () {
+      // Each exception by exact string: not read by a person, a file or
+      // folder name kept as data, or paper in another sense.
+      const allowed = <String>{
+        // Developer errors and asserts, never on screen.
+        'lib/v3/documents/papers_repository.dart|'
+            'A folder with papers needs somewhere to move them.',
+        'lib/v3/documents/papers_repository.dart|No such paper.',
+        'lib/v3/documents/papers_repository.dart|Unknown paper value.',
+        'lib/core/widgets/cove_detail_sheet.dart|CoveDetailSheet requires '
+            'the slip to use CoveSlipVariant.paper in both modes.',
+        // A log line (the log ratchet pins it).
+        'lib/features/notifications/notification_service.dart|'
+            '[NotificationService] A paper reminder was not scheduled',
+        // The wipe report's store name.
+        'lib/core/storage/app_file_stores.dart|paper files',
+        // File and zip folder names: data names, unchanged.
+        'lib/v3/more/export/cove_export.dart|Paper',
+        'lib/v3/documents/paper_share.dart|Paper',
+        // Paper in another sense: the slip look and the v2 changelog.
+        'lib/v3/gallery/v3_gallery_screen.dart|Tapped paper card',
+        'lib/v3/gallery/v3_gallery_screen.dart|PAPER',
+        'lib/features/changelog/changelog_models.dart|Today reads like '
+            'paper: the things on your day as tickets, receipts and notes, '
+            'and a short letter that sums up the day.\\n\\n',
+      };
+      final word = RegExp(r'\b[Pp][Aa][Pp][Ee][Rr][Ss]?\b');
+      final codeName = RegExp(r"^papers?$|^paper:|papers/|/papers$|papers\.csv|"
+          r"paper-|cove-paper-files|'paper'|local_papers|paper-and-ink");
+      final hits = <String>[];
+      final files = dartFiles('lib').where((f) => !f.path.endsWith('.g.dart'));
+      for (final f in files) {
+        final path = f.path.replaceAll('\\', '/');
+        for (final (line, text) in literals(f.readAsStringSync())) {
+          if (!word.hasMatch(text)) continue;
+          if (codeName.hasMatch(text) || allowed.contains('$path|$text')) {
+            continue;
+          }
+          final words = text.replaceAll(RegExp(r'\$\{[^}]*\}?|\$\w+'), '');
+          if (!word.hasMatch(words)) continue;
+          hits.add('$path:$line "$text"');
+        }
+      }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+
+    test('V3.21s: the old singular strings are nowhere in lib/', () {
+      const old = [
+        'Add a paper', 'Add your first paper', 'Save paper', 'Edit paper',
+        'New paper', 'Delete this paper', 'Name the paper first',
+        'sees each paper', 'paper by paper', 'plan and paper',
+        'A paper runs out', 'Other papers', 'Paper files on',
+        'The paper files in',
+      ];
+      final hits = <String>[];
+      for (final f in dartFiles('lib')) {
+        final path = f.path.replaceAll('\\', '/');
+        for (final (line, text) in literals(f.readAsStringSync())) {
+          for (final o in old) {
+            if (text.contains(o)) hits.add('$path:$line "$text"');
+          }
+        }
+      }
+      expect(hits, isEmpty, reason: hits.join('\n'));
+    });
+
     test('V3.21g: no screen shows "Partner" as a name (only the placeholder '
         'checks compare against it)', () {
       final literal = RegExp(r"""(==|!=)?\s*'Partner'""");

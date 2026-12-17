@@ -759,8 +759,8 @@ void main() {
       ]);
       expect(plans[0].copy.body, 'Car insurance runs out in 30 days.');
       expect(plans[2].copy.body, 'Car insurance runs out in 7 days.');
-      expect(plans[1].copy.body, 'A paper runs out in 30 days.');
-      expect(plans[3].copy.body, 'A paper runs out in 7 days.');
+      expect(plans[1].copy.body, 'A document runs out in 30 days.');
+      expect(plans[3].copy.body, 'A document runs out in 7 days.');
       for (final p in plans) {
         expect(p.copy.title, 'Documents');
         expect(p.payload, {'open': 'documents'});

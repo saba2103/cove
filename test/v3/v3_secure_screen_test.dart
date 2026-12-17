@@ -138,7 +138,7 @@ void main() {
     final pushes = RegExp(r'V3PhotoViewerPage\.push\(').allMatches(src).length;
     expect(pushes, 0);
     // V3.14f: a paper is an item sheet, not a route; the viewer is pushed
-    // only from the paper's view. Edit paper is secure too.
+    // only from the paper's view. Edit document is secure too.
     final edit = File('lib/v3/documents/v3_add_paper_sheet.dart').readAsStringSync();
     final editStart = edit.indexOf('Widget _buildEdit(');
     expect(edit.substring(editStart, edit.indexOf('static bool _hasCovers', editStart)), contains('V3SecureScope('));

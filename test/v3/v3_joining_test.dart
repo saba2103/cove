@@ -299,7 +299,7 @@ void main() {
       () {
     const line =
         'You’ll both see money and time. Mood is shared unless Just me is on. '
-        'You pick who sees each paper.';
+        'You pick who sees each document.';
 
     void accept(WidgetTester tester) {
       expect(find.text('SABA INVITED YOU'), findsOneWidget);

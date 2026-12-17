@@ -112,7 +112,7 @@ void main() {
       expect(stack.width, 353);
       // The foot line 24 below the stack.
       expect(_rect(tester, V3DocumentsPage.footKey).top - stack.bottom, 24);
-      expect(find.text("Locked with your phone's lock. You pick who sees each paper."), findsOneWidget);
+      expect(find.text("Locked with your phone's lock. You pick who sees each document."), findsOneWidget);
     });
 
     testWidgets('a due tab 32 high with the earliest date; none without a due paper', (tester) async {

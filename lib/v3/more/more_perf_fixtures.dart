@@ -168,7 +168,7 @@ class V3MorePerfFixtures {
           id: 'perf_paper_$i',
           homeId: _home,
           folderId: defaultDocFolderId(_home, key),
-          name: 'Paper number $i',
+          name: 'Document number $i',
           ownerMemberId: owner,
           visibility: owner == _you && i % 5 == 0 ? 'justOwner' : 'both',
           endsOn: ends,

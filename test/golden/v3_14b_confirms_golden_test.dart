@@ -1,5 +1,5 @@
 // V3.14b (change 49, change 57): Stop this bill (692:20359), Stop the
-// monthly put-in with its rows (692:30491), Delete this paper (692:44595),
+// monthly put-in with its rows (692:30491), Delete this document (692:44595),
 // Sign out (692:13488), Delete everything untyped and typed (692:13524), and
 // Edit bill with the ink Stop link above Delete (692:20082), at 393 and 320.
 import 'package:clock/clock.dart';
@@ -116,7 +116,7 @@ void main() {
     );
   });
 
-  testWidgets('Delete this paper?', (tester) async {
+  testWidgets('Delete this document?', (tester) async {
     await _popup(
       tester,
       'v3_14b_delete_paper',

@@ -388,6 +388,34 @@ const _wording = <String, String>{
       'Saba\'s decision 13 Dec 2026: Documents, not Papers (V3.21g; the earlier words with that one word changed)',
   'photos, documents and their files, mood entries with their photos and':
       'Saba\'s decision 13 Dec 2026: Documents, not Papers (V3.21g; the earlier words with that one word changed)',
+  'A document runs out':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Add a document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Add your first document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Delete this document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Delete this document?':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Document files on documents marked Just you':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Edit document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Every spend, bill, plan and document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Locked with your phone\'s lock. You pick who sees each document.':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Name the document first':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'New document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Save document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'You pick who sees each document':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'You pick who sees each document.':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
 };
 
 /// New literals that are not copy (keys, ids, file names, semantics ids).
@@ -399,4 +427,5 @@ const _notCopy = <String>{
   // V3.21l: the release's version label.
   '3.1.0-alpha.12',
   'Cove v3.1-alpha.12 (26) · Designed for Two',
+  'Document number', // V3.21s: the perf fixture's names, never on a real screen.
 };

@@ -392,8 +392,8 @@ void main() {
       final n30 = composePaperReminder(paper: p, days: 30);
       final n7 = composePaperReminder(paper: p, days: 7);
       expect(n30.title, 'Documents');
-      expect(n30.body, 'A paper runs out in 30 days.');
-      expect(n7.body, 'A paper runs out in 7 days.');
+      expect(n30.body, 'A document runs out in 30 days.'); // V3.21s
+      expect(n7.body, 'A document runs out in 7 days.');
       for (final n in [n30, n7]) {
         expect('${n.title} ${n.body}'.contains('Car'), isFalse);
         expect('${n.title} ${n.body}'.contains('4417'), isFalse);

@@ -241,12 +241,26 @@ void main() {
       // V3.19i, 692:46500: each card says what to add first.
       expect(_lineOf(tester, V3MoreDoor.todo), 'Nothing on the list yet');
       expect(_lineOf(tester, V3MoreDoor.mood), 'Check in tonight');
-      expect(_lineOf(tester, V3MoreDoor.documents), 'Add your first paper');
+      expect(_lineOf(tester, V3MoreDoor.documents), 'Add your first document');
       expect(
         _lineOf(tester, V3MoreDoor.accounts),
         'Add a card or an account',
       );
       expect(find.byKey(V3MorePage.statementCardKey), findsNothing);
+    });
+
+    // V3.21s: the longest new singular at 320 wide and 200% text.
+    testWidgets('nothing yet at 320 wide and 200% text: "Add your first '
+        'document" fits', (tester) async {
+      await _pump(
+        tester,
+        _overrides(accounts: V3AccountFixtures.dayOne()),
+        size: const Size(320, 1800),
+        textScale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
+      expect(_lineOf(tester, V3MoreDoor.documents), 'Add your first document');
+      expect(find.textContaining('paper'), findsNothing);
     });
 
     testWidgets('partly filled: cards with data show their count, the rest '
@@ -269,7 +283,7 @@ void main() {
       );
       expect(_lineOf(tester, V3MoreDoor.todo), isNot('Nothing on the list yet'));
       expect(_lineOf(tester, V3MoreDoor.mood), 'Check in tonight');
-      expect(_lineOf(tester, V3MoreDoor.documents), isNot('Add your first paper'));
+      expect(_lineOf(tester, V3MoreDoor.documents), isNot('Add your first document'));
       expect(
         _lineOf(tester, V3MoreDoor.accounts),
         'Add a card or an account',
@@ -290,7 +304,7 @@ void main() {
           [
             'Nothing on the list yet',
             'Check in tonight',
-            'Add your first paper',
+            'Add your first document',
             'Add a card or an account',
           ],
           isNot(contains(_lineOf(tester, d))),

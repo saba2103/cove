@@ -28,7 +28,7 @@ const String kOtherPapersFolderId = '__other__';
 const String kOtherPapersFolderName = 'Other documents';
 
 /// The foot line (486:33563).
-const String kDocumentsFootLine = "Locked with your phone's lock. You pick who sees each paper.";
+const String kDocumentsFootLine = "Locked with your phone's lock. You pick who sees each document.";
 
 /// Cove v3 **Documents** (`V3.8h` item 1, Figma 486:33563; day one 486:36175).
 ///
@@ -251,7 +251,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTi
         open: open,
         trailing: V3HeaderIconButton(
           key: V3DocumentsPage.plusKey,
-          semanticLabel: 'Add a paper',
+          semanticLabel: 'Add a document',
           foregroundColor: V3Colors.ink,
           icon: V3Icons.of(V3IconKey.plus, size: V3Size.fabIcon, color: V3Colors.ink, excludeFromSemantics: true),
           // Open, the + adds to this folder.
@@ -383,7 +383,7 @@ class _V3DocumentsPageState extends ConsumerState<V3DocumentsPage> with SingleTi
         steps: [
           V3DayOneStep(
             key: V3DocumentsPage.dayOneAddKey,
-            title: 'Add a paper',
+            title: 'Add a document',
             subtitle: 'Take a photo or pick a file.',
             onTap: () => _openAdd(context),
           ),

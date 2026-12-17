@@ -171,10 +171,10 @@ class V3DocumentsWidgetData {
   }
 
   /// "CAR INSURANCE RENEWS". Nothing due: "Nothing due soon"; no papers:
-  /// "Add a paper" (PROPOSED, prototype; NO-FRAME). Upper-cased by the widget.
+  /// "Add a document" (PROPOSED, prototype; NO-FRAME). Upper-cased by the widget.
   String get label {
     if (hasNext) return '$nextName ${nextVerbCaps!}';
-    return papers == 0 ? 'Add a paper' : 'Nothing due soon';
+    return papers == 0 ? 'Add a document' : 'Nothing due soon';
   }
 
   String get semanticLabel {

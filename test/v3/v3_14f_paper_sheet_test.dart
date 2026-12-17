@@ -44,7 +44,7 @@ void main() {
     }
   });
 
-  test('the view and Edit paper are secure and behind the lock gate', () {
+  test('the view and Edit document are secure and behind the lock gate', () {
     final view = File('lib/v3/documents/v3_paper_view.dart').readAsStringSync();
     final viewState = view.substring(
       view.indexOf('class _V3PaperViewState'),
@@ -56,9 +56,9 @@ void main() {
     final edit = add.substring(add.indexOf('Widget _buildEdit('));
     expect(edit, contains('V3SecureScope('));
     expect(edit, contains('V3DocumentsLockGate('));
-    // Delete moved from the view into Edit paper (34).
-    expect(view.contains("'Delete this paper'"), isFalse);
-    expect(edit, contains("label: 'Delete this paper'"));
+    // Delete moved from the view into Edit document (34).
+    expect(view.contains("'Delete this document'"), isFalse);
+    expect(edit, contains("label: 'Delete this document'"));
     // No Undo on a deleted paper (V3.14b).
     final del = add.substring(add.indexOf('Future<void> _deleteEdit('), add.indexOf('Future<void> _pickRemind('));
     expect(del.contains('onUndo'), isFalse);

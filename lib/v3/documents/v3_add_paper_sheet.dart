@@ -346,7 +346,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
     if (_saving) return;
     final name = _name.text.trim();
     if (!_renew && name.isEmpty) {
-      _toast('Name the paper first');
+      _toast('Name the document first');
       return;
     }
     final homeId = ref.read(activeHomeIdProvider);
@@ -411,7 +411,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
 
     // V3.19d: the header's paper is icon1/document (change 65), as the
     // prototype's Pages sheet draws it.
-    final stepWord = _renew ? 'New version' : 'New paper';
+    final stepWord = _renew ? 'New version' : 'New document';
     final topBar = Row(
       children: [
         // Pages (692:46463) has the stepper alone.
@@ -652,7 +652,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
         const SizedBox(height: V3Space.lg),
         V3Button.primary(
           key: V3AddPaperSheet.saveKey,
-          label: 'Save paper',
+          label: 'Save document',
           expand: true,
           onPressed: () => unawaited(_save(folderId)),
         ),
@@ -699,7 +699,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
         key: V3AddPaperSheet.sheetKey,
         topBar: topBar,
         // NO-FRAME: the renew title.
-        title: _onPages ? 'Pages' : (_renew ? 'Add the new policy' : 'Add a paper'),
+        title: _onPages ? 'Pages' : (_renew ? 'Add the new policy' : 'Add a document'),
         onDismiss: () => unawaited(_requestClose()),
         // The form keeps its state while the gate shows (rule 6).
         child: V3DocumentsLockGate(compact: true, builder: (_) => _onPages ? pagesStep : form),
@@ -798,7 +798,7 @@ class _V3AddPaperSheetState extends ConsumerState<V3AddPaperSheet> {
         const SizedBox(height: V3Space.md),
         V3DeleteLink(
           buttonKey: V3AddPaperSheet.deleteKey,
-          label: 'Delete this paper',
+          label: 'Delete this document',
           onPressed: () => unawaited(
             _deleteEdit(pages: mine ? files.length : 0, earlier: mine ? earlier : 0),
           ),

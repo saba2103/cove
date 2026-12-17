@@ -202,7 +202,7 @@ void main() {
       height: 1156,
     );
   });
-  testWidgets('486-33795 Add a paper', (t) async {
+  testWidgets('486-33795 Add a document', (t) async {
     await shot(
       t,
       '486-33795',

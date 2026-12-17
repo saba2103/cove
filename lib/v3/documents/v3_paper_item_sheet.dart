@@ -17,14 +17,14 @@ import 'v3_paper_view.dart';
 /// filled in) with "Delete this paper" at its end. The file viewer and Add a
 /// paper stay as they are.
 abstract final class V3PaperItem {
-  static const String editTitle = 'Edit paper';
+  static const String editTitle = 'Edit document';
 
   /// The paper as a tall sheet page; [name] labels it until the row loads.
   static V3ItemPage page(String paperId, {String? name}) {
     final label = (name ?? '').trim();
     return V3ItemPage(
       id: 'paper:$paperId',
-      name: label.isEmpty ? 'Paper' : label,
+      name: label.isEmpty ? 'Document' : label,
       tall: true,
       editTitle: editTitle,
       editKey: V3PaperView.editKey,

@@ -467,7 +467,7 @@ void main() {
       expect(find.byKey(V3DocStack.addPaperKey), findsOneWidget);
     });
 
-    _tw('Add a paper into an open folder: the folder is picked, it lands there '
+    _tw('Add a document into an open folder: the folder is picked, it lands there '
         'open, with its pages', (tester) async {
       final r = await _fixturePhone(tester);
       await _pump(tester, r.overrides, const V3DocumentsPage(hasBottomNav: false));
@@ -883,7 +883,7 @@ void main() {
       String line(V3MoreDoor d) => tester.widget<V3MoreDoorCard>(find.byKey(V3MorePage.doorKey(d))).line ?? '';
       expect(line(V3MoreDoor.todo), 'Nothing on the list yet');
       expect(line(V3MoreDoor.mood), 'Check in tonight');
-      expect(line(V3MoreDoor.documents), 'Add your first paper');
+      expect(line(V3MoreDoor.documents), 'Add your first document');
       expect(line(V3MoreDoor.accounts), 'Add a card or an account');
     });
   });

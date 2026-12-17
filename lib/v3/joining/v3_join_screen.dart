@@ -725,9 +725,9 @@ class _V3JoinScreenState extends ConsumerState<V3JoinScreen> {
       title: _joinWho,
       // PROPOSED 9 (V3.20d): the frame's Mood words were true before V3.19g;
       // Mood is shared by default now, so the line says so in the app's
-      // Phase 19 words. Papers keep "You pick who sees each paper".
+      // Phase 19 words; V3.21s: "You pick who sees each document".
       line:
-          'You’ll both see money and time. ${MoodJustMeCopy.joinLine} You pick who sees each paper.',
+          'You’ll both see money and time. ${MoodJustMeCopy.joinLine} You pick who sees each document.',
       actions: V3JoinButtons(
         // "Join Saba on Cove" does not fit half the width: one above the
         // other (V3.20d; the 1 Dec export shows "Join Saba" beside Not now).

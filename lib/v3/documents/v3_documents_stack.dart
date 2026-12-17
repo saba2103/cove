@@ -643,7 +643,7 @@ class V3DocFolderPapers extends StatelessWidget {
       for (final p in papers) _row(p, stacked: MediaQuery.textScalerOf(context).scale(1) > stackedTextScale),
       Semantics(
         button: true,
-        label: 'Add a paper',
+        label: 'Add a document',
         excludeSemantics: true,
         onTap: onAdd,
         child: GestureDetector(
@@ -657,7 +657,7 @@ class V3DocFolderPapers extends StatelessWidget {
               children: [
                 V3Icons.of(V3IconKey.plus, size: V3Space.md, color: V3Colors.burnt, excludeFromSemantics: true),
                 const SizedBox(width: V3Space.sm),
-                Flexible(child: Text('Add a paper', style: addStyle)),
+                Flexible(child: Text('Add a document', style: addStyle)),
               ],
             ),
           ),

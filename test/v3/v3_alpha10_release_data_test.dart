@@ -711,7 +711,7 @@ void main() {
     ),
     'empty_routines': (() => const V3RoutinesPage(hasBottomNav: false), () => find.byType(V3EmptyPage)),
     'empty_habits': (() => const V3HabitsPage(hasBottomNav: false), () => find.byType(V3EmptyPage)),
-    'more_day_one': (() => const V3MorePage(), () => find.text('Add your first paper')),
+    'more_day_one': (() => const V3MorePage(), () => find.text('Add your first document')),
   };
   for (final e in pages.entries) {
     testWidgets('a fresh database: ${e.key}', (tester) async {
@@ -747,7 +747,7 @@ void main() {
           for (final line in [
             'Nothing on the list yet',
             'Check in tonight',
-            'Add your first paper',
+            'Add your first document',
             'Add a card or an account',
           ]) {
             expect(words, contains(line));

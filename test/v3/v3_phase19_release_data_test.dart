@@ -387,7 +387,8 @@ void main() {
       'alpha.9', () {
     for (final e in _widgetCode.entries) {
       final then = _at(_alpha9, e.key);
-      final now = File(e.key).readAsStringSync();
+      // V3.21s: "Add a document", not "Add a paper", is the only change.
+      final now = File(e.key).readAsStringSync().replaceAll('Add a document', 'Add a paper');
       for (final head in e.value) {
         expect(_decl(now, head), _decl(then, head), reason: '${e.key}: $head');
       }
@@ -396,7 +397,8 @@ void main() {
       // V3.21g: "documents", not "papers", is the only change allowed.
       final now = File(f)
           .readAsStringSync()
-          .replaceAll("'document' : 'documents'", "'paper' : 'papers'");
+          .replaceAll("'document' : 'documents'", "'paper' : 'papers'")
+          .replaceAll('Add a document', 'Add a paper');
       expect(now, _at(_alpha9, f), reason: f);
     }
   });

@@ -207,7 +207,7 @@ void main() {
       expect(find.byKey(V3DocStack.dueKey(_insurance)), findsNothing, reason: 'the papers carry the date');
     });
 
-    testWidgets('open folder: rows 68 from 76, Add a paper 56, the pill for a due paper', (tester) async {
+    testWidgets('open folder: rows 68 from 76, Add a document 56, the pill for a due paper', (tester) async {
       await _pump(tester, _today());
       await _tapFolder(tester, _insurance);
       await tester.pumpAndSettle();
@@ -218,7 +218,7 @@ void main() {
       expect(_rect(tester, V3DocStack.paperRowKey('paper_health')).height, 68);
       final add = _rect(tester, V3DocStack.addPaperKey);
       expect(add.height, 56);
-      // The folder ends 4 under Add a paper, with its 1 px edge.
+      // The folder ends 4 under Add a document, with its 1 px edge.
       expect(folder.bottom - add.bottom, 5);
       expect(_rect(tester, V3DocStack.stackKey).height, 76 + 3 * 68 + 56 + 5);
       expect(find.text('Both of you · Renews 22 Nov 2026'), findsOneWidget);
@@ -290,7 +290,7 @@ void main() {
       expect(find.byKey(V3DocStack.folderKey(_insurance)), findsNothing);
     });
 
-    testWidgets('an empty folder shows Add a paper only', (tester) async {
+    testWidgets('an empty folder shows Add a document only', (tester) async {
       await _pump(tester, _withEmpty());
       await tester.scrollUntilVisible(find.byKey(V3DocStack.folderKey(_pets)), 200, scrollable: find.byType(Scrollable).first);
       await _tapFolder(tester, _pets);
@@ -396,7 +396,7 @@ void main() {
       expect(find.bySemanticsLabel('Close Insurance'), findsOneWidget);
       expect(find.bySemanticsLabel('Car insurance, both of you, renews 22 Nov 2026, due soon'), findsOneWidget);
       expect(find.bySemanticsLabel('Term life cover, just you, ends 30 Jun 2051'), findsOneWidget);
-      expect(find.bySemanticsLabel('Add a paper'), findsWidgets);
+      expect(find.bySemanticsLabel('Add a document'), findsWidgets);
       final name = tester.getSemantics(find.bySemanticsLabel('Insurance, 3 documents'));
       expect(name.flagsCollection.isHeader, isTrue);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'documents_open_folder_name');

@@ -10,7 +10,7 @@ import 'golden_harness.dart';
 import 'v3_documents_golden_test.dart' show documentsGoldenOverrides;
 
 /// V3.14f goldens at 393 and 320: the tall Paper view (692:44282 Car
-/// insurance) and Edit paper (692:46366).
+/// insurance) and Edit document (692:46366).
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +43,7 @@ void main() {
     await sheet(tester, 'v3_14f_paper_view');
   });
 
-  testWidgets('Edit paper (Car insurance)', (tester) async {
+  testWidgets('Edit document (Car insurance)', (tester) async {
     await sheet(tester, 'v3_14f_edit_paper', edit: true);
   });
 }

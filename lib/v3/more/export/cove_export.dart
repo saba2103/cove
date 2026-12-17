@@ -277,7 +277,7 @@ class CoveExportBuilder {
     };
     return 'Made by Cove on ${exportDate(now)} ($what). Amounts are in rupees. '
         'Dates are yyyy-mm-dd. Mood is never in an export.'
-        '${withPaperFiles ? ' The paper files in this zip are not encrypted.' : ''}\n';
+        '${withPaperFiles ? ' The document files in this zip are not encrypted.' : ''}\n';
   }
 
   /// The zip: README, the CSV files and, when [includePaperFiles], the

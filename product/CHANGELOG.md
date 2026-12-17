@@ -7,6 +7,14 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21s`): "document" in the singular, everywhere (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **Every place that said "paper" now says "document"** (Saba's decision of 17 Dec): "Add a document", "Add your first document", "Save document", "Edit document", "New document", "Delete this document?", "Name the document first", "You pick who sees each document", "What Ancy sees, document by document", "Every spend, bill, plan and document", "A document runs out in 30 days.", "Document files on documents marked Just you", and the export README's "The document files in this zip are not encrypted." Screen reader labels follow.
+    - Nothing else changes: the data, the storage folders, the export's `papers.csv` and `paper_files/` folder, and the shared files' names stay as they were.
+  - *Under the Hood*:
+    - Strings only, in `lib/v3/documents/`, `lib/v3/more/`, `lib/v3/home/v3_home_more_widgets_data.dart` and `lib/v3/joining/v3_join_screen.dart`; every code name, wire value (`'paper'`), path and CSV name kept.
+    - `v3_phase6_hardening_test.dart`: two greps over every string in `lib/` (no visible "paper"/"papers" except a listed set of exact developer, log, file-name and other-sense strings; none of the old singular phrases). 200% text at 320 wide for "You pick who sees each document" (Privacy) and "Add your first document" (More); the export test pins the README line and the unchanged `papers.csv` / `paper_files` names. Goldens re-recorded only where the words changed.
+
 - **Phase 21b (`V3.21r`): account Type, Note and Joint owner on the screens (`Dec 17, 2026`)**:
   - *Outcome*:
     - **Add an account** asks for the **Type** (Savings, Salary or Current; Savings to start, as the frame draws it) under LAST 4, and WHOSE has a third choice, **Joint**, with both photos. **Edit account** has the Type, a **Note** (optional, hint "For the home", up to 40 characters) and the same Whose. Cards ask for none of them.

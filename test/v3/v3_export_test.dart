@@ -607,8 +607,12 @@ void main() {
         expect(withFiles[papers.single], _jpeg(1));
         expect(
           utf8.decode(withFiles[ExportFiles.readme]!),
-          contains('not encrypted'),
+          contains('The document files in this zip are not encrypted.'),
         );
+        // V3.21s: the words say document; the data names stay.
+        expect(utf8.decode(withFiles[ExportFiles.readme]!), isNot(contains('paper')));
+        expect(ExportFiles.papers, 'papers.csv');
+        expect(ExportFiles.paperFilesFolder, 'paper_files');
         // Mood photo bytes never go in.
         for (final v in withFiles.values) {
           expect(v, isNot(equals(_jpeg(9))));

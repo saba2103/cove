@@ -29,7 +29,7 @@ NotificationCopy composePaperReminder({
   final shared = paper.visibility == 'both';
   return NotificationCopy(
     title: 'Documents',
-    body: shared ? '${paper.name.trim()} runs out $when.' : 'A paper runs out $when.',
+    body: shared ? '${paper.name.trim()} runs out $when.' : 'A document runs out $when.',
     groupKey: NotificationModule.home,
     homeId: paper.homeId,
     eventType: kPaperReminderEventType,

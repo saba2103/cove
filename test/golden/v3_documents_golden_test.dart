@@ -239,7 +239,7 @@ void main() {
       ),
       documentsGoldenOverrides(today, filesMime: 'image/png'),
     ),
-    // 692:46463 (V3.19d): Add a paper › Pages, three pages.
+    // 692:46463 (V3.19d): Add a document › Pages, three pages.
     'v3_19d_add_a_paper_pages': (
       timeSheetBackdrop(
         Align(

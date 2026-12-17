@@ -150,7 +150,7 @@ class V3MorePage extends ConsumerWidget {
         }
         final counts = ref.watch(v3MorePaperCountsProvider).value;
         if (counts == null) return null;
-        if (counts.papers == 0) return 'Add your first paper';
+        if (counts.papers == 0) return 'Add your first document';
         final papers =
             '${counts.papers} ${counts.papers == 1 ? 'document' : 'documents'}';
         return counts.due == 0 ? papers : '$papers · ${counts.due} due';

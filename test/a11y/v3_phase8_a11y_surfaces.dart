@@ -4,7 +4,7 @@
 // checked in, a past day, day one), the Mood sheets, Mood insights (the frame,
 // not enough, a year of data), Documents (coming up and folders, day one, the
 // lock gate's locked / no screen lock / web states), a folder, a paper (yours
-// and your partner's), Add a paper and the paper sheets, Profile and settings
+// and your partner's), Add a document and the paper sheets, Profile and settings
 // with its pages and sheets, Export, Delete everything, the Day one pages
 // built in V3.8k (routines, habits; bills, loans and time are in phases 4 and
 // 7) and the four Joining screens.
@@ -371,7 +371,7 @@ Widget v3A11yTodoItemSheet(LocalListItem item, {List<LocalList>? lists}) =>
       today: DateTime(2026, 10, 21),
     );
 
-/// The Add a paper sheet as the golden fills it.
+/// The Add a document sheet as the golden fills it.
 Widget v3A11yAddPaper({bool filled = true}) => V3AddPaperSheet(
   initialFolderId: kV3A11yInsurance,
   initialName: filled ? 'Car insurance, 2027' : '',

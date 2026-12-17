@@ -412,7 +412,7 @@ void main() {
     await _shot(t, '09_ran_out_card_pollution_certificate');
   });
 
-  _render('Delete this paper? with earlier versions', (t) async {
+  _render('Delete this document? with earlier versions', (t) async {
     await _pump(
       t,
       docs(today),

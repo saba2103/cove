@@ -66,7 +66,7 @@ void main() {
 
   test('where the Documents icon shows (V3.19d report)', () {
     String src(String f) => File(f).readAsStringSync();
-    // Add a paper and its Pages step: the header's paper is icon1/document.
+    // Add a document and its Pages step: the header's paper is icon1/document.
     expect(src('lib/v3/documents/v3_add_paper_sheet.dart'), contains('V3PrimaryIconKey.document'));
     // Documents day one: the illustration is the same drawing at 140.
     expect(src('lib/v3/documents/v3_documents_page.dart'), contains('V3Art.documents'));

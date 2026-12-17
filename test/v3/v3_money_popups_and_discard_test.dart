@@ -232,7 +232,7 @@ void main() {
       );
     });
 
-    testWidgets('Delete this paper?', (tester) async {
+    testWidgets('Delete this document?', (tester) async {
       await _expectConfirm(
         tester,
         show: (c) => V3DeletePaperSheet.show(
@@ -241,7 +241,7 @@ void main() {
           body: V3DeletePaperSheet.sharedLine,
         ),
         words: const [
-          'DELETE THIS PAPER?',
+          'DELETE THIS DOCUMENT?',
           'Car insurance',
           'The file goes too, for both of you. You can’t undo this.',
         ],

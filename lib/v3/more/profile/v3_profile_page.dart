@@ -345,7 +345,7 @@ class _V3ProfilePageState extends ConsumerState<V3ProfilePage> {
           _row(
             V3ProfileRow.privacy,
             title: 'Privacy',
-            line: 'What ${partnerWord ?? 'your partner'} sees, paper by paper',
+            line: 'What ${partnerWord ?? 'your partner'} sees, document by document',
             icon: V3IconKey.shield,
           ),
           _row(
