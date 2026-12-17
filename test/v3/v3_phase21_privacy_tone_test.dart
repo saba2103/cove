@@ -334,6 +334,9 @@ const _wording = <String, String>{
       'PROPOSED 9, NO-FRAME (V3.21h, a PDF heading)',
   'Put in by':
       'PROPOSED 9, NO-FRAME (V3.21h, a PDF column)',
+  'Current account':
+      'PROPOSED 4, NO-FRAME (V3.21q, the passbook top row for the Current '
+      'Type chip; the frames show Savings account and Salary account)',
   'Choose a month':
       'PROPOSED 5, NO-FRAME (V3.21a, the month chooser\'s spoken hint)',
   'Delete this day’s mood':

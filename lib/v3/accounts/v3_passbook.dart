@@ -5,16 +5,22 @@ import '../../core/utils/cove_currency_formatter.dart';
 import '../theme/v3_tokens.dart';
 import '../theme/v3_type.dart';
 import '../widgets/v3_widgets.dart';
+import 'account_label_format.dart';
 
 // V3.19e (change 09, 65): an account is the first page of its passbook, and a
 // card is its face with a real chip. Prototype: `wave2.js` `SCREENS.accounts`
 // (`.pb*` in style.css) and `wave10.js` `CARD_CHIP`.
 
-/// The passbook's type (PROPOSED, as Pays from reads it since V3.16g): Cove
-/// keeps no account type, so an account a salary goes into is a salary
-/// account and the rest savings accounts.
-String passbookAccountType({required bool salaryGoesIn}) =>
-    salaryGoesIn ? 'Salary account' : 'Savings account';
+/// The passbook's type. The account's stored Type (`account_type`, schema
+/// v25, `V3.21q`) when it has one; otherwise worked out as since V3.16g
+/// (PROPOSED, as Pays from reads it): an account a salary goes into is a
+/// salary account and the rest savings accounts.
+String passbookAccountType({
+  required bool salaryGoesIn,
+  String? storedType,
+}) =>
+    AccountType.tryFromWire(storedType)?.passbookLabel ??
+    (salaryGoesIn ? 'Salary account' : 'Savings account');
 
 /// One account as the first page of its passbook: details only, no
 /// transactions. `paper`, a 1dp `line` outline, radius 6, a stitched binding

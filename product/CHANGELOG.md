@@ -7,6 +7,18 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.13] — unreleased
 
 ### Changed
+- **Phase 21b (`V3.21q`): account Type, Note and Joint owner, the data (schema v25) (`Dec 17, 2026`)**:
+  - *Outcome*:
+    - **Cove can now keep an account's Type (Savings, Salary or Current), its Note ("For the home") and whether it is Joint** (decision of 14 Dec). Nothing on screen changes yet; V3.21r adds them to Add account, Edit account and the account's page.
+    - Every account you have keeps every detail; the three new fields start empty. Both phones end with the same values, and a phone still on alpha.12 keeps working: it ignores the new fields, and its edits never wipe them on the other phone.
+    - The passbook shows the stored Type when an account has one, else works it out as before (Salary when a salary goes in, else Savings). Every passbook today reads the same.
+    - Backups carry the new fields; an alpha.12 backup restores with them empty.
+  - *Under the Hood*:
+    - **Schema v25** (`currentSchemaVersion` 25, `drift_schemas/drift_schema_v25.json`, `test/drift/generated/schema_v25.dart`): `local_accounts` gains `account_type TEXT NULL` (`'savings' | 'salary' | 'current'`, `AccountType`), `account_note TEXT NULL` and `is_joint INTEGER NULL` (bool; Whose = Joint, both people of the home; a yes or no, not a person). `_migrateToV25` adds each missing column (safe to run twice). The v18 step now creates `local_accounts` in its v18 shape so every path to v25 ends with the same table. Local only: no Supabase migration.
+    - **Sync:** `AccountsController.encodeAccountPayload` always sends `account_type`, `account_note`, `is_joint` (inside the encrypted payload); `addAccount` / `editAccount` take `accountType`, `clearAccountType`, `accountNote` (empty clears) and `isJoint`. The projection reads them with `readAccountV25Fields`: a missing key keeps what the row has (null for a new account), so an alpha.12 edit loses nothing; an unknown type keeps the stored one; unknown keys are ignored.
+    - **Passbook:** `passbookAccountType({salaryGoesIn, storedType})`; the Accounts page passes `entry.account.accountType`.
+    - Tests: new `test/v3/v3_21q_account_fields_test.dart` (fresh v25 columns; SchemaVerifier 18 and 24 to 25; a realistic v24 phone with banks, cards, two closed accounts and two statement checks upgrades with every row kept and the fields null, twice; two phones add, edit, clear and stop; an alpha.12 payload adds with nulls and keeps fields on edit; unknown keys; the alpha.12 reader read from git; the passbook fallback; v25 and v24 backups; no notification, Activity or server reads; no Supabase migration). `v3_log_privacy_test.dart` greps logs, analytics and crash reports for the fields. Older release tests: the current schema pins go to 25; `dropV25AccountColumns` / `asTrueV24` (test helpers) keep the alpha.10 and alpha.11 phones true v23 and v24 phones, and their "nothing lost" checks now expect the three null columns. "Current account" is PROPOSED 4 (NO-FRAME).
+
 - **Phase 21b (`V3.21p`): the Home bell opens Activity (`Dec 17, 2026`)**:
   - *Outcome*:
     - **A bell sits next to the settings gear in Home's header** (Ancy's 5 Dec Home; decision of 14 Dec). A tap opens Activity, the same page More settings opens, with the back arrow.

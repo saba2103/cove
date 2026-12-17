@@ -227,6 +227,8 @@ void main() {
     dir = await Directory.systemTemp.createTemp('cove_v320k_');
     root = Directory('${dir.path}/cove_private')..createSync();
     v23 = await phase20V23File(dir, root, 'v23.sqlite');
+    // V3.21q: a true v23 phone has no v25 account columns.
+    dropV25AccountColumns(v23.path);
   });
 
   tearDownAll(() async {
@@ -245,13 +247,20 @@ void main() {
     final files = _filesUnder(root);
     expect(files, hasLength(80));
     final db = AppDatabase(NativeDatabase(copy));
-    expect(db.schemaVersion, 24);
+    expect(db.schemaVersion, 25);
     await db.customSelect('SELECT 1;').get();
     await db.close();
-    expect(_userVersion(copy.path), 24);
+    expect(_userVersion(copy.path), 25);
     final after = _rawDump(copy.path);
     expect(after.keys.toSet(), {...before.keys, 'local_unshared_entries'});
-    expect(_changed(before, after), isEmpty);
+    // V3.21q: the v25 step adds three null account columns, nothing else.
+    final kept = {
+      ...before,
+      'local_accounts': [
+        for (final r in before['local_accounts']!) '$r|null|null|null',
+      ]..sort(),
+    };
+    expect(_changed(kept, after), isEmpty);
     expect(after['local_unshared_entries'], isEmpty);
     expect(_filesUnder(root), files);
     _report
@@ -456,7 +465,7 @@ void main() {
       final f = File('${dir.path}/fresh.sqlite');
       db = AppDatabase(NativeDatabase(f));
       await db.customSelect('SELECT 1;').get();
-      expect(_userVersion(f.path), 24);
+      expect(_userVersion(f.path), 25);
       c = ProviderContainer(overrides: [
         appDatabaseProvider.overrideWithValue(db),
         homeClockNowProvider.overrideWithValue(_now),

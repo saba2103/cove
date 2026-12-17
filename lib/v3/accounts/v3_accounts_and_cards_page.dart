@@ -594,6 +594,7 @@ class _V3AccountsAndCardsPageState
                   last4: entry.account.last4,
                   type: passbookAccountType(
                     salaryGoesIn: salaryInto.contains(entry.id),
+                    storedType: entry.account.accountType,
                   ),
                   holders: [ownerOf(entry)],
                   onTap: () => _handleOpenEntry(itemContext, entry),

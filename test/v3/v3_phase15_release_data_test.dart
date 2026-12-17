@@ -161,7 +161,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version;').getSingle()).read<int>(
           'user_version',
         ),
-        24,
+        25,
       );
       final c = await phase12Container(db, p12Clocks[3]);
       // Open the Phase 15 providers too: the view and the who cards.
@@ -174,7 +174,7 @@ void main() {
       await db.close();
       expect(
         logs.where((l) => l.contains('migrated')),
-        ['[AppDatabase] schema user_version migrated 22 -> 24'],
+        ['[AppDatabase] schema user_version migrated 22 -> 25'],
         reason: 'only the v23 step (V3.18b) ran',
       );
       expect(after.keys.toSet(), {...before.keys, 'local_file_transfers', 'local_unshared_entries'});

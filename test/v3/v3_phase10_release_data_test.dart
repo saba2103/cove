@@ -49,6 +49,7 @@ import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../drift/generated/schema.dart';
+import '../helpers/phase12_figures.dart' show v25AccountColumns;
 import 'v3_phase8_release_data_test.dart' show seedV20Home, v20Tables;
 
 const String _home = 'home_1'; // the v20 home of seedV20Home
@@ -792,7 +793,7 @@ void main() {
     addTearDown(db.close);
     expect(
       (await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'),
-      24,
+      25,
     );
     final after = await _dbDump(db);
     expect(after.keys.toSet(), {...before.keys, 'local_file_transfers', 'local_unshared_entries'},
@@ -806,7 +807,14 @@ void main() {
           ? <String>{}
           : after[t]!.first.keys.toSet().difference(before[t]!.first.keys.toSet());
       if (before[t]!.isEmpty) continue;
-      expect(added, t == 'local_incomes' ? _v22IncomeColumns : isEmpty, reason: t);
+      expect(
+        added,
+        t == 'local_incomes'
+            ? _v22IncomeColumns
+            // V3.21q: v25 adds the account Type, Note and Joint owner (null).
+            : (t == 'local_accounts' ? v25AccountColumns.toSet() : isEmpty),
+        reason: t,
+      );
     }
     final incomes = await db.select(db.localIncomes).get();
     expect(incomes, hasLength(25));
@@ -892,7 +900,7 @@ void main() {
     final keys = _Keys();
     await keys.saveKey(_home, BackupCrypto.randomBytes(32));
     final v22Payload = await _snapshots(v22, keys).export();
-    expect(v22Payload['schemaVersion'], 24);
+    expect(v22Payload['schemaVersion'], 25);
     final opened = await _throughEnvelope(v22Payload, 23);
 
     // The v21 phone, with its own data.

@@ -164,7 +164,7 @@ void main() {
     // Loans and Savings read it.
     final logs = _captureLogs();
     final db = AppDatabase(NativeDatabase(file));
-    expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 24);
+    expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 25);
     final c = await phase12Container(db, p12Clocks[3]);
     for (final p in [v3HomeDataProvider, v3HomeMissedStackProvider, v3LoansOverviewProvider]) {
       c.listen(p, (_, _) {});
@@ -176,7 +176,7 @@ void main() {
     await db.close();
     expect(
         logs.where((l) => l.contains('migrated')),
-        ['[AppDatabase] schema user_version migrated 22 -> 24'],
+        ['[AppDatabase] schema user_version migrated 22 -> 25'],
         reason: 'only the v23 step (V3.18b) ran',
       );
 
@@ -188,6 +188,7 @@ void main() {
 
     // The schema is exactly the generated v22 one (validated on a copy).
     final copy = file.copySync('${dir.path}/validate.sqlite');
+    dropV25AccountColumns(copy.path); // V3.21q: v22 has no v25 columns.
     final vdb = AppDatabase(NativeDatabase(copy));
     await SchemaVerifier(GeneratedHelper()).migrateAndValidate(vdb, 22);
     await vdb.close();

@@ -213,7 +213,7 @@ Future<File> _v22Copy(Directory dir, String name) async {
   raw.execute("VACUUM INTO '${file.path}';");
   raw.close();
   final db = AppDatabase(NativeDatabase(file));
-  expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 24);
+  expect((await db.customSelect('PRAGMA user_version;').getSingle()).read<int>('user_version'), 25);
   await db.close();
   return file;
 }

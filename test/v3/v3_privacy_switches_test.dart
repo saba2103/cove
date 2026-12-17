@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart' as raw;
 
+import '../helpers/phase12_figures.dart' show dropV25AccountColumns;
 import '../helpers/phase17_figures.dart' show phase17V22File;
 
 const _home = 'home_privacy';
@@ -645,13 +646,14 @@ void main() {
       await db.customStatement('DROP TABLE local_unshared_entries;');
       await db.customStatement('PRAGMA user_version = 23;');
       await db.close();
+      dropV25AccountColumns(file.path); // V3.21q: no v25 columns at v23.
 
       db = AppDatabase(NativeDatabase(file));
       expect(await counts(db), before);
       expect(
         (await db.customSelect('PRAGMA user_version;').getSingle())
             .read<int>('user_version'),
-        24,
+        25,
       );
       await db.markUnsharedEntry(id: 'e1', homeId: _home, kind: 'spends');
       expect(await db.isUnsharedEntry('e1'), isTrue);
@@ -676,6 +678,7 @@ void main() {
       await db.customStatement('DROP TABLE local_unshared_entries;');
       await db.customStatement('PRAGMA user_version = 23;');
       await db.close();
+      dropV25AccountColumns(file.path); // V3.21q: no v25 columns at v23.
 
       Map<String, List<String>> dump() {
         final r = raw.sqlite3.open(file.path);
@@ -707,10 +710,17 @@ void main() {
       expect(after.keys.toSet(), {...before.keys, 'local_unshared_entries'});
       expect(after['local_unshared_entries'], isEmpty);
       for (final t in before.keys) {
-        expect(after[t], before[t], reason: t);
+        // V3.21q: the v25 step adds three null account columns.
+        final want = t == 'local_accounts'
+            ? ([
+                for (final r in before[t]!)
+                  jsonEncode([...(jsonDecode(r) as List), 'null', 'null', 'null']),
+              ]..sort())
+            : before[t];
+        expect(after[t], want, reason: t);
       }
       final r = raw.sqlite3.open(file.path);
-      expect(r.select('PRAGMA user_version').first.values.first, 24);
+      expect(r.select('PRAGMA user_version').first.values.first, 25);
       r.close();
     });
   });

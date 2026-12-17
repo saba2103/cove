@@ -350,6 +350,11 @@ class AccountsController {
     }
   }
 
+  static String? _cleanAccountNote(String? note) {
+    final clean = note?.trim();
+    return clean == null || clean.isEmpty ? null : clean;
+  }
+
   /// Encodes a [LocalAccount] payload for `account_added`, `account_updated`,
   /// or `account_stopped`.
   static Map<String, dynamic> encodeAccountPayload({
@@ -373,6 +378,12 @@ class AccountsController {
       'updated_at': account.updatedAt.toUtc().toIso8601String(),
       'updated_by': updatedBy,
       'closed_at': account.closedAt?.toUtc().toIso8601String(),
+      // Schema v25 (`V3.21q`): always sent, so a cleared field clears on the
+      // other phone too. Older builds read the keys above by name and skip
+      // these.
+      'account_type': account.accountType,
+      'account_note': account.accountNote,
+      'is_joint': account.isJoint,
       if (restoredChecks.isNotEmpty) 'restored_checks': restoredChecks,
       if (restoredAfterDelete) 'restored_after_delete': true,
     };
@@ -433,6 +444,9 @@ class AccountsController {
     int? statementDay,
     int? dueDay,
     int topUpDay = kDefaultBankTopUpDay,
+    AccountType? accountType,
+    String? accountNote,
+    bool? isJoint,
     DateTime? nowOverride,
   }) async {
     final cleanNickname = nickname.trim();
@@ -502,6 +516,9 @@ class AccountsController {
       createdBy: actorId,
       updatedAt: nowUtc,
       closedAt: null,
+      accountType: accountType?.wireValue,
+      accountNote: _cleanAccountNote(accountNote),
+      isJoint: isJoint,
     );
 
     final payload = encodeAccountPayload(
@@ -546,6 +563,10 @@ class AccountsController {
     int? dueDay,
     bool clearDueDay = false,
     int? topUpDay,
+    AccountType? accountType,
+    bool clearAccountType = false,
+    String? accountNote,
+    bool? isJoint,
     DateTime? nowOverride,
   }) async {
     final existing = await _db.getAccountById(id);
@@ -627,6 +648,14 @@ class AccountsController {
       createdBy: existing.createdBy,
       updatedAt: nowUtc,
       closedAt: existing.closedAt,
+      accountType: clearAccountType
+          ? null
+          : (accountType?.wireValue ?? existing.accountType),
+      // An empty note clears it; null leaves it as it is.
+      accountNote: accountNote != null
+          ? _cleanAccountNote(accountNote)
+          : existing.accountNote,
+      isJoint: isJoint ?? existing.isJoint,
     );
 
     await _emitAndEnsureApplied(
@@ -644,7 +673,10 @@ class AccountsController {
             row.ownerUserId == nextOwner &&
             row.statementDay == nextStatementDay &&
             row.dueDay == nextDueDay &&
-            row.topUpDay == nextTopUpDay;
+            row.topUpDay == nextTopUpDay &&
+            row.accountType == updatedRow.accountType &&
+            row.accountNote == updatedRow.accountNote &&
+            row.isJoint == updatedRow.isJoint;
       },
     );
 

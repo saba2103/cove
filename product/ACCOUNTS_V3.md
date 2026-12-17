@@ -187,7 +187,7 @@ All rupee arithmetic runs in integer paise (`moneyAmountInPaise` / `paiseToRupee
 ## 9. Accounts and cards screens and Stop tracking (`V3.16g`, entry 53)
 - **The + asks first.** Accounts' + (and a chip row's `+ Add account` where both a card and an account fit) asks "A card / An account" (`pickAddAccountKind`); the sheet is then **Add a card** or **Add an account**, with "New card" / "New account" at the top right in place of the old Bank account / Card switch. An account's first field is BANK; LAST 4; WHOSE after the schedule rows; **Add card** / **Add account**.
 - **Kept without a frame:** a card's schedule line and an account's Top up reminder on row (the top-up reminders need the day).
-- **Not built (no column, schema stays v22):** an account's TYPE chips (Savings, Salary, Current), its NOTE and the Joint owner. Pays from keeps reading Salary when a salary goes into the account, Savings otherwise. Saba decides whether to add the columns in a later migration.
+- **Type, Note and Joint owner** were not built here (no column at v22); V3.21q added the columns at schema v25 (section 11) and V3.21r the screens.
 - **No field takes more than four digits of a number.** LAST 4 refuses anything but four digits (never cuts it), and a nickname with five or more digits in a row (spaces or dashes allowed between) is refused with the same line.
 - **Link EMIs to this card?** "Link EMIs to <card>?", the line "EMIs that ride on a card bill show on its statement check. Pick the ones on ··3390.", a tick row per matched EMI ("₹4,165 a month · 8 left", all ticked), **Link N EMIs** (off with none ticked) and **Not now**. Only the ticked EMIs get the card.
 - **Stop tracking is for accounts only.** The Edit account form has the link "Stop tracking this account"; Edit card has none (cards stopped before stay under Stopped).
@@ -196,6 +196,14 @@ All rupee arithmetic runs in integer paise (`moneyAmountInPaise` / `paiseToRupee
 
 ## 10. Passbooks and card faces (`V3.19e`, entries 09, 65, 79)
 - **An account is a passbook page, a card is its face.** Details only, never transactions, so any number of accounts stacks the same way. Card faces use the home creator's colour (`cardFaceYours`) or the partner's (`cardFaceTheirs`) on both phones.
-- **The type is derived, not stored (PROPOSED).** "Salary account" when a running salary goes into the account, "Savings account" otherwise, the same rule as Pays from (`salaryAccountIds`). Type chips, the note and joint accounts still need columns (a migration); Saba decides. A joint account would show in all three views.
+- **The type is stored when set, else derived (PROPOSED).** Since V3.21q the passbook shows the account's stored Type; with none, "Salary account" when a running salary goes into the account, "Savings account" otherwise, the same rule as Pays from (`salaryAccountIds`). A joint account would show in all three views.
 - **The chip is painted** (`V3CardChipPainter`), so it is crisp at any density.
 - **Product name** "Accounts & cards"; the page title is "Accounts" because the longer name does not fit beside the switch and +.
+
+## 11. Type, Note and Joint owner: the data (`V3.21q`, schema v25)
+- **What the frames ask** (Add an account / Edit account, prototype `wave9.js` `SHEETS.addAcct`, `wave6.js` `SHEETS.editFields`): BANK (the nickname), LAST 4, TYPE chips **Savings / Salary / Current**, NOTE (free text, e.g. "For the home", "Salary lands here"), and WHOSE **You / <partner> / Joint**. Cards have no Type, Note or Joint (Whose is You / <partner>).
+- **Joint owner is a yes or no, not a person.** "Joint" means both people of the home ("Joint, both of you"; both photos; it shows in all three views). Stored as `is_joint` (bool, null = not joint); `owner_user_id` stays the one who holds it for reminders.
+- **Columns** (all nullable, null on every older account): `account_type` (`'savings' | 'salary' | 'current'`), `account_note` (trimmed; empty is null), `is_joint`. Local only; the server sees only the encrypted payload.
+- **Sync rule:** a payload without a key keeps what the row has (an alpha.12 phone never wipes a field); a key sent as null clears it; a type this build does not know keeps the stored one; unknown keys are ignored.
+- **Passbook:** the stored Type, else the worked-out one (salary goes in, else savings). Pays from still reads the worked-out kind (V3.21r decides).
+- **Privacy:** the Note and Joint owner are shared with the partner like the rest of the account and never appear in a log, analytics event, notification or crash report (`test/v3/v3_log_privacy_test.dart`, `test/v3/v3_21q_account_fields_test.dart`).

@@ -16626,6 +16626,42 @@ class $LocalAccountsTable extends LocalAccounts
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _accountTypeMeta = const VerificationMeta(
+    'accountType',
+  );
+  @override
+  late final GeneratedColumn<String> accountType = GeneratedColumn<String>(
+    'account_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountNoteMeta = const VerificationMeta(
+    'accountNote',
+  );
+  @override
+  late final GeneratedColumn<String> accountNote = GeneratedColumn<String>(
+    'account_note',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isJointMeta = const VerificationMeta(
+    'isJoint',
+  );
+  @override
+  late final GeneratedColumn<bool> isJoint = GeneratedColumn<bool>(
+    'is_joint',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_joint" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -16641,6 +16677,9 @@ class $LocalAccountsTable extends LocalAccounts
     createdBy,
     updatedAt,
     closedAt,
+    accountType,
+    accountNote,
+    isJoint,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -16753,6 +16792,30 @@ class $LocalAccountsTable extends LocalAccounts
         closedAt.isAcceptableOrUnknown(data['closed_at']!, _closedAtMeta),
       );
     }
+    if (data.containsKey('account_type')) {
+      context.handle(
+        _accountTypeMeta,
+        accountType.isAcceptableOrUnknown(
+          data['account_type']!,
+          _accountTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('account_note')) {
+      context.handle(
+        _accountNoteMeta,
+        accountNote.isAcceptableOrUnknown(
+          data['account_note']!,
+          _accountNoteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_joint')) {
+      context.handle(
+        _isJointMeta,
+        isJoint.isAcceptableOrUnknown(data['is_joint']!, _isJointMeta),
+      );
+    }
     return context;
   }
 
@@ -16814,6 +16877,18 @@ class $LocalAccountsTable extends LocalAccounts
         DriftSqlType.dateTime,
         data['${effectivePrefix}closed_at'],
       ),
+      accountType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_type'],
+      ),
+      accountNote: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_note'],
+      ),
+      isJoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_joint'],
+      ),
     );
   }
 
@@ -16837,6 +16912,18 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
   final String createdBy;
   final DateTime updatedAt;
   final DateTime? closedAt;
+
+  /// The Type chip: 'savings' | 'salary' | 'current' ([AccountType]). Null
+  /// means the type is worked out as before (salary goes in, else savings).
+  final String? accountType;
+
+  /// The Note ("For the home", "Salary lands here"). Shared with the partner
+  /// like the rest of the account; never logged.
+  final String? accountNote;
+
+  /// Whose = Joint: the account belongs to both people of the home (a yes or
+  /// no, not a person). Null or false means the one owner in [ownerUserId].
+  final bool? isJoint;
   const LocalAccount({
     required this.id,
     required this.homeId,
@@ -16851,6 +16938,9 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
     required this.createdBy,
     required this.updatedAt,
     this.closedAt,
+    this.accountType,
+    this.accountNote,
+    this.isJoint,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -16873,6 +16963,15 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || closedAt != null) {
       map['closed_at'] = Variable<DateTime>(closedAt);
+    }
+    if (!nullToAbsent || accountType != null) {
+      map['account_type'] = Variable<String>(accountType);
+    }
+    if (!nullToAbsent || accountNote != null) {
+      map['account_note'] = Variable<String>(accountNote);
+    }
+    if (!nullToAbsent || isJoint != null) {
+      map['is_joint'] = Variable<bool>(isJoint);
     }
     return map;
   }
@@ -16898,6 +16997,15 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
       closedAt: closedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(closedAt),
+      accountType: accountType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountType),
+      accountNote: accountNote == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountNote),
+      isJoint: isJoint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isJoint),
     );
   }
 
@@ -16920,6 +17028,9 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
       createdBy: serializer.fromJson<String>(json['createdBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       closedAt: serializer.fromJson<DateTime?>(json['closedAt']),
+      accountType: serializer.fromJson<String?>(json['accountType']),
+      accountNote: serializer.fromJson<String?>(json['accountNote']),
+      isJoint: serializer.fromJson<bool?>(json['isJoint']),
     );
   }
   @override
@@ -16939,6 +17050,9 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
       'createdBy': serializer.toJson<String>(createdBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'closedAt': serializer.toJson<DateTime?>(closedAt),
+      'accountType': serializer.toJson<String?>(accountType),
+      'accountNote': serializer.toJson<String?>(accountNote),
+      'isJoint': serializer.toJson<bool?>(isJoint),
     };
   }
 
@@ -16956,6 +17070,9 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
     String? createdBy,
     DateTime? updatedAt,
     Value<DateTime?> closedAt = const Value.absent(),
+    Value<String?> accountType = const Value.absent(),
+    Value<String?> accountNote = const Value.absent(),
+    Value<bool?> isJoint = const Value.absent(),
   }) => LocalAccount(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -16970,6 +17087,9 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
     createdBy: createdBy ?? this.createdBy,
     updatedAt: updatedAt ?? this.updatedAt,
     closedAt: closedAt.present ? closedAt.value : this.closedAt,
+    accountType: accountType.present ? accountType.value : this.accountType,
+    accountNote: accountNote.present ? accountNote.value : this.accountNote,
+    isJoint: isJoint.present ? isJoint.value : this.isJoint,
   );
   LocalAccount copyWithCompanion(LocalAccountsCompanion data) {
     return LocalAccount(
@@ -16990,6 +17110,13 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       closedAt: data.closedAt.present ? data.closedAt.value : this.closedAt,
+      accountType: data.accountType.present
+          ? data.accountType.value
+          : this.accountType,
+      accountNote: data.accountNote.present
+          ? data.accountNote.value
+          : this.accountNote,
+      isJoint: data.isJoint.present ? data.isJoint.value : this.isJoint,
     );
   }
 
@@ -17008,7 +17135,10 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
           ..write('createdAt: $createdAt, ')
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('closedAt: $closedAt')
+          ..write('closedAt: $closedAt, ')
+          ..write('accountType: $accountType, ')
+          ..write('accountNote: $accountNote, ')
+          ..write('isJoint: $isJoint')
           ..write(')'))
         .toString();
   }
@@ -17028,6 +17158,9 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
     createdBy,
     updatedAt,
     closedAt,
+    accountType,
+    accountNote,
+    isJoint,
   );
   @override
   bool operator ==(Object other) =>
@@ -17045,7 +17178,10 @@ class LocalAccount extends DataClass implements Insertable<LocalAccount> {
           other.createdAt == this.createdAt &&
           other.createdBy == this.createdBy &&
           other.updatedAt == this.updatedAt &&
-          other.closedAt == this.closedAt);
+          other.closedAt == this.closedAt &&
+          other.accountType == this.accountType &&
+          other.accountNote == this.accountNote &&
+          other.isJoint == this.isJoint);
 }
 
 class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
@@ -17062,6 +17198,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
   final Value<String> createdBy;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> closedAt;
+  final Value<String?> accountType;
+  final Value<String?> accountNote;
+  final Value<bool?> isJoint;
   final Value<int> rowid;
   const LocalAccountsCompanion({
     this.id = const Value.absent(),
@@ -17077,6 +17216,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
     this.createdBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.closedAt = const Value.absent(),
+    this.accountType = const Value.absent(),
+    this.accountNote = const Value.absent(),
+    this.isJoint = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalAccountsCompanion.insert({
@@ -17093,6 +17235,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
     required String createdBy,
     required DateTime updatedAt,
     this.closedAt = const Value.absent(),
+    this.accountType = const Value.absent(),
+    this.accountNote = const Value.absent(),
+    this.isJoint = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -17117,6 +17262,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
     Expression<String>? createdBy,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? closedAt,
+    Expression<String>? accountType,
+    Expression<String>? accountNote,
+    Expression<bool>? isJoint,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -17133,6 +17281,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
       if (createdBy != null) 'created_by': createdBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (closedAt != null) 'closed_at': closedAt,
+      if (accountType != null) 'account_type': accountType,
+      if (accountNote != null) 'account_note': accountNote,
+      if (isJoint != null) 'is_joint': isJoint,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -17151,6 +17302,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
     Value<String>? createdBy,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? closedAt,
+    Value<String?>? accountType,
+    Value<String?>? accountNote,
+    Value<bool?>? isJoint,
     Value<int>? rowid,
   }) {
     return LocalAccountsCompanion(
@@ -17167,6 +17321,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
       createdBy: createdBy ?? this.createdBy,
       updatedAt: updatedAt ?? this.updatedAt,
       closedAt: closedAt ?? this.closedAt,
+      accountType: accountType ?? this.accountType,
+      accountNote: accountNote ?? this.accountNote,
+      isJoint: isJoint ?? this.isJoint,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -17213,6 +17370,15 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
     if (closedAt.present) {
       map['closed_at'] = Variable<DateTime>(closedAt.value);
     }
+    if (accountType.present) {
+      map['account_type'] = Variable<String>(accountType.value);
+    }
+    if (accountNote.present) {
+      map['account_note'] = Variable<String>(accountNote.value);
+    }
+    if (isJoint.present) {
+      map['is_joint'] = Variable<bool>(isJoint.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -17235,6 +17401,9 @@ class LocalAccountsCompanion extends UpdateCompanion<LocalAccount> {
           ..write('createdBy: $createdBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('closedAt: $closedAt, ')
+          ..write('accountType: $accountType, ')
+          ..write('accountNote: $accountNote, ')
+          ..write('isJoint: $isJoint, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -36397,6 +36566,9 @@ typedef $$LocalAccountsTableCreateCompanionBuilder =
       required String createdBy,
       required DateTime updatedAt,
       Value<DateTime?> closedAt,
+      Value<String?> accountType,
+      Value<String?> accountNote,
+      Value<bool?> isJoint,
       Value<int> rowid,
     });
 typedef $$LocalAccountsTableUpdateCompanionBuilder =
@@ -36414,6 +36586,9 @@ typedef $$LocalAccountsTableUpdateCompanionBuilder =
       Value<String> createdBy,
       Value<DateTime> updatedAt,
       Value<DateTime?> closedAt,
+      Value<String?> accountType,
+      Value<String?> accountNote,
+      Value<bool?> isJoint,
       Value<int> rowid,
     });
 
@@ -36488,6 +36663,21 @@ class $$LocalAccountsTableFilterComposer
 
   ColumnFilters<DateTime> get closedAt => $composableBuilder(
     column: $table.closedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountType => $composableBuilder(
+    column: $table.accountType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountNote => $composableBuilder(
+    column: $table.accountNote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isJoint => $composableBuilder(
+    column: $table.isJoint,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -36565,6 +36755,21 @@ class $$LocalAccountsTableOrderingComposer
     column: $table.closedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get accountType => $composableBuilder(
+    column: $table.accountType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountNote => $composableBuilder(
+    column: $table.accountNote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isJoint => $composableBuilder(
+    column: $table.isJoint,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalAccountsTableAnnotationComposer
@@ -36618,6 +36823,19 @@ class $$LocalAccountsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get closedAt =>
       $composableBuilder(column: $table.closedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get accountType => $composableBuilder(
+    column: $table.accountType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountNote => $composableBuilder(
+    column: $table.accountNote,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isJoint =>
+      $composableBuilder(column: $table.isJoint, builder: (column) => column);
 }
 
 class $$LocalAccountsTableTableManager
@@ -36664,6 +36882,9 @@ class $$LocalAccountsTableTableManager
                 Value<String> createdBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> closedAt = const Value.absent(),
+                Value<String?> accountType = const Value.absent(),
+                Value<String?> accountNote = const Value.absent(),
+                Value<bool?> isJoint = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalAccountsCompanion(
                 id: id,
@@ -36679,6 +36900,9 @@ class $$LocalAccountsTableTableManager
                 createdBy: createdBy,
                 updatedAt: updatedAt,
                 closedAt: closedAt,
+                accountType: accountType,
+                accountNote: accountNote,
+                isJoint: isJoint,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -36696,6 +36920,9 @@ class $$LocalAccountsTableTableManager
                 required String createdBy,
                 required DateTime updatedAt,
                 Value<DateTime?> closedAt = const Value.absent(),
+                Value<String?> accountType = const Value.absent(),
+                Value<String?> accountNote = const Value.absent(),
+                Value<bool?> isJoint = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalAccountsCompanion.insert(
                 id: id,
@@ -36711,6 +36938,9 @@ class $$LocalAccountsTableTableManager
                 createdBy: createdBy,
                 updatedAt: updatedAt,
                 closedAt: closedAt,
+                accountType: accountType,
+                accountNote: accountNote,
+                isJoint: isJoint,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

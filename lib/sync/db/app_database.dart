@@ -871,6 +871,20 @@ class LocalAccounts extends Table {
   DateTimeColumn get closedAt =>
       dateTime().nullable()(); // nullable, for "stop tracking"
 
+  // Schema v25 (`V3.21q`): what the Add and Edit account sheets ask for a
+  // bank account. Null on every account made before v25, and on cards.
+  /// The Type chip: 'savings' | 'salary' | 'current' ([AccountType]). Null
+  /// means the type is worked out as before (salary goes in, else savings).
+  TextColumn get accountType => text().nullable()();
+
+  /// The Note ("For the home", "Salary lands here"). Shared with the partner
+  /// like the rest of the account; never logged.
+  TextColumn get accountNote => text().nullable()();
+
+  /// Whose = Joint: the account belongs to both people of the home (a yes or
+  /// no, not a person). Null or false means the one owner in [ownerUserId].
+  BoolColumn get isJoint => boolean().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -1259,7 +1273,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Current Drift schema version (`PRAGMA user_version`).
-  static const int currentSchemaVersion = 24;
+  static const int currentSchemaVersion = 25;
 
   /// Tables that are never written into a backup and never restored from
   /// one (`V3.18b`). A restore empties them, so a new phone starts its file
@@ -1475,7 +1489,20 @@ class AppDatabase extends _$AppDatabase {
               "SELECT name FROM sqlite_master WHERE type='table' AND name='local_accounts';",
             ).get();
             if (existingAccountsTable.isEmpty) {
-              await m.createTable(localAccounts);
+              // The table as v18 made it; v25 (`V3.21q`) adds its columns,
+              // so every path to v25 ends with the same table.
+              await customStatement(
+                'CREATE TABLE IF NOT EXISTS "local_accounts" ("id" TEXT NOT NULL, '
+                '"home_id" TEXT NOT NULL, "kind" TEXT NOT NULL, '
+                '"nickname" TEXT NOT NULL, "last4" TEXT NOT NULL CHECK '
+                "(last4 GLOB '[0-9][0-9][0-9][0-9]'), "
+                '"owner_user_id" TEXT NOT NULL, "statement_day" INTEGER NULL, '
+                '"due_day" INTEGER NULL, '
+                '"top_up_day" INTEGER NOT NULL DEFAULT 28, '
+                '"created_at" INTEGER NOT NULL, "created_by" TEXT NOT NULL, '
+                '"updated_at" INTEGER NOT NULL, "closed_at" INTEGER NULL, '
+                'PRIMARY KEY(id));',
+              );
             }
             await customStatement(
               'CREATE INDEX IF NOT EXISTS idx_local_accounts_home ON local_accounts (home_id);',
@@ -1549,6 +1576,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 24 && to >= 24) {
             await _migrateToV24(m);
+          }
+          if (from < 25 && to >= 25) {
+            await _migrateToV25(m);
           }
           debugPrint('[AppDatabase] schema user_version migrated $from -> $to');
         },
@@ -1730,6 +1760,25 @@ class AppDatabase extends _$AppDatabase {
         .get();
   }
 
+
+  /// Additive schema v25 migration (`V3.21q`): an account's Type, Note and
+  /// Joint owner. Every existing account gets null, so it reads exactly as
+  /// before. Safe to run twice.
+  Future<void> _migrateToV25(Migrator m) async {
+    final rows = await customSelect(
+      "PRAGMA table_info('local_accounts');",
+    ).get();
+    final existing = rows.map((r) => r.data['name']?.toString()).toSet();
+    for (final col in <GeneratedColumn<Object>>[
+      localAccounts.accountType,
+      localAccounts.accountNote,
+      localAccounts.isJoint,
+    ]) {
+      if (!existing.contains(col.$name)) {
+        await m.addColumn(localAccounts, col);
+      }
+    }
+  }
 
   /// Additive schema v23 migration (`V3.18b`): the local file transfer table
   /// and its two indexes, nothing else. Safe to run twice.

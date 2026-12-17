@@ -11,6 +11,7 @@
 // plus a by-you bill, a by-you loan and a by-you SIP left unpaid (so bills,
 // EMIs and savings are missed) and a sofa that puts November over budget,
 // opened once by v22 (as a 3.0.0 phone holds it).
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cove/features/auth/auth_controller.dart';
@@ -37,6 +38,8 @@ import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
+// ignore: depend_on_referenced_packages
+import 'package:sqlite3/sqlite3.dart' as raw3;
 
 import '../drift/generated/schema.dart';
 import '../v3/v3_phase10_release_data_test.dart' show seedV21Phone;
@@ -172,8 +175,56 @@ Future<File> phase12V22File(Directory dir, String name) async {
   return file;
 }
 
-/// Closes [db] as a true v22 phone: drops what v23 (`V3.18b`) and v24
-/// (`V3.20g`) added, so the next open runs the real 22 -> 24 steps.
+/// The columns schema v25 (`V3.21q`) added to `local_accounts`.
+const List<String> v25AccountColumns = <String>[
+  'account_type',
+  'account_note',
+  'is_joint',
+];
+
+/// Drops what v25 (`V3.21q`) added from the closed file at [path], so a phone
+/// built by today's code is a true v24 (or older) phone again.
+void dropV25AccountColumns(String path) {
+  final r = raw3.sqlite3.open(path);
+  try {
+    final have = {
+      for (final row in r.select("PRAGMA table_info('local_accounts');"))
+        row['name'] as String,
+    };
+    for (final c in v25AccountColumns) {
+      if (have.contains(c)) r.execute('ALTER TABLE local_accounts DROP COLUMN $c;');
+    }
+  } finally {
+    r.close();
+  }
+}
+
+/// Raw `local_accounts` rows (JSON lists of values) as the v25 step leaves
+/// them: every value kept, the three new columns appended as null.
+List<String> withV25AccountNulls(List<String> rows) => [
+      for (final r in rows)
+        jsonEncode([...(jsonDecode(r) as List), null, null, null]),
+    ];
+
+/// A raw `sqlite_master` dump (JSON lists starting type, name) without the
+/// `local_accounts` table row, the one row the v25 step changes.
+List<String> withoutAccountsTableSql(List<String> schema) => [
+      for (final s in schema)
+        if (!s.startsWith('["table","local_accounts"')) s,
+    ];
+
+/// Makes the closed file at [path] a true v24 phone (alpha.11, alpha.12).
+void asTrueV24(String path) {
+  dropV25AccountColumns(path);
+  final r = raw3.sqlite3.open(path);
+  r.execute('PRAGMA user_version = 24;');
+  r.close();
+}
+
+/// Closes [db] as a v22 phone: drops what v23 (`V3.18b`) and v24
+/// (`V3.20g`) added, so the next open runs the real 22 -> 24 steps. The v25
+/// account columns (`V3.21q`) stay (all null), so the v25 step adds nothing
+/// here; [dropV25AccountColumns] makes a file a true pre-v25 phone.
 Future<void> closeAsV22(AppDatabase db) async {
   await db.customStatement('DROP TABLE IF EXISTS local_file_transfers;');
   await db.customStatement('DROP TABLE IF EXISTS local_unshared_entries;');

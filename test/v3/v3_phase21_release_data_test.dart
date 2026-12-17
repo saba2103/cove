@@ -305,6 +305,8 @@ void main() {
     dir = await Directory.systemTemp.createTemp('cove_v321k_data_');
     root = Directory('${dir.path}/cove_private')..createSync();
     v24 = await phase21V24File(dir, root, 'v24.sqlite');
+    // V3.21q: today's code opened it at v25; make it a true v24 phone again.
+    asTrueV24(v24.path);
     fixture = jsonDecode(
       File('test/v3/fixtures/phase21_figures_alpha11.json').readAsStringSync(),
     ) as Map<String, dynamic>;
@@ -312,7 +314,9 @@ void main() {
 
   tearDownAll(() => dir.delete(recursive: true));
 
-  test('1. a realistic v24 phone opens at v24: every row, the schema and '
+  // V3.21q: the v24 phone now takes the v25 step (three null account
+  // columns); everything else is as Phase 21 left it.
+  test('1. a realistic v24 phone opens at v25: every row, the schema and '
       'every file kept; a second open changes nothing', () async {
     final copy = v24.copySync('${dir.path}/open.sqlite');
     expect(_userVersion(copy), 24);
@@ -333,29 +337,31 @@ void main() {
     expect(filesBefore, hasLength(80));
 
     final db = AppDatabase(NativeDatabase(copy));
-    expect(db.schemaVersion, 24, reason: 'Phase 21 added no column or table');
+    expect(db.schemaVersion, 25, reason: 'Phase 21 added no column or table');
     expect(await db.select(db.localExpenses).get(),
         hasLength(before['local_expenses']!.length));
     expect(await db.select(db.localMoodEntries).get(), hasLength(90));
     await db.close();
 
-    expect(_userVersion(copy), 24);
-    expect(_schema(copy), schemaBefore);
-    expect(_rawDump(copy), before);
+    expect(_userVersion(copy), 25);
+    final schemaAfter = _schema(copy);
+    expect(withoutAccountsTableSql(schemaAfter), withoutAccountsTableSql(schemaBefore));
+    final after = {...before, 'local_accounts': withV25AccountNulls(before['local_accounts']!)};
+    expect(_rawDump(copy), after);
     expect(_filesUnder(root), filesBefore);
 
     final again = AppDatabase(NativeDatabase(copy));
     await again.customSelect('SELECT 1;').get();
     await again.close();
-    expect(_userVersion(copy), 24);
-    expect(_schema(copy), schemaBefore);
-    expect(_rawDump(copy), before);
+    expect(_userVersion(copy), 25);
+    expect(_schema(copy), schemaAfter);
+    expect(_rawDump(copy), after);
     expect(_filesUnder(root), filesBefore);
 
     File('build/reports/V3.21k_data_tables.json')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(jsonEncode({
-        'user_version': [24, 24],
+        'user_version': [24, 25],
         'files': filesBefore.length,
         'tables': {for (final e in before.entries) e.key: e.value.length},
       }));
@@ -370,7 +376,7 @@ void main() {
 
     final copy = v24.copySync('${dir.path}/figures.sqlite');
     final now = _json(await phase21Figures(copy)) as Map<String, dynamic>;
-    expect(_userVersion(copy), 24);
+    expect(_userVersion(copy), 25);
     final old = fixture['figures'] as Map<String, dynamic>;
     expect(now.keys, old.keys);
     final diffs = <String, (Object?, Object?)>{};

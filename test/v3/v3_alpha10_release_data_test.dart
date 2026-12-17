@@ -420,7 +420,7 @@ void main() {
       final first = AppDatabase(NativeDatabase(v22));
       await first.customSelect('SELECT 1;').get();
       await first.close();
-      expect(_userVersion(v22.path), 24);
+      expect(_userVersion(v22.path), 25);
       _seedAlpha9Extras(v22.path);
       _appIds(v22.path);
 
@@ -468,7 +468,7 @@ void main() {
       // The copy this build opens.
       copy = '${dir.path}/v23.sqlite';
       v22.copySync(copy);
-      expect(_userVersion(copy), 24);
+      expect(_userVersion(copy), 25);
       dumpBefore = _rawDump(copy);
       schemaBefore = _schemaSql(copy);
       filesBefore = _filesUnder(root);
@@ -503,9 +503,9 @@ void main() {
     }}; ${filesBefore.length} sealed files on disk.\n');
 
     // 1. Opened: no migration, nothing changed.
-    expect(db.schemaVersion, 24, reason: 'Phase 19 adds no migration');
+    expect(db.schemaVersion, 25, reason: 'Phase 19 adds no migration');
     await tester.runAsync(() async {
-      expect(_userVersion(copy), 24);
+      expect(_userVersion(copy), 25);
       expect(_schemaSql(copy), schemaBefore);
       expect(_changes(dumpBefore, _rawDump(copy)), isEmpty);
       expect(_filesUnder(root), filesBefore);
@@ -636,7 +636,7 @@ void main() {
 
     // Looking wrote nothing: every row and every file as it was.
     await tester.runAsync(() async {
-      expect(_userVersion(copy), 24);
+      expect(_userVersion(copy), 25);
       expect(_schemaSql(copy), schemaBefore);
       final changes = _changes(dumpBefore, _rawDump(copy));
       expect(changes, isEmpty, reason: '$changes');

@@ -65,6 +65,31 @@ void main() {
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 
+  // V3.21q: an account's Type, Note and Joint owner are shared with the
+  // partner like the rest of the account and never logged or reported.
+  test('no log, analytics or crash-report line names an account Type, Note '
+      'or Joint owner', () {
+    final report = RegExp(
+      r'\b(debugPrint|print|log|developer\.log|logger\.\w+|recordError|'
+      r'logEvent|setCustomKey|addBreadcrumb|captureException|captureMessage)\s*\(',
+    );
+    final field = RegExp(
+      r'accountNote|account_note|accountType|account_type|isJoint|is_joint',
+    );
+    final hits = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      if (f.path.endsWith('.g.dart')) continue;
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (!report.hasMatch(lines[i])) continue;
+        final text = lines[i] + (i + 1 < lines.length ? lines[i + 1] : '');
+        if (field.hasMatch(text)) hits.add('${f.path}:${i + 1}');
+      }
+    }
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
   test('the partner profile log line has no name or id', () {
     final src = File(
       'lib/features/profile/partner_profile_controller.dart',

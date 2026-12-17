@@ -436,6 +436,8 @@ void main() {
     dir = await Directory.systemTemp.createTemp('cove_v320j_data_');
     root = Directory('${dir.path}/cove_private')..createSync();
     v23 = await phase20V23File(dir, root, 'v23.sqlite');
+    // V3.21q: a true v23 phone has no v25 account columns.
+    dropV25AccountColumns(v23.path);
     final prefs = await SharedPreferences.getInstance();
     builtPrefs = {for (final k in prefs.getKeys()) k: prefs.get(k)!};
   });
@@ -465,24 +467,31 @@ void main() {
     expect(filesBefore, hasLength(80));
 
     final db = AppDatabase(NativeDatabase(copy));
-    expect(db.schemaVersion, 24, reason: 'V3.20g added local_unshared_entries');
+    expect(db.schemaVersion, 25, reason: 'V3.20g added local_unshared_entries');
     expect(await db.select(db.localExpenses).get(), hasLength(before['local_expenses']!.length));
     expect(await db.select(db.localPapers).get(), hasLength(15));
     expect(await db.select(db.localUnsharedEntries).get(), isEmpty);
     expect(await db.isUnsharedEntry('p20_activity_0'), isFalse);
     await db.close();
 
-    expect(_userVersion(copy), 24);
+    expect(_userVersion(copy), 25);
     final after = _rawDump(copy);
     expect(after.keys.toSet(), {...before.keys, 'local_unshared_entries'});
     expect(after['local_unshared_entries'], isEmpty);
     for (final t in before.keys) {
-      expect(after[t], before[t], reason: t);
+      // V3.21q: the v25 step adds three null account columns.
+      expect(
+        after[t],
+        t == 'local_accounts' ? withV25AccountNulls(before[t]!) : before[t],
+        reason: t,
+      );
     }
     final schemaAfter = _schema(copy);
     expect(
-      schemaAfter.where((s) => !s.contains('local_unshared_entries')).toList(),
-      schemaBefore,
+      withoutAccountsTableSql(
+        schemaAfter.where((s) => !s.contains('local_unshared_entries')).toList(),
+      ),
+      withoutAccountsTableSql(schemaBefore),
     );
     // The new table and its primary-key index, nothing else.
     expect(schemaAfter.where((s) => s.contains('local_unshared_entries')), hasLength(2));
@@ -492,7 +501,7 @@ void main() {
     final again = AppDatabase(NativeDatabase(copy));
     await again.customSelect('SELECT 1;').get();
     await again.close();
-    expect(_userVersion(copy), 24);
+    expect(_userVersion(copy), 25);
     expect(_schema(copy), schemaAfter);
     expect(_rawDump(copy), after);
     expect(_filesUnder(root), filesBefore);
@@ -543,7 +552,7 @@ void main() {
     expect((await PartnerShareStates.load(p12Ancy)).values, everyElement(isTrue));
 
     final now = _json(await phase20Figures(copy)) as Map<String, dynamic>;
-    expect(_userVersion(copy), 24);
+    expect(_userVersion(copy), 25);
     final old = fixture['figures'] as Map<String, dynamic>;
     expect(now.keys, old.keys);
     final diffs = <String, (Object?, Object?)>{};

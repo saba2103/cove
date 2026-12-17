@@ -691,7 +691,7 @@ void main() {
         await db.close();
       }
       final v23 = raw.sqlite3.open(file.path);
-      expect(v23.select('PRAGMA user_version').first.values.first, 24);
+      expect(v23.select('PRAGMA user_version').first.values.first, 25);
       v23.close();
 
       // The copy this build opens.

@@ -2705,6 +2705,15 @@ class LocalStateStoreImpl implements LocalStateStore {
                   : null;
             }
 
+            // Schema v25 (`V3.21q`): Type, Note and Joint owner. A payload
+            // from an older build has no such keys and keeps what is here.
+            final v25 = readAccountV25Fields(
+              payload,
+              existingType: existingAcc?.accountType,
+              existingNote: existingAcc?.accountNote,
+              existingJoint: existingAcc?.isJoint,
+            );
+
             await db.into(db.localAccounts).insertOnConflictUpdate(
                   LocalAccountsCompanion.insert(
                     id: accId,
@@ -2720,6 +2729,9 @@ class LocalStateStoreImpl implements LocalStateStore {
                     createdBy: createdBy,
                     updatedAt: updatedAt,
                     closedAt: Value(resolvedClosedAt),
+                    accountType: Value(v25.accountType),
+                    accountNote: Value(v25.accountNote),
+                    isJoint: Value(v25.isJoint),
                   ),
                 );
           }

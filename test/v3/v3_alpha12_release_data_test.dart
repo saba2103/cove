@@ -125,6 +125,8 @@ void main() {
     dir = await Directory.systemTemp.createTemp('cove_v321l_');
     root = Directory('${dir.path}/cove_private')..createSync();
     v24 = await phase21V24File(dir, root, 'v24.sqlite');
+    // V3.21q: today's code opened it at v25; make it a true v24 phone again.
+    asTrueV24(v24.path);
     looked = v24.copySync('${dir.path}/looked.sqlite');
     expect(_userVersion(looked), 24);
     widgetsBefore = jsonDecode(jsonEncode(await phase20HomeWidgets(looked)));
@@ -408,7 +410,7 @@ void main() {
     final after = jsonDecode(jsonEncode(await phase20HomeWidgets(looked)));
     expect(after, widgetsBefore);
     expect(_rawDump(looked), rowsBefore);
-    expect(_userVersion(looked), 24);
+    expect(_userVersion(looked), 25);
     _report
       ..writeln("== 6. Home's widgets ==")
       ..writeln('${(after as Map).length} phone/clock points identical before '
