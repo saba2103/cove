@@ -4,7 +4,22 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.13] — unreleased
+## [3.1.0-alpha.13] — 2026-12-18
+
+### Release Summary — Cove 3.1.0-alpha.13 (`3.1.0-alpha.13+27`, display `v3.1-alpha.13`)
+- **Outcome**:
+  - **The web build opens**: the light Cove splash, then "Sign in with Google", instead of a blank page. If a service fails at startup the page says "Something went wrong" with Try again.
+  - **The web address is `https://covepro.vercel.app`, with App Links**: an APK built with the address puts `https://covepro.vercel.app/join#c=<code>` in the QR, so any phone camera opens it, and Android opens Cove for the link once the address is verified. The web page at `/join` shows "Open in Cove".
+  - **Free together shows the current or next window** as a time range ("1 to 5 PM"), keeps it until it ends, then moves to the next one.
+  - **The Home bell opens Activity**, with a small dot when your partner has done something since you last opened it on this phone.
+  - **Accounts have a Type** (Savings, Salary or Current), **a Note** ("For the home") **and a Joint owner**. A joint account shows in both people's views.
+  - **"Document" in the singular** wherever a person reads it: "Add a document", "Add your first document", "Save document", "Edit document" and the rest.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.13+27`, `kCoveCurrentAppVersion = '3.1.0-alpha.13'`, `kCoveCurrentBuildNumber = 27`. About reads `Version v3.1-alpha.13 (27)`, and the old About reads `Cove v3.1-alpha.13 (27) · Designed for Two`. `tool/check_version.dart` passes.
+  - **Database schema v25** (V3.21q): `local_accounts` gains `account_type`, `account_note` and `is_joint`, all null on an upgraded phone. Local only. **Supabase, by hand (Saba): nothing**; no prompt in Phase 21b wrote a server file. Before web sign-in works, the address goes into Supabase Auth's redirect URLs (a dashboard setting, `ROLLOUT_V3_1_ALPHA13.md`).
+  - The web address is set in one place (`tool/cove_web_origin.sh`); `web/.well-known/assetlinks.json` carries the debug key's fingerprint. The APK must be built with `--dart-define=COVE_WEB_ORIGIN=https://covepro.vercel.app` for the link QR and the https App Link filter.
+  - The changes are V3.21m to V3.21t (below). V3.21u adds `test/v3/v3_alpha13_release_data_test.dart` on a copy of the realistic v24 phone: v24 to v25 with every row and file kept; Home's widgets, the headline, the Accounts page and Free together's week equal to alpha.12's for the same phone (captured by alpha.12's own code, `fixtures/phase21b_release_alpha12.json`, through `test/helpers/phase21b_release_capture.dart`); the bell with Activity on old data; Export in CSV and PDF with the word Documents; Home's widgets the same after.
+  - Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA13.md`](./ROLLOUT_V3_1_ALPHA13.md).
 
 ### Changed
 - **Phase 21b (`V3.21t`): phase 21b hardening (`Dec 17, 2026`)**:

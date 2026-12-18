@@ -385,4 +385,7 @@ const _wording = <String, String>{
 /// New literals that are not copy (keys, ids, file names, semantics ids).
 const _notCopy = <String>{
   'Document number', // V3.21s: the perf fixture's names, never on a real screen.
+  // V3.21u: the release's version label.
+  '3.1.0-alpha.13',
+  'Cove v3.1-alpha.13 (27) · Designed for Two',
 };
