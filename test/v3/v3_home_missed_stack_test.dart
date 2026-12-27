@@ -576,9 +576,7 @@ void main() {
 
     // V3.14d (PROPOSED 1): a bill opens its item sheet over Home, not Bills.
     testWidgets('a bill opens its sheet over Home; Close returns with the '
-        'stack as it was', (
-      tester,
-    ) async {
+        'stack as it was', (tester) async {
       final logs = <String>[];
       final oldPrint = debugPrint;
       debugPrint = (String? m, {int? wrapWidth}) => logs.add(m ?? '');
@@ -829,7 +827,13 @@ void main() {
             )
             .first,
       );
-      expect(l1.bottom - restTop.bottom, moreOrLessEquals(4.5));
+      // V3.21v: the layers sit on the stack's eased height (the top card's
+      // eased halfway to the next card's), not on the top card's.
+      final eased =
+          tester.getRect(find.byKey(V3MissedStack.stackKey)).bottom -
+          V3MissedStack.kPeekZone3 -
+          V3Space.md;
+      expect(l1.bottom - eased, moreOrLessEquals(4.5));
       expect(l1.width / restTop.width, moreOrLessEquals(0.975));
       // Past one card the finger's resistance doubles; it stops at one card.
       await g.moveBy(const Offset(0.0, -200.0));

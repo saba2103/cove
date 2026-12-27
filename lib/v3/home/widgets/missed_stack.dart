@@ -236,6 +236,15 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
   double _target = 0.0;
   int _gen = 0;
 
+  /// The side (`1` next, `-1` previous) a spring back comes from, so the
+  /// stack's height does not cross to the other card when the spring passes
+  /// zero by a hair (V3.21v).
+  double _side = 0.0;
+
+  /// How far the height has eased in this spring; it only goes one way, so
+  /// the page below never wobbles back as the spring settles (V3.21v).
+  double _heightT = 0.0;
+
   @override
   void initState() {
     super.initState();
@@ -273,6 +282,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     _drag = 0.0;
     _held = false;
     _moving = false;
+    _side = 0.0;
   }
 
   @override
@@ -321,6 +331,8 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
   void _springTo(double target, double velocity) {
     final gen = ++_gen;
     _target = target;
+    _side = target == 0.0 ? _p.value.sign : target.sign;
+    _heightT = _p.value.abs().clamp(0.0, 1.0);
     _rise.value = 1.0;
     if (!_moving) setState(() => _moving = true);
     final sim = SpringSimulation(
@@ -564,6 +576,18 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     return p;
   }
 
+  /// The signed progress the stack's height follows (V3.21v): the drag, or
+  /// the spring kept on the side it came from, so the height never passes
+  /// the next card's or comes back past the top card's.
+  double _heightProgress(double p) {
+    if (_dragging || _side == 0.0) return p;
+    final t = (p * _side).clamp(0.0, 1.0);
+    _heightT = _target == 0.0
+        ? (t < _heightT ? t : _heightT)
+        : (t > _heightT ? t : _heightT);
+    return _side * _heightT;
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
@@ -605,15 +629,21 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
           : topCard,
     );
 
-    // While moving, every layer is a real card (scaled, so its words do not
-    // reflow) the top card's height; at rest they are plain peeks.
+    // While moving, the next and the previous card are real cards (scaled,
+    // so their words do not reflow) at the stack's eased height (V3.21v);
+    // the layers that only peek are plain peeks, as at rest.
     final ghosts = <int, Widget>{};
     if (moving && n > 1) {
       for (final k in <int>[
         layers,
         for (var j = layers - 1; j >= 1; j--) j,
         -1,
+        0,
       ]) {
+        if (k > 1) {
+          ghosts[k] = const RepaintBoundary(child: _PeekCard());
+          continue;
+        }
         final it = items[(index + k) % n];
         ghosts[k] = RepaintBoundary(
           child: IgnorePointer(
@@ -622,7 +652,7 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
                 item: it,
                 semanticLabel: '',
                 fillHeight: true,
-                shadows: _kPeekShadow,
+                shadows: k == 0 ? _kTopShadow : _kPeekShadow,
                 onOpen: _noop,
                 onNext: null,
                 onPrevious: null,
@@ -635,6 +665,25 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
         );
       }
     }
+
+    // V3.21v: while moving, the next and the previous card are laid out (not
+    // painted) at their own height, so the stack's height can follow the drag
+    // from the top card's height to theirs.
+    Widget? measure(int k) => moving && n > 1
+        ? _MissedStackCard(
+            item: items[(index + k) % n],
+            semanticLabel: '',
+            measureOnly: true,
+            onOpen: _noop,
+            onNext: null,
+            onPrevious: null,
+            onPrimary: _noop,
+            onSecondary: _noop,
+            onSkipEmi: _noop,
+          )
+        : null;
+    final nextCard = measure(1);
+    final previousCard = measure(-1);
 
     return Listener(
       onPointerDown: _onPointerDown,
@@ -694,6 +743,12 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
               animation: Listenable.merge(<Listenable>[_p, _rise]),
               builder: (context, _) {
                 final p = _signed(_p.value);
+                // V3.21v: going back, the top card slides to the first peek
+                // at the stack's eased height, so it lands as the peek.
+                final goingBack = moving && p < 0.0 && ghosts.containsKey(0);
+                // V3.21v: only the card coming to the top shows its words; a
+                // layer that only peeks is a plain peek, as at rest, so a
+                // taller card's words never show in its edge.
                 Widget ghost(int k) => Positioned(
                   key: V3MissedStack.layerKey(k),
                   top: 0.0,
@@ -702,7 +757,9 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
                   right: 0.0,
                   child: V3StackSlot(
                     pose: V3MissedStack.poseAt(k, p, n),
-                    child: ghosts[k]!,
+                    child: k == 1 && p <= 0.0
+                        ? const RepaintBoundary(child: _PeekCard())
+                        : ghosts[k]!,
                   ),
                 );
                 return Stack(
@@ -728,11 +785,20 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
                     Padding(
                       key: const ValueKey<String>('v3_missed_stack_top_slot'),
                       padding: EdgeInsets.only(bottom: under),
-                      child: KeyedSubtree(
-                        key: V3MissedStack.topCardKey,
-                        child: V3StackSlot(pose: _topPose(p), child: top),
+                      child: _EasedHeight(
+                        progress: moving ? _heightProgress(p) : 0.0,
+                        // Going back, the top card is drawn by layer 0 at the
+                        // stack's eased height; this one keeps its taps.
+                        paintTop: !goingBack,
+                        top: KeyedSubtree(
+                          key: V3MissedStack.topCardKey,
+                          child: V3StackSlot(pose: _topPose(p), child: top),
+                        ),
+                        next: nextCard,
+                        previous: previousCard,
                       ),
                     ),
+                    if (goingBack) ghost(0),
                     if (moving && ghosts.containsKey(-1)) ghost(-1),
                   ],
                 );
@@ -786,6 +852,208 @@ class _StackDragRecognizer extends VerticalDragGestureRecognizer {
     }
     final d = _to - (_from ?? _to);
     return d.dy.abs() >= 2.0 * d.dx.abs();
+  }
+}
+
+/// A moving card's words at the layer's height (V3.21v): laid out at their
+/// own height from the top. When the layer is shorter than the words, they
+/// are cut [_kBlank] above its bottom, so the edge that peeks out under the
+/// card in front is blank paper, as a resting peek is.
+class _GhostWords extends SingleChildRenderObjectWidget {
+  /// The card's own space under its buttons (padding and the button's
+  /// overhang).
+  static const double _kBlank = V3Space.md;
+
+  const _GhostWords({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGhostWords();
+}
+
+class _RenderGhostWords extends RenderProxyBox {
+  final LayerHandle<ClipRectLayer> _clip = LayerHandle<ClipRectLayer>();
+
+  @override
+  bool get sizedByParent => true;
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      constraints.biggest;
+
+  @override
+  void performLayout() {
+    child?.layout(
+      BoxConstraints(
+        minWidth: constraints.minWidth,
+        maxWidth: constraints.maxWidth,
+      ),
+      parentUsesSize: true,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final child = this.child;
+    if (child == null) return;
+    if (child.size.height <= size.height) {
+      _clip.layer = null;
+      context.paintChild(child, offset);
+      return;
+    }
+    final h = (size.height - _GhostWords._kBlank).clamp(0.0, size.height);
+    _clip.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      Offset.zero & Size(size.width, h),
+      super.paint,
+      oldLayer: _clip.layer,
+    );
+  }
+
+  @override
+  void dispose() {
+    _clip.layer = null;
+    super.dispose();
+  }
+}
+
+enum _EasedSlot { top, next, previous }
+
+/// The top card at a height eased toward the next card's (V3.21v).
+///
+/// Lays out [top] and, while the stack moves, the [next] and [previous]
+/// cards at their own height (never painted). Its height is the top card's
+/// eased to the next card's by [progress] (`> 0`) or to the previous card's
+/// (`< 0`), so the page below follows the finger and nothing jumps at the
+/// commit. At rest ([progress] `0`) it is the top card's height exactly.
+class _EasedHeight
+    extends SlottedMultiChildRenderObjectWidget<_EasedSlot, RenderBox> {
+  final double progress;
+  final bool paintTop;
+  final Widget top;
+  final Widget? next;
+  final Widget? previous;
+
+  const _EasedHeight({
+    required this.progress,
+    this.paintTop = true,
+    required this.top,
+    this.next,
+    this.previous,
+  });
+
+  @override
+  Iterable<_EasedSlot> get slots => _EasedSlot.values;
+
+  @override
+  Widget? childForSlot(_EasedSlot slot) => switch (slot) {
+    _EasedSlot.top => top,
+    _EasedSlot.next => next,
+    _EasedSlot.previous => previous,
+  };
+
+  @override
+  _RenderEasedHeight createRenderObject(BuildContext context) =>
+      _RenderEasedHeight(progress, paintTop);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderEasedHeight renderObject,
+  ) {
+    renderObject
+      ..progress = progress
+      ..paintTop = paintTop;
+  }
+}
+
+class _RenderEasedHeight extends RenderBox
+    with SlottedContainerRenderObjectMixin<_EasedSlot, RenderBox> {
+  _RenderEasedHeight(this._progress, this._paintTop);
+
+  bool _paintTop;
+  set paintTop(bool v) {
+    if (v == _paintTop) return;
+    _paintTop = v;
+    markNeedsPaint();
+  }
+
+  double _progress;
+  set progress(double v) {
+    if (v == _progress) return;
+    _progress = v;
+    markNeedsLayout();
+  }
+
+  RenderBox? get _top => childForSlot(_EasedSlot.top);
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _top?.getMinIntrinsicWidth(height) ?? 0.0;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _top?.getMaxIntrinsicWidth(height) ?? 0.0;
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _top?.getMinIntrinsicHeight(width) ?? 0.0;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _top?.getMaxIntrinsicHeight(width) ?? 0.0;
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      _top?.getDryLayout(constraints) ?? constraints.smallest;
+
+  @override
+  void performLayout() {
+    final top = _top;
+    if (top == null) {
+      size = constraints.smallest;
+      return;
+    }
+    top.layout(constraints, parentUsesSize: true);
+    final next = childForSlot(_EasedSlot.next);
+    final previous = childForSlot(_EasedSlot.previous);
+    next?.layout(constraints, parentUsesSize: true);
+    previous?.layout(constraints, parentUsesSize: true);
+    final from = top.size.height;
+    final to = _progress > 0.0
+        ? next?.size.height
+        : (_progress < 0.0 ? previous?.size.height : null);
+    final t = _progress.abs().clamp(0.0, 1.0);
+    final height = to == null ? from : from + (to - from) * t;
+    size = constraints.constrain(Size(top.size.width, height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final top = _top;
+    if (top != null && _paintTop) context.paintChild(top, offset);
+  }
+
+  /// The top card is hit where it is drawn, even past an eased height that
+  /// is shorter than it (its buttons work while the stack settles).
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!hitTestChildren(result, position: position)) return false;
+    result.add(BoxHitTestEntry(this, position));
+    return true;
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      _top?.hitTest(result, position: position) ?? false;
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {}
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {
+    final top = _top;
+    if (top != null) visitor(top);
   }
 }
 
@@ -995,6 +1263,11 @@ class _MissedStackCard extends StatelessWidget {
   final bool fillHeight;
   final List<BoxShadow>? shadows;
 
+  /// Laid out only, to read its height (V3.21v): no keys, never painted.
+  final bool measureOnly;
+
+  bool get _unkeyed => fillHeight || measureOnly;
+
   const _MissedStackCard({
     super.key,
     required this.item,
@@ -1007,6 +1280,7 @@ class _MissedStackCard extends StatelessWidget {
     this.onSkipEmi,
     this.fillHeight = false,
     this.shadows,
+    this.measureOnly = false,
   });
 
   String get _title =>
@@ -1134,7 +1408,7 @@ class _MissedStackCard extends StatelessWidget {
                         ),
                         const SizedBox(width: V3Space.gridGap),
                         V3Icon(
-                          key: fillHeight ? null : V3MissedStack.chevronKey,
+                          key: _unkeyed ? null : V3MissedStack.chevronKey,
                           icon: V3IconKey.chevronRight,
                           size: V3Size.chevron,
                           color: V3Colors.mid,
@@ -1154,9 +1428,7 @@ class _MissedStackCard extends StatelessWidget {
                       runSpacing: V3Space.xxs,
                       children: [
                         V3Button.primary(
-                          key: fillHeight
-                              ? null
-                              : V3MissedStack.primaryButtonKey,
+                          key: _unkeyed ? null : V3MissedStack.primaryButtonKey,
                           label: _primaryLabel,
                           size: V3ButtonSize.small,
                           semanticLabel: '$_primaryLabel, ${item.name}',
@@ -1165,7 +1437,7 @@ class _MissedStackCard extends StatelessWidget {
                         if (item.kind == V3MissedStackKind.emi &&
                             onSkipEmi != null)
                           V3Button.secondary(
-                            key: fillHeight
+                            key: _unkeyed
                                 ? null
                                 : V3MissedStack.skipEmiButtonKey,
                             label: 'Skip this month',
@@ -1178,7 +1450,7 @@ class _MissedStackCard extends StatelessWidget {
                           ),
                         if (onSecondary != null)
                           V3Button.secondary(
-                            key: fillHeight
+                            key: _unkeyed
                                 ? null
                                 : V3MissedStack.secondaryButtonKey,
                             label: _secondaryLabel,
@@ -1199,14 +1471,5 @@ class _MissedStackCard extends StatelessWidget {
     );
   }
 
-  Widget _clip(Widget child) => fillHeight
-      ? ClipRect(
-          child: OverflowBox(
-            alignment: Alignment.topCenter,
-            minHeight: 0.0,
-            maxHeight: double.infinity,
-            child: child,
-          ),
-        )
-      : child;
+  Widget _clip(Widget child) => fillHeight ? _GhostWords(child: child) : child;
 }

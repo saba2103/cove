@@ -4,6 +4,20 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
+## [3.1.0-alpha.14] — unreleased
+
+### Changed
+- **Phase 21c (`V3.21v`): the missed stack changes height with the swipe (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **No jump after a swipe on Home's missed stack** (Saba's finding 6). The cards are of different heights (a bill is the shortest, an EMI with three buttons the tallest); the stack's height now follows the finger from the top card's height to the next card's, so the page below moves with the swipe and nothing re-adjusts when the card settles. A spring back returns smoothly to the top card's height.
+    - At rest nothing changes: the stack is the top card's height, with the same peeks, shadows, actions, swipe direction and screen reader actions. A stack of one does not move. With Reduce Motion the height changes with the card, as before.
+    - While moving, only the card coming to the top shows its words; the cards that only peek are plain, as at rest, and a card shorter than its words cuts them above its edge, so a peeking edge is always blank (PROPOSED 1, Saba to confirm).
+  - *Under the Hood*:
+    - `lib/v3/home/widgets/missed_stack.dart`: the top card sits in `_EasedHeight`, which also lays out (never paints) the next and previous cards while the stack moves and sizes itself to the top card's height eased to theirs by |p|. The spring keeps the height on one side and one way (`_heightT`), so the page below never overshoots or wobbles back. Going back, the top card is drawn by a layer at the eased height (the real card keeps its taps and semantics). Moving cards' words are drawn by `_GhostWords` (cut 16 above the edge when the layer is shorter).
+    - Before: the height stepped by the full difference (70 px for a bill to an EMI at 393 wide) on the commit frame, about 450 ms after release, with the taller card clipped to the shorter height until then.
+    - Frame times of the swipe at 393 (desktop, SceneBuilder): p50 2.2 to 2.9 ms and p90 5.1 to 5.7 ms, against 1.4 and 2.4 ms before (the page below now lays out each frame).
+    - New `test/v3/v3_21v_missed_stack_height_test.dart` (14, four goldens); `v3_home_missed_stack_test.dart`'s mid-drag slot check measures from the eased height; the two V3.12o mid-drag goldens re-recorded.
+
 ## [3.1.0-alpha.13] — 2026-12-18
 
 ### Release Summary — Cove 3.1.0-alpha.13 (`3.1.0-alpha.13+27`, display `v3.1-alpha.13`)
