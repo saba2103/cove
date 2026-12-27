@@ -45,6 +45,9 @@ The maths lives in `lib/v3/pickers/picker_maths.dart`.
   - Grey bands are the plans and routines already on that day.
   - The snap is skipped under Reduce Motion.
   - Screen readers treat it as an adjustable slider.
+  - **Names that do not overlap (V3.21x, finding 24, PROPOSED 2, NO-FRAME).** Each band's name gets the room from its left edge to the next band that starts after it, or to the ruler's visible end. It is whole when it fits with 4 px to spare (as before), clipped with "…" from 32 px, and hidden below that; of bands that start together the first keeps the name. Names never paint over each other, and bands and names stop at the ruler's edges.
+  - When a name under the marker is clipped or hidden, the line under the ruler names the bands there: "Dentist, 3 to 4 PM", "Dentist and Gym, 3:30 to 4 PM" (the time is where they overlap; 24-hour phones "15:30 to 16:00"). It is one line clipped with "…", in the clash colour, and keeps the grey line's height. Otherwise the line is as before: the clash line on a band, "Grey is something already on that day." off one. Screen readers hear the line when it changes.
+  - Two bands that touch have a 1 px paper gap between them.
 - **Tap areas**: day cells and the AM/PM halves are 48 tall. Day cells are about 34 wide at 320.
 - **Retired choices**:
   - "1 day before" is gone from the minute reminders, but saved values still display.

@@ -142,6 +142,8 @@ class _V3TimePickerState extends State<V3TimePicker>
   Widget build(BuildContext context) {
     final m = _minutes;
     final clash = pickerClashAt(m, widget.busy);
+    final boldText = MediaQuery.boldTextOf(context);
+    final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
     final big = V3Text.monoBig.copyWith(color: V3Colors.ink);
     final time = formatClockFull(m, withPeriod: false);
     final half = m >= 720 ? 'PM' : 'AM';
@@ -187,98 +189,162 @@ class _V3TimePickerState extends State<V3TimePicker>
           ),
         ],
       ),
-      chooser: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _caps('Often'),
-          const SizedBox(height: V3Space.sm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final t in widget.often.take(5))
-                  Padding(
-                    padding: const EdgeInsets.only(right: V3Space.sm),
-                    child: V3Chip(
-                      key: V3TimePicker.oftenKey(t),
-                      label: formatClock(t),
-                      monoFigures: true,
-                      variant: V3ChipVariant.filter,
-                      selected: t == m,
-                      onSelected: (_) => _jump(t, exact: true),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: V3Space.gridGap),
-          _caps('Or slide'),
-          const SizedBox(height: V3Space.sm),
-          Semantics(
-            slider: true,
-            label: 'Time',
-            value: value,
-            increasedValue: formatClockFull(
-              snapPickerTime(m + kPickerTimeStep),
-            ),
-            decreasedValue: formatClockFull(
-              snapPickerTime(m - kPickerTimeStep),
-            ),
-            onIncrease: () => _jump(m + kPickerTimeStep),
-            onDecrease: () => _jump(m - kPickerTimeStep),
-            child: GestureDetector(
-              key: V3TimePicker.rulerKey,
-              behavior: HitTestBehavior.opaque,
-              dragStartBehavior: DragStartBehavior.down,
-              supportedDevices: PointerDeviceKind.values.toSet(),
-              onHorizontalDragUpdate: _drag,
-              onHorizontalDragEnd: _dragEnd,
-              child: SizedBox(
-                height: _RulerPainter.height,
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      Colors.black,
-                      Colors.black,
-                      Colors.transparent,
-                    ],
-                    stops: [0, 0.14, 0.86, 1],
-                  ).createShader(r),
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _RulerPainter(
-                      offset: _offset,
-                      busy: widget.busy,
-                      boldText: MediaQuery.boldTextOf(context),
-                    ),
-                  ),
+      chooser: LayoutBuilder(
+        builder: (context, box) {
+          final names = layoutV3RulerNames(
+            busy: widget.busy,
+            offset: _offset,
+            width: box.maxWidth,
+            boldText: boldText,
+          );
+          final under = pickerBandsAt(m, widget.busy);
+          final namesLine =
+              under.isNotEmpty &&
+              names.any(
+                (n) => under.contains(n.band) && n.fit != V3RulerNameFit.whole,
+              );
+          return _chooser(
+            m,
+            value,
+            names,
+            namesLine ? pickerBusyLine(under, use24Hour: use24) : null,
+            clash,
+            noteStyle,
+            boldText,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chooser(
+    int m,
+    String value,
+    List<V3RulerName> names,
+    String? namesLine,
+    V3BusyBand? clash,
+    TextStyle noteStyle,
+    bool boldText,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _caps('Often'),
+      const SizedBox(height: V3Space.sm),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final t in widget.often.take(5))
+              Padding(
+                padding: const EdgeInsets.only(right: V3Space.sm),
+                child: V3Chip(
+                  key: V3TimePicker.oftenKey(t),
+                  label: formatClock(t),
+                  monoFigures: true,
+                  variant: V3ChipVariant.filter,
+                  selected: t == m,
+                  onSelected: (_) => _jump(t, exact: true),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: V3Space.gridGap),
+      _caps('Or slide'),
+      const SizedBox(height: V3Space.sm),
+      Semantics(
+        slider: true,
+        label: 'Time',
+        value: value,
+        increasedValue: formatClockFull(snapPickerTime(m + kPickerTimeStep)),
+        decreasedValue: formatClockFull(snapPickerTime(m - kPickerTimeStep)),
+        onIncrease: () => _jump(m + kPickerTimeStep),
+        onDecrease: () => _jump(m - kPickerTimeStep),
+        child: GestureDetector(
+          key: V3TimePicker.rulerKey,
+          behavior: HitTestBehavior.opaque,
+          dragStartBehavior: DragStartBehavior.down,
+          supportedDevices: PointerDeviceKind.values.toSet(),
+          onHorizontalDragUpdate: _drag,
+          onHorizontalDragEnd: _dragEnd,
+          child: SizedBox(
+            height: _RulerPainter.height,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => const LinearGradient(
+                colors: [
+                  Colors.transparent,
+                  Colors.black,
+                  Colors.black,
+                  Colors.transparent,
+                ],
+                stops: [0, 0.14, 0.86, 1],
+              ).createShader(r),
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _RulerPainter(
+                  offset: _offset,
+                  busy: widget.busy,
+                  names: names,
+                  boldText: boldText,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: V3Space.sm),
-          V3InlineMonoText(
-            key: V3TimePicker.noteKey,
-            text: clash == null
-                ? V3TimePicker.greyLine
-                : pickerClashLine(clash),
-            proseStyle: noteStyle,
-            monoStyle: V3Picker.lineMono.copyWith(color: noteStyle.color),
-          ),
-          const SizedBox(height: V3Space.pageMargin),
-          V3Button.primary(
-            key: V3TimePicker.doneKey,
-            label: 'Done',
-            expand: true,
-            onPressed: () => Navigator.of(context).pop(V3Picked<int>(m)),
-          ),
-        ],
+        ),
       ),
-    );
-  }
+      const SizedBox(height: V3Space.sm),
+      Semantics(
+        liveRegion: true,
+        child: namesLine == null
+            ? V3InlineMonoText(
+                key: V3TimePicker.noteKey,
+                text: clash == null
+                    ? V3TimePicker.greyLine
+                    : pickerClashLine(clash),
+                proseStyle: noteStyle,
+                monoStyle: V3Picker.lineMono.copyWith(color: noteStyle.color),
+              )
+            // NO-FRAME: the line naming the bands under the marker
+            // (V3.21x, PROPOSED 2). One line, clipped; the grey line
+            // under it keeps its height so the sheet does not move.
+            : Stack(
+                children: [
+                  ExcludeSemantics(
+                    child: Visibility(
+                      visible: false,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Text(
+                        V3TimePicker.greyLine,
+                        style: V3Picker.lineProse,
+                      ),
+                    ),
+                  ),
+                  V3InlineMonoText(
+                    key: V3TimePicker.noteKey,
+                    text: namesLine,
+                    proseStyle: noteStyle,
+                    monoStyle: V3Picker.lineMono.copyWith(
+                      color: noteStyle.color,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+      ),
+      const SizedBox(height: V3Space.pageMargin),
+      V3Button.primary(
+        key: V3TimePicker.doneKey,
+        label: 'Done',
+        expand: true,
+        onPressed: () => Navigator.of(context).pop(V3Picked<int>(m)),
+      ),
+    ],
+  );
 
   Widget _caps(String t) => Semantics(
     header: true,
@@ -373,6 +439,72 @@ class _AmPm extends StatelessWidget {
   }
 }
 
+/// A busy band's name as laid out on the ruler (V3.21x): how it fits and
+/// the rectangle it paints in (empty when hidden).
+class V3RulerName {
+  final V3BusyBand band;
+  final V3RulerNameFit fit;
+  final Rect rect;
+  const V3RulerName(this.band, this.fit, this.rect);
+}
+
+TextStyle _nameStyle(bool boldText) => V3Text.tinyCaps
+    .copyWith(color: V3Colors.graphite, letterSpacing: 0)
+    .withBoldText(boldText);
+
+TextPainter _namePainter(String name, bool boldText, [double? maxWidth]) =>
+    TextPainter(
+      text: TextSpan(text: name, style: _nameStyle(boldText)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: maxWidth ?? double.infinity);
+
+/// Lays out the names of the bands on screen for a ruler [width] wide
+/// scrolled to [offset] (PROPOSED 2): whole when there is room before the
+/// next band, clipped with "…" from 32 px, hidden under that.
+List<V3RulerName> layoutV3RulerNames({
+  required List<V3BusyBand> busy,
+  required double offset,
+  required double width,
+  required bool boldText,
+}) {
+  final cx = width / 2;
+  double x(int m) => cx + m / kPickerTimeStep * kPickerTimeStepPx - offset;
+  final rooms = pickerNameRooms(busy, x, width);
+  final top =
+      _RulerPainter.height -
+      _RulerPainter._bandBottom -
+      _RulerPainter._bandHeight;
+  final out = <V3RulerName>[];
+  for (var i = 0; i < busy.length; i++) {
+    final b = busy[i];
+    final l = x(b.start);
+    if (x(b.end) < 0 || l > width) continue;
+    final whole = _namePainter(b.name, boldText);
+    final fit = pickerNameFit(whole.width, rooms[i]);
+    whole.dispose();
+    if (fit == V3RulerNameFit.hidden) {
+      out.add(V3RulerName(b, fit, Rect.zero));
+      continue;
+    }
+    final tp = _namePainter(
+      b.name,
+      boldText,
+      fit == V3RulerNameFit.whole ? null : rooms[i] - kPickerNameSpare,
+    );
+    out.add(
+      V3RulerName(
+        b,
+        fit,
+        Rect.fromLTWH(l, top - tp.height - 2, tp.width, tp.height),
+      ),
+    );
+    tp.dispose();
+  }
+  return out;
+}
+
 /// The ruler (prototype `tpRuler`, `.tp-*`): a tick every 15 min, 16 px
 /// apart, hours tall and ink, half hours mid, quarters ghost; hour labels in
 /// mono 12, 12 AM and 12 PM in ink; busy bands behind their ticks with the
@@ -390,11 +522,13 @@ class _RulerPainter extends CustomPainter {
 
   final double offset;
   final List<V3BusyBand> busy;
+  final List<V3RulerName> names;
   final bool boldText;
 
   _RulerPainter({
     required this.offset,
     required this.busy,
+    required this.names,
     required this.boldText,
   });
 
@@ -404,35 +538,36 @@ class _RulerPainter extends CustomPainter {
     double x(int m) => cx + m / kPickerTimeStep * kPickerTimeStepPx - offset;
     final base = size.height - _tickBottom;
 
+    // Bands and names stop at the ruler's own edges (V3.21x).
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
     final band = Paint()..color = V3Colors.line;
+    final bandTop = size.height - _bandBottom - _bandHeight;
+    final bandBase = size.height - _bandBottom;
     for (final b in busy) {
       final l = x(b.start);
       final r = x(b.end);
       if (r < 0 || l > size.width) continue;
+      canvas.drawRect(Rect.fromLTRB(l, bandTop, r, bandBase), band);
+    }
+    // Two bands that touch read as two: a 1 px paper gap between them.
+    final gap = Paint()..color = V3Colors.paper;
+    for (final b in busy) {
+      if (!busy.any((o) => o.end == b.start)) continue;
+      final px = x(b.start);
       canvas.drawRect(
-        Rect.fromLTRB(
-          l,
-          size.height - _bandBottom - _bandHeight,
-          r,
-          size.height - _bandBottom,
-        ),
-        band,
-      );
-      final tp = TextPainter(
-        text: TextSpan(
-          text: b.name,
-          style: V3Text.tinyCaps
-              .copyWith(color: V3Colors.graphite, letterSpacing: 0)
-              .withBoldText(boldText),
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-      tp.paint(
-        canvas,
-        Offset(l, size.height - _bandBottom - _bandHeight - tp.height - 2),
+        Rect.fromLTRB(px - 0.5, bandTop, px + 0.5, bandBase),
+        gap,
       );
     }
+    for (final n in names) {
+      if (n.fit == V3RulerNameFit.hidden) continue;
+      final tp = _namePainter(n.band.name, boldText, n.rect.width + 0.01);
+      tp.paint(canvas, n.rect.topLeft);
+      tp.dispose();
+    }
+    canvas.restore();
 
     final first = math.max(0, ((offset - cx) / kPickerTimeStepPx).floor());
     final last = math.min(

@@ -90,6 +90,31 @@ void main() {
     expect(hits, isEmpty, reason: hits.join('\n'));
   });
 
+  // V3.21x: the Time picker's busy bands carry calendar event names; none
+  // reaches a log, analytics event or crash report.
+  test('no log, analytics or crash-report line names a busy band', () {
+    final report = RegExp(
+      r'\b(debugPrint|print|log|developer\.log|logger\.\w+|recordError|'
+      r'logEvent|setCustomKey|addBreadcrumb|captureException|captureMessage)\s*\(',
+    );
+    final field = RegExp(
+      r'V3BusyBand|V3RulerName|pickerBusyLine|pickerBandsAt|namesLine|'
+      r'busy\b|band\.name|\bunder\b',
+    );
+    final hits = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      if (f.path.endsWith('.g.dart')) continue;
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        if (!report.hasMatch(lines[i])) continue;
+        final text = lines[i] + (i + 1 < lines.length ? lines[i + 1] : '');
+        if (field.hasMatch(text)) hits.add('${f.path}:${i + 1}');
+      }
+    }
+    expect(hits, isEmpty, reason: hits.join('\n'));
+  });
+
   test('the partner profile log line has no name or id', () {
     final src = File(
       'lib/features/profile/partner_profile_controller.dart',

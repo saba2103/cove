@@ -61,6 +61,72 @@ V3BusyBand? pickerClashAt(int minutes, List<V3BusyBand> busy) {
   return null;
 }
 
+/// The bands [minutes] lands inside, in their order.
+List<V3BusyBand> pickerBandsAt(int minutes, List<V3BusyBand> busy) => [
+  for (final b in busy)
+    if (minutes >= b.start && minutes < b.end) b,
+];
+
+/// How a band's name sits on the ruler (V3.21x, PROPOSED 2).
+enum V3RulerNameFit { whole, clipped, hidden }
+
+/// Pixels a whole name keeps free before the next band (V3.21x).
+const double kPickerNameSpare = 4;
+
+/// The least room a clipped name is drawn in (V3.21x).
+const double kPickerNameMinRoom = 32;
+
+/// Whole when the name fits its [room] with 4 px to spare, clipped with "…"
+/// from 32 px, hidden under that.
+V3RulerNameFit pickerNameFit(double nameWidth, double room) {
+  if (nameWidth + kPickerNameSpare <= room) return V3RulerNameFit.whole;
+  if (room >= kPickerNameMinRoom) return V3RulerNameFit.clipped;
+  return V3RulerNameFit.hidden;
+}
+
+/// The room for each band's name, in the order of [busy]: from the band's
+/// left edge [x] to the left edge of the next band that starts after it, or
+/// to [end] (the ruler's visible end). Of bands that start together the
+/// first keeps the room and the others get none.
+List<double> pickerNameRooms(
+  List<V3BusyBand> busy,
+  double Function(int minutes) x,
+  double end,
+) => [
+  for (var i = 0; i < busy.length; i++)
+    () {
+      final s = busy[i].start;
+      var limit = end;
+      for (var j = 0; j < busy.length; j++) {
+        final o = busy[j].start;
+        if (o == s && j < i) return 0.0;
+        if (o > s) limit = limit < x(o) ? limit : x(o);
+      }
+      final room = limit - x(s);
+      return room < 0 ? 0.0 : room;
+    }(),
+];
+
+/// The line under the ruler when a name under the marker is clipped or
+/// hidden (V3.21x, PROPOSED 2): "Dentist, 3 to 4 PM", "Dentist and Gym, 3 to
+/// 4 PM"; the time is where the bands overlap.
+String pickerBusyLine(List<V3BusyBand> under, {bool use24Hour = false}) {
+  final names = under.map((b) => b.name).toList();
+  final joined = names.length == 1
+      ? names.single
+      : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  var start = under.first.start;
+  var end = under.first.end;
+  for (final b in under) {
+    if (b.start > start) start = b.start;
+    if (b.end < end) end = b.end;
+  }
+  final range = use24Hour
+      ? formatClockRange24(start, end)
+      : formatClockRange(start, end);
+  return '$joined, $range';
+}
+
 /// "Clashes with Call with Amma, 7 to 7:30 PM." (change 59).
 String pickerClashLine(V3BusyBand b) =>
     'Clashes with ${b.name}, ${formatClockRange(b.start, b.end)}.';
@@ -180,7 +246,8 @@ List<DateTime> pickerNextMonthly(
 }
 
 /// `12 Nov`.
-String pickerDayMonth(DateTime d) => '${d.day} ${pickerMonthShort[d.month - 1]}';
+String pickerDayMonth(DateTime d) =>
+    '${d.day} ${pickerMonthShort[d.month - 1]}';
 
 /// `Sat 24 Oct`.
 String pickerWeekdayDayMonth(DateTime d) =>
@@ -337,8 +404,7 @@ String pickerRepeatLine(PickerRepeat r, DateTime day) {
   final next = pickerRepeatNext(r, day);
   return switch (r) {
     PickerRepeat.once => 'Just ${pickerWeekdayDayMonth(next.single)}.',
-    PickerRepeat.everyMonth =>
-      'Next: ${next.map(pickerDayMonth).join(', ')}.',
+    PickerRepeat.everyMonth => 'Next: ${next.map(pickerDayMonth).join(', ')}.',
     PickerRepeat.everyYear =>
       'Next: ${next.map((x) => '${pickerDayMonth(x)} ${x.year}').join(', ')}.',
     _ => 'Next: ${next.map(pickerWeekdayDayMonth).join(', ')}.',

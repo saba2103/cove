@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21x`): the time picker's event names no longer overlap (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **On the Time picker's ruler, names of events that sit next to each other or overlap no longer print over each other** (Saba's finding 24). A name that fits before the next event shows whole, as before; one that does not is cut with "…" when there is at least 32 px, and left out under that (its grey band still shows). A single event looks exactly as before.
+    - **When the marker sits on an event whose name is cut or left out, the line under the ruler names it**: "Dentist, 3 to 4 PM", or "Dentist and Call with Amma, 3:30 to 4 PM" when two overlap (24-hour phones: "15:30 to 16:00"). One line, cut with "…" if long, and the sheet does not move. Everywhere else the line is unchanged (PROPOSED 2, NO-FRAME, Saba to confirm).
+    - Two events that touch show a thin white gap between their bands. Bands and names no longer spill past the ruler's faded edges.
+  - *Under the Hood*:
+    - `lib/v3/pickers/picker_maths.dart`: `pickerNameRooms`, `pickerNameFit` (`V3RulerNameFit` whole / clipped / hidden; `kPickerNameSpare` 4, `kPickerNameMinRoom` 32), `pickerBandsAt`, `pickerBusyLine`.
+    - `lib/v3/pickers/v3_time_picker.dart`: `layoutV3RulerNames` lays the names out once per build (a `LayoutBuilder` gives the ruler's width) and `_RulerPainter` paints those rectangles; bands and names are clipped to the ruler (ticks are not, so the one-event goldens are unchanged to the pixel). The note is a live region; the names line sits over an invisible grey line so its height holds.
+    - New `test/v3/v3_21x_time_names_test.dart` (17) and `test/golden/v3_21x_time_names_golden_test.dart` (16 goldens: one event, back to back, overlapping, three within two hours; marker on and off a band; 393 and 320). `v3_log_privacy_test.dart` greps that no log, analytics or crash-report call names a busy band.
+
 - **Phase 21c (`V3.21w`): the Activity date's number and the Bills tick match their neighbours (`Dec 28, 2026`)**:
   - *Outcome*:
     - **On Activity, the number in a day like "Mon, 28 Dec" is as bold as the words** (Saba's finding 11). The same holds for every section label whose digits are set in mono, so the holding pages' "You · 2" also reads at one weight. "Today" and "Yesterday" do not change.
