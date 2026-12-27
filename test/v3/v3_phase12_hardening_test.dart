@@ -39,7 +39,7 @@ import '../a11y/a11y_harness.dart';
 import '../a11y/v3_phase12_a11y_surfaces.dart';
 import '../helpers/fixed_home_photos.dart';
 
-const _home = ['Saba and Ancy', 'Settings', 'Free at'];
+const _home = ['Saba and Ancy', 'Settings', 'Free until'];
 const _bar = ['Home', 'Money', 'Time', 'More', 'Add'];
 
 /// Each Phase 12 surface and the labels it must read, in this order (each

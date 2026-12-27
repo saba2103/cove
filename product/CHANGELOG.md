@@ -7,6 +7,17 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21y`): the Note wraps, two wordings, and the Free together headline agrees with the widget (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **A long account Note shows whole in Edit account.** The NOTE field starts on one line and grows to two as you type ("Rent, school fees and car EMI lands here" no longer cuts to "…lanc…"); the limit stays 40 characters. At 200% text it takes the lines it needs. A short Note looks exactly as before.
+    - **Two wordings** (Saba's decision): Privacy's "Never leaves this phone" line reads "Files on documents marked Just you". A document with no usable name is shared and exported as "Document" (was "Paper"); the data names in the zip (`papers.csv`, `paper_files/`) do not change.
+    - **Inside a free window, Home's headline names the window's end, as the widget does**: "Free together until 7:40 AM." in the morning, "Free until 5 PM." in the evening ("17:00" on a 24-hour phone). Before a window the headline reads as before. PROPOSED 3, Ancy confirms wording.
+  - *Under the Hood*:
+    - `v3_account_sheets.dart`: the Note's `V3IncomeUnderlineTextField` passes `multiline: true`.
+    - `V3PrivacyCopy.neverPaperFiles` reworded; fallback names in `paperShareFileName` and `CoveExportBuilder._safe`. Nothing reads the fallback name back (restore uses the encrypted backup, not the zip).
+    - `home_headline.dart`: `composeHomeHeadline(..., {use24Hour})` and `_insideWindowEnd` (the widget's windows from 06:00); `HomeHeadlineCopy.morningInsideLine2` / `eveningInsideLine1`; `homeHeadline24HourProvider`, picked by Home's headline slot from `MediaQuery.alwaysUse24HourFormatOf`. `time_format.dart`: `formatClock24`.
+    - New `test/v3/v3_21y_note_wordings_headline_test.dart` and `test/golden/v3_21y_golden_test.dart` (Edit account with a 40-character Note at 393 and 320; the headline inside a window, morning and evening, 12- and 24-hour). The V3.21t "headline is unchanged" pin now checks the new rule every five minutes; `v3_phase12_hardening_test.dart`'s Home reading order expects "Free until". 28 Home goldens (their fixtures sit inside a window: the headline line only) and the How private and Terms goldens (the Privacy line) re-recorded.
+
 - **Phase 21c (`V3.21x`): the time picker's event names no longer overlap (`Dec 28, 2026`)**:
   - *Outcome*:
     - **On the Time picker's ruler, names of events that sit next to each other or overlap no longer print over each other** (Saba's finding 24). A name that fits before the next event shows whole, as before; one that does not is cut with "…" when there is at least 32 px, and left out under that (its grey band still shows). A single event looks exactly as before.

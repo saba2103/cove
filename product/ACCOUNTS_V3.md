@@ -214,3 +214,5 @@ All rupee arithmetic runs in integer paise (`moneyAmountInPaise` / `paiseToRupee
 - **What a joint account counts for whom.** It shows in all three views. In a person's view its keep-for-auto-debits counts half; Together counts it whole and its "Yours · <partner>'s" line splits it half each (an odd paisa to the viewer). The account's own page counts the whole account. Accounts without a Joint owner count as before.
 - **Pays from** still reads the worked-out kind (salary goes in, else savings); not changed here.
 
+## 13. The Note wraps (`V3.21y`, Saba 28 Dec)
+- Edit account's NOTE starts on one line and grows as the text needs (`V3IncomeUnderlineTextField(multiline: true)`); the limit stays `kAccountNoteMax` (40). A 40-character Note takes two lines at 393 and 320; at 200% text it takes as many as it needs (more than two; 4 at 320) and nothing is clipped. Save stays in the sheet's scroll body. Add account has no Note (the frames draw it only in Edit). The account page's line already wraps, so a long Note shows in full there.

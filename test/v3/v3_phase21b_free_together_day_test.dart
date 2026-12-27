@@ -2,21 +2,19 @@
 // five minutes from 00:00 to 23:55, against a table of expected ranges.
 // No flicker at a boundary (the shown window only moves forward, and only
 // when its end passes), never a window under 30 minutes, and the headline
-// is unchanged since alpha.12 (its code is identical and it still counts
-// from now, not from the window's start).
-import 'dart:io';
-
+// agrees with the widget: inside a window it names the window's end
+// (V3.21y), before one it counts from now as it did in alpha.12.
 import 'package:cove/sync/db/app_database.dart';
 import 'package:cove/v3/home/home_headline.dart';
 import 'package:cove/v3/home/v3_home_time_widgets_data.dart';
 import 'package:cove/v3/time/free_together.dart';
+import 'package:cove/v3/time/time_format.dart';
 import 'package:cove/v3/time/time_occurrences.dart';
 import 'package:cove/v3/time/time_page_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _me = 'user_saba';
 const _utc = CoveTimeZone.fixed(Duration.zero);
-const _alpha12 = '9a4f75d7';
 final _created = DateTime.utc(2026, 9, 1);
 
 /// Wednesday 21 October 2026, minute [m] of the day (UTC wall time).
@@ -260,22 +258,11 @@ void main() {
     expect(d.at(_t(_hm(17, 30))).big(use24Hour: true), '18:00 to 21:00');
   });
 
-  group('the headline is unchanged', () {
-    test('its code is the code of alpha.12', () {
-      final r = Process.runSync('git', [
-        'diff',
-        '--quiet',
-        _alpha12,
-        '--',
-        'lib/v3/home/home_headline.dart',
-        'lib/v3/home/home_headline_copy.dart',
-        'lib/v3/time/free_together.dart',
-      ]);
-      expect(r.exitCode, 0, reason: 'the headline or the rule changed');
-    });
-
-    test('every five minutes it counts from now, not from the widget\'s '
-        'window', () {
+  // V3.21y (Saba, 28 Dec; PROPOSED 3): inside a window the headline names
+  // the widget's window end; before one it counts from now as in alpha.12.
+  group('the headline agrees with the widget', () {
+    test('every five minutes: inside a window it names the end, before one '
+        'it counts from now', () {
       // The busy day's busy spans (Lights out ends the day at 21:50).
       const busy = <HomeBusyInterval>[
         BusySpan(startMinutes: 360, endMinutes: 420),
@@ -289,28 +276,48 @@ void main() {
         busyIntervalsToday: busy,
         freeDayEndMinutes: 1310,
       );
-      var differs = 0;
+      var inside = 0;
       for (var m = 0; m < 1440; m += 5) {
         final now = DateTime(2026, 10, 21).add(Duration(minutes: m));
         final (line1, line2) = composeHomeHeadline(signals, now);
+        final (l1h24, l2h24) =
+            composeHomeHeadline(signals, now, use24Hour: true);
+        final window = [
+          for (final w in raw)
+            if (w.$1 <= m && m < w.$2) w,
+        ].firstOrNull;
         final start = _expectedHeadlineStart(raw, m);
         final hour = m ~/ 60;
-        if (hour >= 5 && hour < 12 && start != null) {
+        final morning = hour >= 5 && hour < 12;
+        final evening = hour >= 17 && hour < 22;
+        if ((morning || evening) && window != null) {
+          inside++;
+          final widget = _busyDay().at(_t(m));
+          expect(widget.endMinute, window.$2, reason: '$m');
+          final end12 = formatClock(window.$2);
+          final end24 = formatClock24(window.$2);
+          if (morning) {
+            expect(line2, HomeHeadlineCopy.morningInsideLine2(end12),
+                reason: '$m');
+            expect(l2h24, HomeHeadlineCopy.morningInsideLine2(end24),
+                reason: '$m');
+          } else {
+            expect(line1, HomeHeadlineCopy.eveningInsideLine1(end12),
+                reason: '$m');
+            expect(l1h24, HomeHeadlineCopy.eveningInsideLine1(end24),
+                reason: '$m');
+          }
+        } else if (morning && start != null) {
           expect(line2, HomeHeadlineCopy.morningLine2(start), reason: '$m');
-        } else if (hour >= 17 && hour < 22 && start != null) {
+          expect(l2h24, line2, reason: '$m');
+        } else if (evening && start != null) {
           expect(line1, HomeHeadlineCopy.eveningLine1(start), reason: '$m');
+          expect(l1h24, line1, reason: '$m');
         } else {
           expect('$line1 $line2', isNot(contains('Free')), reason: '$m');
         }
-        // The widget keeps the window's start; the headline moves with now.
-        final widget = _busyDay().at(_t(m));
-        if (widget.hasWindow && start != null && hour >= 5 && hour < 22) {
-          final w = formatHeadlineClockTime(widget.startMinute!);
-          if (w != start) differs++;
-        }
       }
-      // Inside a window the two read differently (V3.21o, for Saba).
-      expect(differs, greaterThan(0));
+      expect(inside, greaterThan(0));
     });
   });
 }

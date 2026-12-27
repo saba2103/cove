@@ -57,7 +57,7 @@ final v3PaperShareProvider = Provider<PaperShare>((ref) => _PluginPaperShare());
 /// refuses are dropped.
 String paperShareFileName(String paperName, {required int index, required int count, required String mime}) {
   final clean = paperName.replaceAll(RegExp(r'[\\/:*?"<>|\n\r\t]'), '').trim();
-  final base = clean.isEmpty ? 'Paper' : clean;
+  final base = clean.isEmpty ? 'Document' : clean;
   final ext = switch (mime) {
     'application/pdf' => 'pdf',
     'image/png' => 'png',

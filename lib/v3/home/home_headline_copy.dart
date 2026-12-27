@@ -48,6 +48,10 @@ abstract final class HomeHeadlineCopy {
 
   static String morningLine2(String time) => 'Free together from $time.';
 
+  // NO-FRAME: PROPOSED 3 (V3.21y, Saba 28 Dec; Ancy confirms wording).
+  /// Inside a window: its end, as the widget writes it ("7:40 AM", "17:00").
+  static String morningInsideLine2(String end) => 'Free together until $end.';
+
   // --- 5b. Afternoon (12:00 – 16:59) ---
 
   static const String afternoonOnTrackLine1 = 'Spends are on track.';
@@ -58,6 +62,9 @@ abstract final class HomeHeadlineCopy {
   // --- 5c. Evening (17:00 – 21:59) ---
 
   static String eveningLine1(String time) => 'Free at $time.';
+
+  /// Inside a window (PROPOSED 3, V3.21y): "Free until 5 PM.".
+  static String eveningInsideLine1(String end) => 'Free until $end.';
   static const String eveningLine2 = 'Movie night?';
 
   // --- 5d. Night (22:00 – 04:59) ---

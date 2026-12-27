@@ -284,10 +284,10 @@ void main() {
         expected: ('A full day ahead.', 'Free together from 7:30.'),
       ),
       _TableCase(
-        name: '25. Boundary 11:59 -> still Morning (11:59 rounds up to 12:00)',
+        name: '25. Boundary 11:59 -> still Morning (inside the 6 AM to 11 PM window, V3.21y)',
         signals: const HomeSignals(),
         now: DateTime(2026, 10, 21, 11, 59),
-        expected: ('A full day ahead.', 'Free together from 12:00.'),
+        expected: ('A full day ahead.', 'Free together until 11 PM.'),
       ),
       _TableCase(
         name: '26. Boundary 12:00 -> Afternoon starts (spends on track)',
@@ -302,10 +302,10 @@ void main() {
         expected: ('Spends are a bit speedy.', 'One less takeaway?'),
       ),
       _TableCase(
-        name: '28. Boundary 17:00 -> Evening starts ("Free at 5:00." / "Movie night?")',
+        name: '28. Boundary 17:00 -> Evening starts (inside a window: "Free until 11 PM.", V3.21y)',
         signals: const HomeSignals(),
         now: DateTime(2026, 10, 21, 17, 0),
-        expected: ('Free at 5:00.', 'Movie night?'),
+        expected: ('Free until 11 PM.', 'Movie night?'),
       ),
       _TableCase(
         name: '29. Evening 18:30 with busy until 19:30 -> "Free at 7:30." / "Movie night?"',
@@ -314,10 +314,10 @@ void main() {
         expected: ('Free at 7:30.', 'Movie night?'),
       ),
       _TableCase(
-        name: '30. Boundary 21:59 -> still Evening (61m left before 23:00, rounds to 10:00)',
+        name: '30. Boundary 21:59 -> still Evening (inside the window that ends at 11 PM, V3.21y)',
         signals: const HomeSignals(),
         now: DateTime(2026, 10, 21, 21, 59),
-        expected: ('Free at 10:00.', 'Movie night?'),
+        expected: ('Free until 11 PM.', 'Movie night?'),
       ),
       _TableCase(
         name: '31. Boundary 22:00 -> Night starts ("One habit left.")',
@@ -594,7 +594,7 @@ void main() {
 
       expect(
         await evaluateInZone(Duration.zero),
-        equals(('Free at 8:00.', 'Movie night?')),
+        equals(('Free until 11 PM.', 'Movie night?')),
       );
       expect(
         await evaluateInZone(istOffset),

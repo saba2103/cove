@@ -1135,6 +1135,8 @@ class _V3AccountSheetState extends ConsumerState<V3AccountSheet> {
               controller: _noteController,
               focusNode: _noteFocusNode,
               maxLength: kAccountNoteMax,
+              // V3.21y: a 40-character Note wraps instead of clipping.
+              multiline: true,
               onChanged: (_) => setState(() {}),
             ),
           ],

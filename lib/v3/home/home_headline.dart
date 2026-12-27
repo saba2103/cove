@@ -27,6 +27,7 @@ import '../spends/spend_providers.dart';
 import '../savings/saving_providers.dart' show v3MissedSavingItemsProvider;
 import 'v3_home_missed_stack_data.dart' show oneMissedSavingPerSip;
 import '../time/free_together.dart';
+import '../time/time_format.dart' show formatClock, formatClock24;
 import '../privacy/share_providers.dart' show v3UnsharedIdsProvider;
 import '../time/time_occurrences.dart';
 import '../time/time_page_providers.dart' show v3TimeSourcesProvider;
@@ -493,7 +494,11 @@ String _formatIsoDate(DateTime date) {
 ///    - Evening (`17:00`–`21:59`): free at `<time>` -> falls back to Night
 ///      when no `>= 30m` free window remains before `23:00`.
 ///    - Night (`22:00`–`04:59`): habits left vs all done for today.
-HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
+HomeHeadline composeHomeHeadline(
+  HomeSignals s,
+  DateTime now, {
+  bool use24Hour = false,
+}) {
   // 1. A payment slipped.
   final totalSlipped = s.totalSlippedCount;
   if (totalSlipped > 0) {
@@ -555,6 +560,13 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
 
   // 5a. Morning: 05:00 – 11:59.
   if (hour >= 5 && hour < 12) {
+    final end = _insideWindowEnd(s, now, use24Hour);
+    if (end != null) {
+      return (
+        HomeHeadlineCopy.morningLine1,
+        HomeHeadlineCopy.morningInsideLine2(end),
+      );
+    }
     final windows = computeFreeTogetherWindows(
       now: now,
       busyIntervals: s.busyIntervalsToday,
@@ -577,6 +589,13 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
 
   // 5c. Evening: 17:00 – 21:59.
   if (hour >= 17 && hour < 22) {
+    final end = _insideWindowEnd(s, now, use24Hour);
+    if (end != null) {
+      return (
+        HomeHeadlineCopy.eveningInsideLine1(end),
+        HomeHeadlineCopy.eveningLine2,
+      );
+    }
     final windows = computeFreeTogetherWindows(
       now: now,
       busyIntervals: s.busyIntervalsToday,
@@ -594,6 +613,27 @@ HomeHeadline composeHomeHeadline(HomeSignals s, DateTime now) {
 
   // 5d. Night: 22:00 – 04:59.
   return _composeNightHeadline(s);
+}
+
+/// V3.21y (PROPOSED 3): when [now] is inside a free window, its end as the
+/// Free together widget writes it ("7:40 AM", "17:00"); else null. The
+/// window is the widget's: today's windows counted from 06:00, so one that
+/// has begun keeps its real length.
+String? _insideWindowEnd(HomeSignals s, DateTime now, bool use24Hour) {
+  final nowSeconds = (now.hour * 60 + now.minute) * 60 + now.second;
+  for (final w in freeWindowsBetween(
+    fromMinute: kFreeTogetherDayStartMinutes,
+    endMinute: s.freeDayEndMinutes,
+    busy: s.busyIntervalsToday,
+  )) {
+    if (w.rawStartMinutes * 60 > nowSeconds) return null;
+    if (w.rawEndMinutes * 60 > nowSeconds) {
+      return use24Hour
+          ? formatClock24(w.rawEndMinutes)
+          : formatClock(w.rawEndMinutes);
+    }
+  }
+  return null;
 }
 
 HomeHeadline _composeAfternoonHeadline(HomeSignals s, DateTime now) {
@@ -862,4 +902,11 @@ final homeHeadlineProvider = Provider<HomeHeadline>((ref) {
   final signals = ref.watch(homeSignalsProvider);
   final now = ref.watch(homeClockNowProvider);
   return composeHomeHeadline(signals, now);
+});
+
+/// [homeHeadlineProvider] for a phone set to the 24-hour clock (V3.21y).
+final homeHeadline24HourProvider = Provider<HomeHeadline>((ref) {
+  final signals = ref.watch(homeSignalsProvider);
+  final now = ref.watch(homeClockNowProvider);
+  return composeHomeHeadline(signals, now, use24Hour: true);
 });

@@ -182,7 +182,7 @@ class V3PrivacyCopy {
 
   // NO-FRAME (PROPOSED, V3.18i): only private files never leave the phone
   // now; shared papers' files and shared days' photos and voice notes go.
-  static const String neverPaperFiles = 'Document files on documents marked Just you';
+  static const String neverPaperFiles = 'Files on documents marked Just you';
   static const String neverMoodMedia =
       'Mood photos and voice notes on days only you see';
 

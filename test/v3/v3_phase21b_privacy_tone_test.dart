@@ -355,14 +355,18 @@ const _wording = <String, String>{
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'Delete this document?':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Document files on documents marked Just you':
-      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'Edit document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'Every spend, bill, plan and document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Files on documents marked Just you':
+      'Saba\'s decision 28 Dec 2026 (V3.21y; the V3.21s line without its first word)',
   'For the home':
       'change log 53, frame "Edit account": the NOTE hint (V3.21r)',
+  'Free together until':
+      'PROPOSED 3, Saba\'s decision 28 Dec 2026 (V3.21y): the morning headline inside a window, "Free together until 7:40 AM."',
+  'Free until':
+      'PROPOSED 3, Saba\'s decision 28 Dec 2026 (V3.21y): the evening headline inside a window, "Free until 5 PM."',
   'Joint, both of you':
       'change log 09, prototype SCREENS.bank: a joint account\'s page line '
       '(V3.21r)',

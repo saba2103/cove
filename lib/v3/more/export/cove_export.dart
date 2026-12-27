@@ -767,7 +767,7 @@ class CoveExportBuilder {
 
   static String _safe(String s) {
     final t = s.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), ' ').trim();
-    return t.isEmpty || t == '.' || t == '..' ? 'Paper' : t;
+    return t.isEmpty || t == '.' || t == '..' ? 'Document' : t;
   }
 
   static String _ext(String mime) => switch (mime) {

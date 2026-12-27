@@ -491,7 +491,7 @@ void main() {
         V3PrivacyCopy.sharedLines.any((l) => l.toLowerCase().contains('mood')),
         isFalse,
       );
-      expect(V3PrivacyCopy.neverLines.join(' '), contains('Document files')); // V3.21s
+      expect(V3PrivacyCopy.neverLines.join(' '), contains('Files on documents')); // V3.21y
       expect(V3PrivacyCopy.neverLines.join(' '), contains('voice notes'));
     });
   });

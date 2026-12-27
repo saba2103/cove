@@ -522,7 +522,11 @@ class _V3HomeHeadlineSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final headline = ref.watch(homeHeadlineProvider);
+    final headline = ref.watch(
+      MediaQuery.alwaysUse24HourFormatOf(context)
+          ? homeHeadline24HourProvider
+          : homeHeadlineProvider,
+    );
     return V3HomeHeadline(
       headline: headline,
       semanticsSortKey: const OrdinalSortKey(1.0),
