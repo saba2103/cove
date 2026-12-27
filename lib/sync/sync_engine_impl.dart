@@ -681,6 +681,13 @@ class SyncEngineImpl implements SyncEngine {
     _isFlushing = true;
 
     try {
+      // V3.21z: an ask to delete everything 7 days old never goes out.
+      final store = localStateStore;
+      if (store is LocalStateStoreImpl) {
+        try {
+          await dropExpiredDeleteAsks(store.db);
+        } catch (_) {}
+      }
       final pendingEvents = await eventStore.getPendingUploadEvents(limit: 25);
       if (pendingEvents.isEmpty) {
         _consecutiveFailures = 0;

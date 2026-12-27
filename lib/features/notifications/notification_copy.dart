@@ -1,8 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:intl/intl.dart';
 
 import '../../core/utils/cove_currency_formatter.dart';
 import 'notification_models.dart';
+import '../../sync/delete_ask.dart' show DeleteAsk;
 
 /// A decrypted household sync event passed to [composeNotification].
 class DecryptedEvent {
@@ -881,6 +883,17 @@ NotificationCopy? composeNotification(
     // DELETE EVERYTHING ASK (`V3.20i`, PROPOSED 7, words flagged)
     // -------------------------------------------------------------------------
     case 'home_delete_asked':
+      // V3.21z: an ask 7 days old or more is ignored, so it does not notify.
+      final relayAt = event.createdAt;
+      if (p['asked_at'] is int || relayAt != null) {
+        final now = clock.now();
+        final asked = DeleteAsk(
+          id: '',
+          askerId: '',
+          at: DeleteAsk.askedAt(p, relayAt: relayAt ?? now, now: now),
+        );
+        if (asked.isExpiredAt(now)) return null;
+      }
       return composeDeleteAskNotification(
         partnerName: partner,
         homeName: ctx.homeName,

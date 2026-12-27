@@ -289,7 +289,11 @@ void main() {
       final (saba, ancy) = await _twoPhones();
       final ask = await saba.ask();
       expect(await saba.sent(DeleteAskEvents.asked), [
-        {'ask_id': ask.id, 'asker_id': _saba},
+        {
+          'ask_id': ask.id,
+          'asker_id': _saba,
+          'asked_at': ask.at.millisecondsSinceEpoch,
+        },
       ]);
       expect((await saba.store.load()).mine, ask);
       // Nothing is wiped on the asking phone.
@@ -1054,6 +1058,52 @@ void main() {
     });
   });
 
+  testWidgets('V3.21z the host: an ask 8 days old shows no confirm and '
+      'keeps nothing; Home stays', (tester) async {
+    final (_, ancy) =
+        await tester.runAsync(_twoPhones) ?? (throw StateError('no phones'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          deleteAskStoreProvider.overrideWithValue(ancy.store),
+          deleteStepsProvider.overrideWithValue(ancy.steps),
+          deleteAskTransportProvider.overrideWithValue(ancy.transport),
+          deleteAskViewerIdProvider.overrideWithValue(_ancy),
+          deleteAskPartnerIdProvider.overrideWithValue(_saba),
+          deleteAskPullProvider.overrideWithValue(() async {}),
+          partnerProfileProvider.overrideWith(() => _Partner('Saba')),
+        ],
+        child: const MaterialApp(home: V3DeleteAskHost(child: Text('Home'))),
+      ),
+    );
+    await _settle(tester);
+    await tester.runAsync(
+      () => ancy.store.apply(
+        eventType: DeleteAskEvents.asked,
+        payload: {
+          'ask_id': 'stale',
+          'asker_id': _saba,
+          'asked_at': DateTime.now()
+              .subtract(const Duration(days: 8))
+              .millisecondsSinceEpoch,
+        },
+        authorId: _saba,
+        at: DateTime.now(),
+      ),
+    );
+    await _settle(tester);
+    expect(find.byKey(V3DeleteAskConfirm.popupKey), findsNothing);
+    expect(find.text('Home'), findsOneWidget);
+    expect((await tester.runAsync(ancy.store.load))!.isEmpty, isTrue);
+    expect(
+      (await tester.runAsync(ancy.outbox))!.where(
+        (r) => DeleteAskEvents.all.contains(r.eventType),
+      ),
+      isEmpty,
+      reason: 'no answer sent',
+    );
+  });
+
   testWidgets('the host: an ask that arrives while open shows the confirm '
       'over the page; this phone\'s own ask read back is dropped', (
     tester,
@@ -1129,6 +1179,32 @@ void main() {
       );
       expect(copy.body, 'Saba asked to delete everything.');
       expect(copy.title, 'Cove');
+    });
+
+    test('V3.21z grep: the ask\'s time is read only where the ask is made '
+        'and read, and never in a log, analytics or crash line', () {
+      final allowed = {
+        'lib/sync/delete_ask.dart',
+        'lib/v3/more/profile/delete_ask_flow.dart',
+        'lib/features/notifications/notification_copy.dart',
+      };
+      final logLine = RegExp(
+        r'debugPrint|print\(|log\(|developer\.|logEvent|analytics|'
+        r'Analytics|Crashlytics|Sentry|recordError|captureException',
+      );
+      for (final f in Directory('lib').listSync(recursive: true)) {
+        if (f is! File || !f.path.endsWith('.dart')) continue;
+        final path = f.path.replaceAll(r'\', '/');
+        final lines = f.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          if (!lines[i].contains('asked_at')) continue;
+          expect(allowed, contains(path), reason: '$path:${i + 1}');
+          expect(logLine.hasMatch(lines[i]), isFalse, reason: '$path:${i + 1}');
+        }
+      }
+      for (final k in DeleteAskEvents.all) {
+        expect(SyncEngineImpl.loggableEventType(k), 'private');
+      }
     });
 
     test('grep: the new files write no log line, analytics event or crash '

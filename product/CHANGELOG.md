@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21z`): a Delete everything ask that is more than 7 days old is ignored (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **An ask to delete everything can no longer wipe only one phone** (Saba, p21m). An ask queued on a phone that stays offline past its 7 days is taken out of the outbox and never sent; a phone that receives an ask 7 days old or more ignores it (no confirm, no notification, no answer). Nothing on screen changes.
+    - An ask from an alpha.13 phone carries no time and still uses the relay's time (PROPOSED 5).
+  - *Under the Hood*:
+    - `askPayload` adds `asked_at` (ms since the epoch, UTC) inside the encrypted payload; `DeleteAsk.askedAt` reads it (non-integer: the relay's time; more than a day ahead: now). `DeleteAskStore.apply` and the `home_delete_asked` notification use it.
+    - New `dropExpiredDeleteAsks(db)` in `lib/sync/delete_ask.dart`, called at the start of `SyncEngineImpl.flushOutbox`. `notify-partner` unchanged. Schema stays v25.
+    - Tests: a V3.21z group in `v3_phase21_delete_e2e_test.dart` (9), a host test and a grep test in `v3_delete_ask_test.dart`; the four exact-payload checks now include `asked_at`.
+
 - **Phase 21c (`V3.21y`): the Note wraps, two wordings, and the Free together headline agrees with the widget (`Dec 28, 2026`)**:
   - *Outcome*:
     - **A long account Note shows whole in Edit account.** The NOTE field starts on one line and grows to two as you type ("Rent, school fees and car EMI lands here" no longer cuts to "…lanc…"); the limit stays 40 characters. At 200% text it takes the lines it needs. A short Note looks exactly as before.

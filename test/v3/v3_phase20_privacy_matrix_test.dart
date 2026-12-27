@@ -933,6 +933,7 @@ void main() {
       expect(jsonDecode(fromSaba.first.payloadJson), {
         'ask_id': ask.id,
         'asker_id': _saba,
+        'asked_at': ask.at.millisecondsSinceEpoch,
       });
       expect(jsonDecode(fromSaba.last.payloadJson), {'ask_id': second.id});
       expect(fromAncy.map((e) => e.eventType).toList(), [

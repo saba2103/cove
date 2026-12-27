@@ -13,11 +13,18 @@ Decision 6 (Saba): "Delete everything: the other phone confirms before it wipes.
 ## Events
 | Kind | Payload | Push |
 |---|---|---|
-| `home_delete_asked` | `{ask_id, asker_id}` | yes: "<name> asked to delete everything." Quiet hours and area switches don't hold it back. |
+| `home_delete_asked` | `{ask_id, asker_id, asked_at}` | yes: "<name> asked to delete everything." Quiet hours and area switches don't hold it back. |
 | `home_delete_answered` | `{ask_id, yes}` | silent |
 | `home_delete_cancelled` | `{ask_id}` | silent |
 
 None of the three is named in a log line, the activity log, analytics or a crash report (`SyncEngineImpl.loggableEventType` gives `private`). `notify-partner` is changed and tested but **not deployed**.
+
+## The ask's time (V3.21z, Saba p21m, 28 Dec 2026)
+- `asked_at` is the time the ask was made (milliseconds since the epoch, UTC), inside the encrypted payload only. The event kind, the other fields and `notify-partner` are unchanged (it reads only the row's type, home and actor).
+- The receiving phone uses `asked_at` when it is an integer; a time more than a day ahead of its clock counts as now. Without it (an alpha.13 phone) it uses the relay's time (PROPOSED 5): the fix is complete when both phones run alpha.14.
+- An ask whose time is 7 days old or more is ignored on arrival: no confirm, nothing kept, no answer, no notification (`composeNotification` returns null). A push that shows anyway opens Home.
+- The asker: before every flush, an ask still in the outbox that is 7 days old (its `asked_at`, else the time it was queued) is taken out (`dropExpiredDeleteAsks`), so it is never sent late; the phone's ask store forgets it at the same time.
+- An answer to an ask the phone no longer knows is ignored, as before.
 
 ## Order, and a kill at each step
 The ask state is kept on the phone only (`DeleteAskStore`, shared preferences). Every step can run twice safely.

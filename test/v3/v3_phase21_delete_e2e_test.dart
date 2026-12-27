@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:cove/features/auth/auth_controller.dart';
 import 'package:cove/features/home/home_controller.dart';
+import 'package:cove/features/notifications/notification_copy.dart';
 import 'package:cove/features/profile/delete_data_dialog.dart'
     show InviteLinkBeforeWipe, cancelOpenInviteLinkBeforeWipe;
 import 'package:cove/features/profile/partner_profile_controller.dart';
@@ -66,6 +67,15 @@ final DateTime _t0 = DateTime.utc(2026, 12, 12, 9);
 
 /// The one clock every service-level test reads (moved by hand).
 DateTime _clockNow = _t0;
+
+/// Ancy's phone, for the notification an ask makes.
+NotificationContext get _notifyAncy => NotificationContext(
+  partnerName: 'Saba',
+  homeName: 'Cove',
+  currencySymbol: '₹',
+  today: _clockNow,
+  viewerUserId: _ancy,
+);
 Future<T> _at<T>(Future<T> Function() body) =>
     withClock(Clock(() => _clockNow), body);
 
@@ -386,9 +396,12 @@ class _Phone {
   }
 
   /// Everything new in this outbox goes to the relay, in order; the relay
-  /// stamps the time it took each event (the fake clock).
-  Future<void> upload() async {
+  /// stamps the time it took each event (the fake clock). First, as the
+  /// engine's flush does (`V3.21z`), an ask 7 days old leaves the outbox;
+  /// [dropExpired] false plays a phone that does not (a wrong clock).
+  Future<void> upload({bool dropExpired = true}) async {
     if (!online) return;
+    if (dropExpired) await dropExpiredDeleteAsks(db);
     for (final r in await outbox()) {
       if (r.syncStatus != 'savedLocally') continue;
       if (server.rows.any((e) => e['id'] == r.id)) continue;
@@ -625,7 +638,11 @@ void main() {
       expect((await saba.state()).answer, DeleteAskAnswer.waiting);
       await saba.relayTo(ancy);
       expect(await saba.sent(DeleteAskEvents.asked), [
-        {'ask_id': ask.id, 'asker_id': _saba},
+        {
+          'ask_id': ask.id,
+          'asker_id': _saba,
+          'asked_at': ask.at.millisecondsSinceEpoch,
+        },
       ]);
       expect((await ancy.state()).theirs?.id, ask.id);
       expect((await ancy.state()).theirs?.askerId, _saba);
@@ -777,6 +794,216 @@ void main() {
       expect(await ancy.db.getPapers(ancy.homeId), hasLength(1));
       expect(await ancy.keys.getKey(ancy.homeId), isNotNull);
       expect((await ancy.state()).theirs, isNotNull);
+    }));
+  });
+
+  group('V3.21z the ask carries the time it was made', () {
+    final eight = const Duration(days: 8);
+
+    Future<List<Map<String, dynamic>>> relayedAsks(_Phone p) async => [
+      for (final e in p.server.rows)
+        if (e['event_type'] == DeleteAskEvents.asked) e,
+    ];
+
+    test('an ask sent at once is shown, with its own time; it notifies',
+        () => _at(() async {
+      final (saba, ancy) = await _paired();
+      _clockNow = _t0.add(const Duration(minutes: 3));
+      final ask = await saba.ask();
+      await saba.relayTo(ancy);
+      final theirs = (await ancy.state()).theirs!;
+      expect(theirs.id, ask.id);
+      expect(theirs.at, ask.at);
+      // The time is only inside the ciphertext.
+      final onRelay = (await relayedAsks(saba)).single;
+      expect(onRelay.keys.toSet(), {
+        'id',
+        'home_id',
+        'actor_id',
+        'event_type',
+        'encrypted_payload',
+        'created_at',
+      });
+      expect(
+        onRelay.values.join(' '),
+        isNot(contains('${ask.at.millisecondsSinceEpoch}')),
+      );
+      final row = (await saba.outbox()).single;
+      final copy = composeNotification(
+        DecryptedEvent(
+          eventType: DeleteAskEvents.asked,
+          actorId: _saba,
+          payload: jsonDecode(row.payloadJson) as Map<String, dynamic>,
+          createdAt: _clockNow,
+        ),
+        _notifyAncy,
+      );
+      expect(copy?.body, 'Saba asked to delete everything.');
+    }));
+
+    test('an ask carrying a time 8 days old is ignored on arrival: nothing '
+        'kept, no answer, no notification', () => _at(() async {
+      final (saba, ancy) = await _paired();
+      // Saba's phone with a clock 8 days behind writes it.
+      final payload = {
+        'ask_id': 'stale',
+        'asker_id': _saba,
+        'asked_at': _t0.subtract(eight).millisecondsSinceEpoch,
+      };
+      await saba.engine.dispatchLocalEvent(
+        eventType: DeleteAskEvents.asked,
+        payload: payload,
+      );
+      await saba.upload(dropExpired: false);
+      await ancy.pull();
+      expect(await relayedAsks(saba), hasLength(1));
+      expect((await ancy.state()).isEmpty, isTrue);
+      expect(await ancy.outbox(), isEmpty, reason: 'no answer sent');
+      expect(
+        composeNotification(
+          DecryptedEvent(
+            eventType: DeleteAskEvents.asked,
+            actorId: _saba,
+            payload: payload,
+            createdAt: _clockNow,
+          ),
+          _notifyAncy,
+        ),
+        isNull,
+      );
+      expect(ancy.wiped, isEmpty);
+    }));
+
+    test('an ask queued offline for 8 days leaves the outbox and is never '
+        'sent; the asker forgets it; a late yes wipes nothing', () => _at(() async {
+      final (saba, ancy) = await _paired();
+      saba.online = false;
+      final ask = await saba.ask();
+      expect(await saba.sent(DeleteAskEvents.asked), hasLength(1));
+      _clockNow = _t0.add(const Duration(days: 6, hours: 23));
+      expect(await dropExpiredDeleteAsks(saba.db), 0);
+      expect(await saba.sent(DeleteAskEvents.asked), hasLength(1));
+      _clockNow = _t0.add(eight);
+      saba.online = true;
+      await saba.relayTo(ancy);
+      expect(await saba.sent(DeleteAskEvents.asked), isEmpty);
+      expect(await relayedAsks(saba), isEmpty);
+      expect((await saba.state()).mine, isNull);
+      expect((await ancy.state()).isEmpty, isTrue);
+      // A yes for it (an old phone that saw it some other way): nothing.
+      await saba.askStore.apply(
+        eventType: DeleteAskEvents.answered,
+        payload: {'ask_id': ask.id, 'yes': true},
+        authorId: _ancy,
+        at: _clockNow,
+      );
+      expect((await saba.state()).isEmpty, isTrue);
+      expect(saba.wiped, isEmpty);
+      expect(ancy.wiped, isEmpty);
+    }));
+
+    test('an alpha.13 ask (no time) queued 8 days leaves the outbox by the '
+        'time it was queued', () => _at(() async {
+      final (saba, _) = await _paired();
+      saba.online = false;
+      await saba.engine.dispatchLocalEvent(
+        eventType: DeleteAskEvents.asked,
+        payload: {'ask_id': 'old13', 'asker_id': _saba},
+      );
+      final queuedAt = (await saba.outbox()).single.createdAt;
+      expect(
+        await dropExpiredDeleteAsks(
+          saba.db,
+          now: queuedAt.add(const Duration(days: 6)),
+        ),
+        0,
+      );
+      expect(await dropExpiredDeleteAsks(saba.db, now: queuedAt.add(eight)), 1);
+      expect(await saba.outbox(), isEmpty);
+    }));
+
+    test('the engine\'s flush takes expired asks out before it sends', () {
+      final src = File('lib/sync/sync_engine_impl.dart').readAsStringSync();
+      final body = src.substring(src.indexOf('Future<void> flushOutbox()'));
+      final drop = body.indexOf('dropExpiredDeleteAsks(');
+      expect(drop, greaterThan(0));
+      expect(drop, lessThan(body.indexOf('getPendingUploadEvents(')));
+    });
+
+    test('an old-format ask (no time) is shown with the relay\'s time',
+        () => _at(() async {
+      final (saba, ancy) = await _paired();
+      saba.online = false;
+      await saba.engine.dispatchLocalEvent(
+        eventType: DeleteAskEvents.asked,
+        payload: {'ask_id': 'a13', 'asker_id': _saba},
+      );
+      _clockNow = _t0.add(const Duration(hours: 2));
+      saba.online = true;
+      await saba.relayTo(ancy);
+      final theirs = (await ancy.state()).theirs!;
+      expect(theirs.id, 'a13');
+      expect(theirs.at, _clockNow);
+    }));
+
+    test('a time in the future: more than a day ahead counts as now; less '
+        'is kept', () => _at(() async {
+      final (saba, ancy) = await _paired();
+      for (final (id, ahead) in [
+        ('far', const Duration(days: 3)),
+        ('near', const Duration(hours: 12)),
+      ]) {
+        await saba.engine.dispatchLocalEvent(
+          eventType: DeleteAskEvents.asked,
+          payload: {
+            'ask_id': id,
+            'asker_id': _saba,
+            'asked_at': _clockNow.add(ahead).millisecondsSinceEpoch,
+          },
+        );
+        await saba.relayTo(ancy);
+        final theirs = (await ancy.state()).theirs!;
+        expect(theirs.id, id);
+        expect(theirs.at, id == 'far' ? _clockNow : _clockNow.add(ahead));
+        await ancy.askStore.clearTheirs();
+      }
+      // A time that is not an integer: the relay's.
+      final at = DeleteAsk.askedAt(
+        {'asked_at': '1765530000000'},
+        relayAt: _t0,
+        now: _clockNow,
+      );
+      expect(at, _t0);
+    }));
+
+    test('a yes for an unknown ask wipes nothing', () => _at(() async {
+      final (saba, ancy) = await _paired();
+      await saba.askStore.apply(
+        eventType: DeleteAskEvents.answered,
+        payload: {'ask_id': 'nobody', 'yes': true},
+        authorId: _ancy,
+        at: _clockNow,
+      );
+      expect((await saba.state()).isEmpty, isTrue);
+      expect(saba.wiped, isEmpty);
+      expect(ancy.wiped, isEmpty);
+    }));
+
+    test('a payload with a key this build does not know still decodes',
+        () => _at(() async {
+      final (_, ancy) = await _paired();
+      await ancy.askStore.apply(
+        eventType: DeleteAskEvents.asked,
+        payload: {
+          'ask_id': 'x',
+          'asker_id': _saba,
+          'asked_at': _clockNow.millisecondsSinceEpoch,
+          'later_key': true,
+        },
+        authorId: _saba,
+        at: _clockNow,
+      );
+      expect((await ancy.state()).theirs?.id, 'x');
     }));
   });
 

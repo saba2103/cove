@@ -1813,7 +1813,11 @@ void main() {
       final ask = await saba.ask();
       await saba.relayTo(ancy);
       expect(await saba.sent(DeleteAskEvents.asked), [
-        {'ask_id': ask.id, 'asker_id': _saba},
+        {
+          'ask_id': ask.id,
+          'asker_id': _saba,
+          'asked_at': ask.at.millisecondsSinceEpoch,
+        },
       ]);
       expect((await ancy.askStore.load()).theirs?.id, ask.id);
       expect(

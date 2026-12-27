@@ -234,6 +234,8 @@ abstract final class DeleteAskFlow {
   static Map<String, dynamic> askPayload(DeleteAsk a) => {
     'ask_id': a.id,
     'asker_id': a.askerId,
+    // V3.21z: the time it was made, so a late arrival is ignored.
+    'asked_at': a.at.toUtc().millisecondsSinceEpoch,
   };
 
   /// Asks: the ask is kept here first, then queued (a kill in between is

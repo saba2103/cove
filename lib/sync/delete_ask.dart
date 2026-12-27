@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'db/app_database.dart';
 
 // Delete everything with a partner (`V3.20i`, decision 6, PROPOSED 1): this
 // phone asks, the other phone says yes or no, nothing is wiped before yes.
@@ -11,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The three event kinds.
 abstract final class DeleteAskEvents {
-  /// The ask: `{ask_id, asker_id}`. The one that notifies (PROPOSED 7).
+  /// The ask: `{ask_id, asker_id, asked_at}` (`asked_at` from `V3.21z`,
+  /// milliseconds since the epoch, UTC). The one that notifies (PROPOSED 7).
   static const String asked = 'home_delete_asked';
 
   /// The answer: `{ask_id, yes}`. Silent.
@@ -38,6 +42,20 @@ class DeleteAsk {
   static const Duration olderPhoneAfter = Duration(hours: 1);
 
   bool isExpiredAt(DateTime now) => !now.isBefore(at.add(lifetime));
+
+  /// The time an arriving ask was made (`V3.21z`): its `asked_at` when that
+  /// is an integer (more than a day ahead of [now] counts as [now]); without
+  /// one (an alpha.13 phone) the relay's [relayAt] (PROPOSED 5).
+  static DateTime askedAt(
+    Map<String, dynamic> payload, {
+    required DateTime relayAt,
+    required DateTime now,
+  }) {
+    final ms = payload['asked_at'];
+    if (ms is! int) return relayAt.toUtc();
+    final t = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    return t.isAfter(now.add(const Duration(days: 1))) ? now.toUtc() : t;
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -276,12 +294,14 @@ class DeleteAskStore {
         case DeleteAskEvents.asked:
           if (state.mine?.id == askId || state.theirs?.id == askId) return;
           final asker = payload['asker_id'];
+          final now = clock.now();
           final ask = DeleteAsk(
             id: askId,
             askerId: asker is String && asker.isNotEmpty ? asker : authorId,
-            at: at.toUtc(),
+            at: DeleteAsk.askedAt(payload, relayAt: at, now: now),
           );
-          if (ask.isExpiredAt(clock.now())) return;
+          // V3.21z: 7 days old or more: no confirm, nothing kept, no answer.
+          if (ask.isExpiredAt(now)) return;
           final mine = state.mine;
           if (mine != null && state.answer == DeleteAskAnswer.waiting) {
             // PROPOSED 8: both asked, so both said yes. The earlier ask
@@ -305,4 +325,36 @@ class DeleteAskStore {
       }
     } catch (_) {}
   }
+}
+
+/// Takes every ask still waiting in the outbox out once it is 7 days old
+/// (`V3.21z`), so it is never sent late. Its time is its `asked_at`, else
+/// the time it was queued. Returns how many were taken out.
+Future<int> dropExpiredDeleteAsks(AppDatabase db, {DateTime? now}) async {
+  final at = (now ?? clock.now()).toUtc();
+  final rows = await (db.select(db.localOutboxEvents)..where(
+        (t) =>
+            t.eventType.equals(DeleteAskEvents.asked) &
+            t.syncStatus.equals('savedLocally'),
+      ))
+      .get();
+  var dropped = 0;
+  for (final r in rows) {
+    Map<String, dynamic> payload = const {};
+    try {
+      final p = jsonDecode(r.payloadJson);
+      if (p is Map<String, dynamic>) payload = p;
+    } catch (_) {}
+    final asked = DeleteAsk(
+      id: '',
+      askerId: '',
+      at: DeleteAsk.askedAt(payload, relayAt: r.createdAt, now: at),
+    );
+    if (!asked.isExpiredAt(at)) continue;
+    dropped += await (db.delete(db.localOutboxEvents)..where(
+          (t) => t.id.equals(r.id) & t.syncStatus.equals('savedLocally'),
+        ))
+        .go();
+  }
+  return dropped;
 }
