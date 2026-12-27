@@ -625,11 +625,13 @@ class _MarkPaidCheckButton extends StatelessWidget {
                   ),
                 ),
                 alignment: Alignment.center,
+                // The tick's stroke matches the ring's (V3.21w).
                 child: V3Icons.of(
                   V3IconKey.tick,
                   size: V3Size.linkArrow,
                   color: checkColor,
                   excludeFromSemantics: true,
+                  strokeWidth: V3Size.iconStroke,
                 ),
               ),
             ),
@@ -655,11 +657,13 @@ class _FilledPaidCheckCircle extends StatelessWidget {
         shape: CircleBorder(),
       ),
       alignment: Alignment.center,
+      // Same tick stroke as the To pay ring (V3.21w).
       child: V3Icons.of(
         V3IconKey.tick,
         size: V3Size.linkArrow,
         color: V3Colors.paper,
         excludeFromSemantics: true,
+        strokeWidth: V3Size.iconStroke,
       ),
     );
 

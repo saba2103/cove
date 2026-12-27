@@ -20,7 +20,9 @@ class V3Section extends StatelessWidget {
   final bool uppercase;
   final bool showRule;
 
-  /// Draws [label] with its digits in mono ("You · 2", `V3.15h`).
+  /// Draws [label] with its digits in mono ("You · 2", `V3.15h`), at the
+  /// label's own weight so "28" in "Sat, 28 Dec" reads as heavy as the words
+  /// (`V3.21w`).
   final bool monoDigits;
 
   const V3Section({
@@ -52,7 +54,10 @@ class V3Section extends StatelessWidget {
           ? V3InlineMonoText(
               text: displayText,
               proseStyle: labelStyle,
-              monoStyle: V3Text.monoAmount.copyWith(color: labelStyle.color),
+              monoStyle: V3Text.monoAmount.copyWith(
+                color: labelStyle.color,
+                fontWeight: labelStyle.fontWeight,
+              ),
             )
           : Text(displayText, style: labelStyle),
     );

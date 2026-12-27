@@ -5,8 +5,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/v3_tokens.dart';
 
-/// Builder for code-drawn v3 icons (`up`, `down`, `tick`).
-typedef V3IconPainterBuilder = CustomPainter Function(Color color);
+/// Builder for code-drawn v3 icons (`up`, `down`, `tick`). [strokeWidth], when
+/// given, is the stroke in logical pixels; otherwise the stroke scales with the
+/// icon from [V3Size.iconStroke] on a 24 grid.
+typedef V3IconPainterBuilder =
+    CustomPainter Function(Color color, {double? strokeWidth});
 
 /// Metadata entry in [V3Icons.entries] describing either a bundled SVG file in
 /// `assets/v3/icons/` or a code-drawn [CustomPainter].
@@ -248,25 +251,28 @@ abstract final class V3Icons {
         V3IconKey.wallet: const V3IconSpec.svg('wallet.svg'),
         V3IconKey.warning: const V3IconSpec.svg('warning.svg'),
         V3IconKey.up: V3IconSpec.painted(
-          (color) => _V3CodeIconPainter(
+          (color, {strokeWidth}) => _V3CodeIconPainter(
             kind: _V3CodeIconKind.up,
             color: color,
+            strokeWidth: strokeWidth,
           ),
           defaultColor: V3Colors.good,
           preservesBakedColor: true,
         ),
         V3IconKey.down: V3IconSpec.painted(
-          (color) => _V3CodeIconPainter(
+          (color, {strokeWidth}) => _V3CodeIconPainter(
             kind: _V3CodeIconKind.down,
             color: color,
+            strokeWidth: strokeWidth,
           ),
           defaultColor: V3Colors.good,
           preservesBakedColor: true,
         ),
         V3IconKey.tick: V3IconSpec.painted(
-          (color) => _V3CodeIconPainter(
+          (color, {strokeWidth}) => _V3CodeIconPainter(
             kind: _V3CodeIconKind.tick,
             color: color,
+            strokeWidth: strokeWidth,
           ),
           defaultColor: V3Colors.ink,
         ),
@@ -287,6 +293,7 @@ abstract final class V3Icons {
     Color? color,
     String? semanticLabel,
     bool excludeFromSemantics = false,
+    double? strokeWidth,
   }) {
     return V3Icon(
       key: key,
@@ -295,6 +302,7 @@ abstract final class V3Icons {
       color: color,
       semanticLabel: semanticLabel,
       excludeFromSemantics: excludeFromSemantics,
+      strokeWidth: strokeWidth,
     );
   }
 
@@ -337,6 +345,10 @@ class V3Icon extends StatelessWidget {
   final String? semanticLabel;
   final bool excludeFromSemantics;
 
+  /// Stroke of a code-drawn icon in logical pixels; `null` scales it with
+  /// [size] (SVG icons ignore it).
+  final double? strokeWidth;
+
   const V3Icon({
     super.key,
     required this.icon,
@@ -344,6 +356,7 @@ class V3Icon extends StatelessWidget {
     this.color,
     this.semanticLabel,
     this.excludeFromSemantics = false,
+    this.strokeWidth,
   }) : assert(
          excludeFromSemantics || semanticLabel != null,
          'Provide semanticLabel or set excludeFromSemantics: true.',
@@ -371,7 +384,7 @@ class V3Icon extends StatelessWidget {
         width: size,
         height: size,
         child: CustomPaint(
-          painter: spec.painterBuilder!(paintColor),
+          painter: spec.painterBuilder!(paintColor, strokeWidth: strokeWidth),
         ),
       );
       if (excludeFromSemantics) {
@@ -416,10 +429,12 @@ enum _V3CodeIconKind { up, down, tick }
 class _V3CodeIconPainter extends CustomPainter {
   final _V3CodeIconKind kind;
   final Color color;
+  final double? strokeWidth;
 
   const _V3CodeIconPainter({
     required this.kind,
     required this.color,
+    this.strokeWidth,
   });
 
   @override
@@ -433,7 +448,7 @@ class _V3CodeIconPainter extends CustomPainter {
 
     final paint = Paint()
       ..color = color
-      ..strokeWidth = V3Size.iconStroke * scale
+      ..strokeWidth = strokeWidth ?? V3Size.iconStroke * scale
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
@@ -465,6 +480,8 @@ class _V3CodeIconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _V3CodeIconPainter oldDelegate) {
-    return oldDelegate.kind != kind || oldDelegate.color != color;
+    return oldDelegate.kind != kind ||
+        oldDelegate.color != color ||
+        oldDelegate.strokeWidth != strokeWidth;
   }
 }

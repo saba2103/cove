@@ -126,6 +126,7 @@ Floors:
 Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"type"`):
 - **Words (`Urbanist`, `fontFamilyFallback: ['SpaceMonoCove']`)**: `13 / 15 / 17`, display `22 / 26 / 32 / 42`, nothing under `12` (`caps` `12` SemiBold/Bold, `+7%` to `+8%` tracking).
 - **Numbers & Mono Caps (`SpaceMonoCove`, `FontFeature.tabularFigures()`)**: explicit weights across `400` / `500` / `600` / `700`; hero (`42`) and big (`44`) mono numbers keep their own sizes.
+- **Digits inside a word label (V3.21w)**: when a `V3Section` label sets its digits in mono (`monoDigits`, for example "Sat, 28 Dec" on Activity or "You · 2" on a holding), the digits take the label's own weight (Bold `700` beside Urbanist Bold), so the number never reads lighter than the words around it. Measured at 3x: Space Mono Cove Bold's round strokes are within 0.1dp of Urbanist Bold's.
 
 | `V3Text` Style | Family | Weight | Figma Size | Final Token Size | Tracking | Notes |
 |---|---|---|---|---|---|---|
@@ -155,7 +156,7 @@ Snapped to the handoff scale (`docs/cove-v2-handoff/02-design/tokens.json` `"typ
 ## 5. Icons, Illustrations & Debug Gallery (`V3.0f`)
 
 - **`V3Icons` (`lib/v3/widgets/v3_icons.dart`, Figma `486:8639`)**:
-  - Typed registry (`V3Icons.entries`) mapping all `46` `V3IconKey` values: `43` cleaned SVGs in `assets/v3/icons/` plus `3` code-drawn `CustomPainter` icons (`up` and `down` green `#56933A` arrows, and `tick` centred checkmark, all at `1.5dp` stroke with round caps/joins).
+  - Typed registry (`V3Icons.entries`) mapping all `46` `V3IconKey` values: `43` cleaned SVGs in `assets/v3/icons/` plus `3` code-drawn `CustomPainter` icons (`up` and `down` green `#56933A` arrows, and `tick` centred checkmark, all at `1.5dp` stroke with round caps/joins). The stroke is `1.5dp` on the 24 grid and scales with the icon size; a caller that sits the tick in a ring passes `strokeWidth` so it matches the ring (V3.21w: the Bills widget's To pay ring and Paid circle, `V3Size.iconStroke`). Every other tick keeps the scaled stroke.
   - **Semantics**: `V3Icon` requires either a non-empty `semanticLabel` or `excludeFromSemantics: true`.
   - **Colour rules**: Every monochrome SVG resolves a sensible default via `V3IconTheme.of` (`V3Colors.ink` `#111111` by default, or `V3Colors.graphite` `#5F5F5F` for `chevron-up`, `rest`, and `refresh` as drawn in Figma `486:8639`) and applies `BlendMode.srcIn` **except `free` (`#56933A`) and `flag` (`#B3430F`)**, which preserve their baked design colours unless `color:` is passed explicitly. `assets/v3/icons/check.svg` is centred in its `24×24` `viewBox` (`M5.5 12.5L9.5 16.5L18.5 7.5`, `1.5dp` stroke) matching `486:11868` (`Selected` `18×18`).
 - **`V3Illustration` (`lib/v3/widgets/v3_illustration.dart`)**:

@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21w`): the Activity date's number and the Bills tick match their neighbours (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **On Activity, the number in a day like "Mon, 28 Dec" is as bold as the words** (Saba's finding 11). The same holds for every section label whose digits are set in mono, so the holding pages' "You · 2" also reads at one weight. "Today" and "Yesterday" do not change.
+    - **The Bills widget's tick is as thick as its ring** (finding 19), in To pay (the 85% white ring with the 50% white check on burnt) and in Paid and All paid (the white check on the green circle), so the tick does not thin out when the bill is marked paid. Colours and opacities are unchanged; every other tick in the app is drawn as before.
+  - *Under the Hood*:
+    - `lib/v3/widgets/v3_section.dart`: with `monoDigits`, the mono style takes the label style's `fontWeight` (was `monoAmount`'s 400 beside Urbanist 700).
+    - `lib/v3/widgets/v3_icons.dart`: code-drawn icons accept an optional `strokeWidth` (logical px) through `V3Icons.of` / `V3Icon` and the painter builder; `null` keeps `1.5 x size / 24` (0.875 at the Bills tick's 14). `bills_widget.dart` passes `V3Size.iconStroke` in `_MarkPaidCheckButton` and `_FilledPaidCheckCircle`.
+    - Measured at 3x: tick 2.5 px against the ring's 4.5 px before, 4.53 after; Urbanist Bold stems 6.75 px and round "o" 7.49 px against Space Mono Cove "0" 4.85 px at 400 and 7.27 px at 700.
+    - New `test/v3/v3_21w_weight_and_tick_test.dart` (7) and `test/golden/v3_21w_weight_and_tick_golden_test.dart` (4 goldens: Activity day labels and the Bills widget To pay and Paid, at 393 and 320). 79 goldens re-recorded: Home pages and Bills widget goldens (the tick) and the Mutual funds holding goldens (the "· 2" digit).
+
 - **Phase 21c (`V3.21v`): the missed stack changes height with the swipe (`Dec 28, 2026`)**:
   - *Outcome*:
     - **No jump after a swipe on Home's missed stack** (Saba's finding 6). The cards are of different heights (a bill is the shortest, an EMI with three buttons the tallest); the stack's height now follows the finger from the top card's height to the next card's, so the page below moves with the swipe and nothing re-adjusts when the card settles. A spring back returns smoothly to the top card's height.
