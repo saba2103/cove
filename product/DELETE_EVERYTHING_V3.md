@@ -56,3 +56,25 @@ The ask state is kept on the phone only (`DeleteAskStore`, shared preferences). 
 - `cove-files` (Storage): each phone removes the copies it uploaded. Copies it could not reach stay, and the app says so.
 - `avatars` (Storage): the profile photo stays.
 - Supabase auth: the Google sign-in user stays, and its metadata keeps the display name.
+
+## The server cleanup (V3.21aa)
+Saba decided on 28 Dec 2026 that Delete everything removes the home's rows from the server. The SQL is written and **not applied**. Until Saba installs it, Delete everything still wipes the phones and the server keeps its rows (the list above). V3.21ab makes the app call it.
+
+Files:
+- `supabase/migrations/20261228000000_v3_delete_home_data.sql`: two functions.
+  - `delete_home_server_data(home id)`: what the app calls. For a signed-in member of that home it removes the `homes` row; the cascades remove `home_members`, `home_events`, `event_deliveries`, `pairing_codes`, `pairing_requests` and `invite_links`. Anyone else gets `{"home": false, "members": 0, "events": 0, "deliveries": 0}` and nothing changes, with no error.
+  - `_delete_home_rows(home id)`: does the removal. Only the SQL editor's owner role can run it (for the sweep).
+  - Never touched: `storage.objects` (the app removes files through the Storage API), `auth.users`, `user_devices` (each phone removes its own).
+- `supabase/sweep_old_homes.sql`: Part A lists every home; Part B removes one old test home.
+- `supabase/tests/delete_home_data_test.sql`: checks for a scratch project.
+
+What Saba does by hand:
+1. Read `supabase/migrations/20261228000000_v3_delete_home_data.sql` top to bottom.
+2. Open the SQL editor of the Cove project in the Supabase dashboard, paste the whole file and run it. It changes no row.
+3. Check the two functions exist: `SELECT proname FROM pg_proc WHERE proname IN ('delete_home_server_data', '_delete_home_rows');` returns two rows.
+4. Optional: on a scratch project (never the live one), run `schema.sql`, the migrations, then `supabase/tests/delete_home_data_test.sql`. A clean run ends with the notice "delete home data: all checks passed" and leaves nothing behind.
+5. Open `supabase/sweep_old_homes.sql` and run Part A only. Note the home in use now (newest events) and the finished test homes.
+6. For each finished test home, one at a time: uncomment the Part B line, put that home's id in place of `<home id>`, run that line only, comment it out again. Never the home in use now.
+7. Run Part A again: the removed homes are gone, every other home is still there.
+
+If `schema.sql` or `patch_sync_fix.sql` is ever run again, run the migration again too: their `GRANT EXECUTE ON ALL FUNCTIONS` would let signed-in users call `_delete_home_rows`.

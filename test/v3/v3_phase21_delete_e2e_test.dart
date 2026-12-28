@@ -1384,12 +1384,16 @@ void main() {
         expect(src.contains('Supabase.instance'), isFalse, reason: path);
         expect(src.contains('.rpc('), isFalse, reason: path);
       }
-      // No migration was added in Phase 21 (the last is V3.18's file sync).
+      // The only migration since V3.18's file sync is V3.21aa's server
+      // cleanup (Saba, 28 Dec), written and not applied.
       final migrations = [
         for (final f in Directory('supabase/migrations').listSync())
           f.uri.pathSegments.last,
       ]..sort();
-      expect(migrations.last, '20261210000000_v3_file_sync.sql');
+      expect(migrations.sublist(migrations.length - 2), [
+        '20261210000000_v3_file_sync.sql',
+        '20261228000000_v3_delete_home_data.sql',
+      ]);
     });
   });
 }

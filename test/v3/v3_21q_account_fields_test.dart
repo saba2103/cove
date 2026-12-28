@@ -688,13 +688,17 @@ void main() {
       final changed = (res.stdout as String)
           .split('\n')
           .where((l) => l.trim().isNotEmpty && l.contains('migrations/'))
+          .where((l) => !l.endsWith(_v321aaMigration))
           .toList();
       expect(changed, isEmpty);
       final untracked = Process.runSync(
         'git',
         ['ls-files', '--others', '--exclude-standard', 'supabase/migrations'],
       ).stdout as String;
-      expect(untracked.trim(), isEmpty);
+      expect(
+        untracked.split('\n').where((l) => l.trim().isNotEmpty && !l.endsWith(_v321aaMigration)),
+        isEmpty,
+      );
       for (final f in [
         'lib/sync/db/app_database.dart',
         'lib/v3/accounts/account_data.dart',
@@ -708,3 +712,6 @@ void main() {
     });
   });
 }
+
+// V3.21aa (Saba, 28 Dec) adds the one server cleanup migration, not applied.
+const _v321aaMigration = '20261228000000_v3_delete_home_data.sql';

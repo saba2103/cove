@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21aa`): the server cleanup after Delete everything, written and not applied (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **Nothing changes in the app yet.** The SQL that removes a home's rows from the server after Delete everything is written for Saba to install by hand (p21g). Until it is installed, Delete everything still wipes the phones and the server keeps its rows. V3.21ab makes the app call it.
+    - A one-time file lists every home on the server and removes an old test home, one at a time, by hand.
+  - *Under the Hood*:
+    - `supabase/migrations/20261228000000_v3_delete_home_data.sql` (NOT APPLIED): `_delete_home_rows(home id)` (owner role only) deletes the `homes` row and the cascades remove members, events, deliveries, pairing codes and requests, invite links; returns `{home, members, events, deliveries}`. `delete_home_server_data(home id)` (authenticated only) runs it for a member of that home and returns the zero result to anyone else. Never touches `storage.objects`, `auth.users` or `user_devices`.
+    - `supabase/sweep_old_homes.sql` (Part A read only, Part B commented out) and `supabase/tests/delete_home_data_test.sql` (scratch project, not run).
+    - New `test/v3/v3_21aa_delete_home_data_sql_test.dart` (11) reads the SQL files. Steps for Saba in `product/DELETE_EVERYTHING_V3.md`, "The server cleanup (V3.21aa)".
+
 - **Phase 21c (`V3.21z`): a Delete everything ask that is more than 7 days old is ignored (`Dec 28, 2026`)**:
   - *Outcome*:
     - **An ask to delete everything can no longer wipe only one phone** (Saba, p21m). An ask queued on a phone that stays offline past its 7 days is taken out of the outbox and never sent; a phone that receives an ask 7 days old or more ignores it (no confirm, no notification, no answer). Nothing on screen changes.
