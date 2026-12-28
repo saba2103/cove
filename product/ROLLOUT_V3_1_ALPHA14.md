@@ -3,7 +3,7 @@
 *Release:* `3.1.0-alpha.14+28`. More › About Cove reads **`Version v3.1-alpha.14 (28)`**, and the old About reads `Cove v3.1-alpha.14 (28) · Designed for Two`.
 *Database:* schema stays **v25**. Nothing local changes; the new time on a Delete everything ask travels inside the encrypted ask. Tested on a copy of the realistic v25 phone (every row and file kept, the same Home figures and missed stack as alpha.13).
 *Supabase:* **one SQL file to run by hand** (C). Nothing was applied by the build. `notify-partner` needs **no** redeploy.
-*Branch:* `feature/v3-1`. alpha.14 is Phase 21c (V3.21v to V3.21ac) on top of `3c5f4e5c` (release: v3.1-alpha.13), plus its own release commit.
+*Branch:* `feature/v3-1`. alpha.14 is Phase 21c (V3.21v to V3.21ac, and the V3.21ae fix) on top of `3c5f4e5c` (release: v3.1-alpha.13), plus its own release commit.
 *APK:* `build/app/outputs/flutter-apk/app-release.apk`, **built with the web address** (A).
 *Do the steps in this order.* Steps marked **CANNOT BE UNDONE** have no way back once done.
 
@@ -41,13 +41,18 @@ Then open More › About Cove on each phone. The label goes from **`v3.1-alpha.1
 
 Until you do this, Delete everything still wipes both phones; the server keeps the home's rows and the done page says "Some encrypted leftovers may remain on Cove's server." Details: `product/DELETE_EVERYTHING_V3.md`, "The server cleanup (V3.21aa)".
 
-1. **Read** `supabase/migrations/20261228000000_v3_delete_home_data.sql` top to bottom. It adds two functions: `delete_home_server_data(home id)` (what the app calls; it removes a home only for a signed-in member of it) and `_delete_home_rows(home id)` (only the SQL editor's owner role can run it). It never touches Storage files, sign-in users or push tokens.
-2. **Run it:** Supabase dashboard › the Cove project › SQL Editor › New query. Paste the whole file and press Run. It changes no row. From then on, Delete everything on alpha.14 removes the home's rows. To take the functions out again: `DROP FUNCTION public.delete_home_server_data(text); DROP FUNCTION public._delete_home_rows(text);`.
-3. **Check both functions exist:**
+1. **Read** `supabase/migrations/20261228000000_v3_delete_home_data.sql` top to bottom. It adds three functions: `delete_home_server_data(home id)` (what the asker's phone calls after the other phone's yes; it removes a home only for a signed-in member of it), `delete_home_server_data_alone(home id)` (V3.21ae, what the alone Delete everything calls: the server locks the home and counts its members; it removes the home only when you are its **only** member, and with two or more it touches nothing and answers `"alone": false`) and `_delete_home_rows(home id)` (only the SQL editor's owner role can run it). It never touches Storage files, sign-in users or push tokens.
+2. **Run it:** Supabase dashboard › the Cove project › SQL Editor › New query. Paste the whole file and press Run. It changes no row. From then on, Delete everything on alpha.14 removes the home's rows. To take the functions out again:
    ```sql
-   SELECT proname FROM pg_proc WHERE proname IN ('delete_home_server_data', '_delete_home_rows');
+   DROP FUNCTION public.delete_home_server_data_alone(text);
+   DROP FUNCTION public.delete_home_server_data(text);
+   DROP FUNCTION public._delete_home_rows(text);
    ```
-   It must return two rows.
+3. **Check the three functions exist:**
+   ```sql
+   SELECT proname FROM pg_proc WHERE proname IN ('delete_home_server_data', 'delete_home_server_data_alone', '_delete_home_rows');
+   ```
+   It must return **three** rows.
 4. **Optional, on a scratch project only (never the live one):** run `supabase/schema.sql`, then every file in `supabase/migrations/` in name order, then `supabase/tests/delete_home_data_test.sql`. A clean run ends with the notice "delete home data: all checks passed" and leaves nothing behind.
 5. **List the homes:** open `supabase/sweep_old_homes.sql`, run **Part A** only. It only reads. It shows email addresses, so keep the output in the SQL editor. Note the home in use now (the top row, with today's events) and the homes you know are finished test homes.
 6. **Only for homes you know are finished test homes, one id at a time:** uncomment the Part B line, put that home's id in place of `<home id>`, select that line only and run it, then comment it out again. **Never the home in use now.** Each removal **CANNOT BE UNDONE**.
@@ -65,7 +70,7 @@ If `schema.sql` or `patch_sync_fix.sql` is ever run again, run the migration aga
 4. **The time picker with events next to each other, and overlapping.** Add two plans on one day back to back (3 to 4 PM and 4 to 5 PM) and two that overlap (3 to 4 PM and 3:30 to 4:30 PM). Open a time field for that day and slide under OFTEN: names never overlap; a name is whole, clipped with "…", or hidden. With the marker on a band whose name is cut or hidden, the line under the ruler names the events ("Dentist and Gym, 3 to 4 PM"); elsewhere it says "Grey is something already on that day." A thin gap shows between blocks that touch.
 5. **A 40-character Note.** Accounts › an account › Edit › Note: type 40 characters (for example "Rent, school fees and car EMI land here."). It wraps to two lines and nothing is cut.
 6. **Free together's headline.** Inside a window you are both free, with nothing missed: in the morning Home says "Free together until 5 PM.", in the evening "Free until 5 PM.", the same end as the widget. Before the next window it is as before. A missed payment's line still wins over it.
-7. **Delete everything with a partner on two phones: only if a spare account exists.** Never on your and Ancy's real home. With two spare Google accounts paired on two spare phones (or after a fresh install on spare phones), after C: ask on one, say yes on the other; both wipe and the done page has no leftovers line; Part A of the sweep no longer lists that home. Without a spare account this stays tested by code only, as before (`test/v3/v3_phase21c_delete_e2e_test.dart`, 33 tests).
+7. **Delete everything with a partner on two phones: only if a spare account exists.** Never on your and Ancy's real home. With two spare Google accounts paired on two spare phones (or after a fresh install on spare phones), after C: ask on one, say yes on the other; both wipe and the done page has no leftovers line; Part A of the sweep no longer lists that home. Without a spare account this stays tested by code only, as before (`test/v3/v3_phase21c_delete_e2e_test.dart`, 50 tests).
 8. **An ask left for 8 days is not testable by hand.** It is covered by `test/v3/v3_delete_ask_test.dart`, `v3_phase21_delete_e2e_test.dart` and `v3_phase21c_delete_e2e_test.dart`.
 
 ## E. For your review
@@ -87,10 +92,12 @@ Checked with git on 28 Dec 2026: alpha.1 to alpha.13 are tagged; `v3.1.0-alpha.1
 
 ### 1. Tag alpha.14 on the release commit (local, can be undone)
 
+Two commits carry the subject `release: v3.1-alpha.14`: `a2ac1546` (the first build) and the newer one after the V3.21ae fix. **Tag the newest one whose subject is exactly `release: v3.1-alpha.14`.** `git log` lists newest first and the command below takes the first exact match, so it picks the newest.
+
 ```bash
 cd ~/Documents/Personal/Antigravity/Cove
-A14=$(git log --format=%h -1 --grep "release: v3.1-alpha.14$" feature/v3-1)
-git log --oneline -1 $A14                          # release: v3.1-alpha.14
+A14=$(git log --format='%h%x09%s' feature/v3-1 | awk -F'\t' '$2 == "release: v3.1-alpha.14" { print $1; exit }')
+git log --oneline -1 $A14                          # release: v3.1-alpha.14 (not a2ac1546)
 git tag -a v3.1.0-alpha.14 -m "Cove 3.1.0-alpha.14" $A14
 git tag --points-at $A14                           # v3.1.0-alpha.14
 ```

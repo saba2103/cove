@@ -19,6 +19,7 @@ This document tracks all user-facing changes, architectural upgrades, and engine
   - **Database schema stays v25.** **Supabase, by hand (Saba):** install `supabase/migrations/20261228000000_v3_delete_home_data.sql` in the SQL editor (not applied by the build), then optionally the one-time `supabase/sweep_old_homes.sql`. `notify-partner` is not changed and needs no redeploy.
   - The changes are V3.21v to V3.21ac (below). V3.21ad adds `test/v3/v3_alpha14_release_data_test.dart` on a copy of the realistic v25 phone: it opens with nothing lost; Home's widgets, the headline and the missed stack equal alpha.13's for the same phone (captured by alpha.13's own code, `fixtures/phase21c_release_alpha13.json`, through `test/helpers/phase21c_release_capture.dart`), apart from the intended Free together headline; Export and Backup are V3.21ac's `v3_phase21c_data_safety_test.dart`.
   - Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA14.md`](./ROLLOUT_V3_1_ALPHA14.md).
+  - V3.21ae (alpha.14 rebuilt, same version): the alone Delete everything cleans the server only when you are the only member (`delete_home_server_data_alone`, a third function in the same not-applied migration; `ServerCleanup.removeHomeIfAlone`, new result `notAlone`, which wipes this phone as Delete only on this phone does).
 
 ### Changed
 - **Phase 21c (`V3.21ac`): hardening (`Dec 28, 2026`)**:
