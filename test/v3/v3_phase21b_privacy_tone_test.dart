@@ -380,6 +380,9 @@ const _wording = <String, String>{
       'change log 09, prototype ACCTS: demo data in the V3.21r fixture only',
   'Save document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Some encrypted leftovers may remain on Cove’s server.':
+      'PROPOSED 4, Saba\'s decision 28 Dec 2026 (V3.21ab, NO-FRAME): the done '
+      'page when the server could not be cleaned',
   'You pick who sees each document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'You pick who sees each document.':

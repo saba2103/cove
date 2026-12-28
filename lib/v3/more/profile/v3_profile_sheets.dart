@@ -13,7 +13,7 @@ import '../../../features/profile/delete_data_dialog.dart'
     show
         InviteLinkBeforeWipe,
         cancelOpenInviteLinkBeforeWipe,
-        purgeAllLocalData;
+        purgeEverythingAndServer;
 import '../../../features/profile/edit_profile_dialog.dart'
     show profilePhotoUploaderProvider;
 import '../../../features/profile/partner_profile_controller.dart';
@@ -646,7 +646,7 @@ class V3DeleteEverythingSheet extends ConsumerStatefulWidget {
 
   const V3DeleteEverythingSheet({
     super.key,
-    this.onDelete = purgeAllLocalData,
+    this.onDelete = purgeEverythingAndServer,
     this.hasOpenLink = _hasOpenLink,
     this.cancelLink = _cancelLink,
     this.onAsk = _ask,

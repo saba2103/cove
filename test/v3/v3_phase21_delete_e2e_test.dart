@@ -1373,7 +1373,8 @@ void main() {
       });
       expect(n.buckets, {'avatars', 'cove-files'});
       // The delete code never talks to the server itself: only through the
-      // event outbox, the file engine and the invite-link call.
+      // event outbox, the file engine, the invite-link call and (V3.21ab)
+      // lib/v3/more/profile/server_cleanup.dart.
       for (final path in [
         'lib/sync/delete_ask.dart',
         'lib/v3/more/profile/delete_ask_flow.dart',

@@ -7,6 +7,16 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21ab`): Delete everything also cleans what the server keeps (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **Delete everything now removes the home from Cove's server too** (Saba, p21g, PROPOSED 4). After the yes, the asking phone removes the home's rows; each phone removes its own push token and profile photo. Alone, the same before the wipe. Delete only on this phone removes nothing from the server.
+    - **The phones are always wiped**, whatever the server says. When the server could not be cleaned (the function is not installed yet, an error, or offline), the done page adds one quiet line: "Some encrypted leftovers may remain on Cove's server." (NO-FRAME, Ancy confirms wording.)
+  - *Under the Hood*:
+    - New `lib/v3/more/profile/server_cleanup.dart`: `ServerCleanup` (`removeHome` → `done` / `notInstalled` / `skipped` / `failed`, 8 s at most, one retry on a network error; `removeOwnDevice`; `removeOwnPhoto` through the Storage API), `serverCleanupProvider`. Never throws, never logs.
+    - `DeleteSteps` gains `server`, `homeId`, `cleanServer()`, `removeOwnServerTraces()` and `wipeEverywhere()`; `finishAsker` returns the server result as a third value; `answerYes` removes the token and photo before the wipe. The v3 sheet alone uses `purgeEverythingAndServer`; the v2 dialog and Delete only on this phone keep `wipeAndSignOut`.
+    - `notify-partner` is not changed. Nothing is applied to Supabase.
+    - New `test/v3/v3_21ab_server_cleanup_test.dart` (33) and `test/golden/v3_21ab_done_leftovers_golden_test.dart` (2 goldens × 2 widths, plus a byte check that the page without the line is V3.20i's). Docs: `product/DELETE_EVERYTHING_V3.md`.
+
 - **Phase 21c (`V3.21aa`): the server cleanup after Delete everything, written and not applied (`Dec 28, 2026`)**:
   - *Outcome*:
     - **Nothing changes in the app yet.** The SQL that removes a home's rows from the server after Delete everything is written for Saba to install by hand (p21g). Until it is installed, Delete everything still wipes the phones and the server keeps its rows. V3.21ab makes the app call it.

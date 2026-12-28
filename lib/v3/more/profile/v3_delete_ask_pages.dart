@@ -14,6 +14,7 @@ import '../../view/partner_words.dart';
 import '../../widgets/v3_widgets.dart';
 import '../files/file_sync_service.dart' show StoredFilesRemoval;
 import 'delete_ask_flow.dart';
+import 'server_cleanup.dart' show ServerRemoval;
 import 'v3_profile_sheets.dart'
     show V3DeleteEverythingSheet, V3FilesLeftPopup, V3ProfileConfirmSheet;
 
@@ -60,6 +61,11 @@ abstract final class V3DeleteAskCopy {
       '$name said yes. Everything is deleted, on both phones.';
 
   static const String done = 'Done';
+
+  // PROPOSED 4 (NO-FRAME, Phase 21c), Ancy confirms wording: the done page
+  // when the server's rows may still be there (V3.21ab).
+  static const String serverLeftovers =
+      'Some encrypted leftovers may remain on Cove’s server.';
 }
 
 String _nameOr(String name) => partnerOrYourPartner(name);
@@ -482,11 +488,15 @@ class V3DeleteAskDonePage extends StatelessWidget {
   final bool linkMayWork;
   final bool filesLeft;
 
+  /// V3.21ab: the home's rows may still be on the server (NO-FRAME line).
+  final bool serverLeftovers;
+
   const V3DeleteAskDonePage({
     super.key,
     required this.partner,
     this.linkMayWork = false,
     this.filesLeft = false,
+    this.serverLeftovers = false,
   });
 
   @override
@@ -498,6 +508,7 @@ class V3DeleteAskDonePage extends StatelessWidget {
       V3DeleteAskCopy.doneLine(_nameOr(partner)),
       if (linkMayWork) V3DeleteEverythingSheet.linkMayWorkLine,
       if (filesLeft) V3FilesLeftPopup.line,
+      if (serverLeftovers) V3DeleteAskCopy.serverLeftovers,
     ],
     buttons: [
       V3Button.secondary(
@@ -593,7 +604,11 @@ class _V3DeleteAskHostState extends ConsumerState<V3DeleteAskHost> {
     _wiping = false;
     if (result == null) return false;
     if (!nav.mounted) return true;
-    final (StoredFilesRemoval files, InviteLinkBeforeWipe link) = result;
+    final (
+      StoredFilesRemoval files,
+      InviteLinkBeforeWipe link,
+      ServerRemoval server,
+    ) = result;
     nav.popUntil((r) => r.isFirst);
     unawaited(
       V3Popup.show<void>(
@@ -603,6 +618,7 @@ class _V3DeleteAskHostState extends ConsumerState<V3DeleteAskHost> {
           partner: partner,
           linkMayWork: link == InviteLinkBeforeWipe.failed,
           filesLeft: !files.allReached,
+          serverLeftovers: server != ServerRemoval.done,
         ),
       ),
     );

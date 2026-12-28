@@ -28,6 +28,7 @@ import '../../../sync/delete_ask.dart';
 import '../../../sync/providers/cove_sync_providers.dart';
 import '../../../sync/sync_engine_impl.dart';
 import '../files/file_sync_service.dart' show StoredFilesRemoval;
+import 'server_cleanup.dart';
 
 // The steps of Delete everything with a partner (`V3.20i`), apart from the
 // pages so their order is tested on its own. Every step can run twice: a
@@ -53,6 +54,12 @@ class DeleteSteps {
   /// This phone's ask state, forgotten after the keys.
   final DeleteAskStore store;
 
+  /// What the server keeps (`V3.21ab`); nothing when not given.
+  final ServerCleanup server;
+
+  /// The home id, read when [cleanServer] runs (before the wipe).
+  final String Function() homeId;
+
   DeleteSteps({
     required this.removeStoredFiles,
     required this.cancelLink,
@@ -60,7 +67,43 @@ class DeleteSteps {
     required this.deleteKeys,
     required this.signOut,
     DeleteAskStore? store,
-  }) : store = store ?? DeleteAskStore.shared;
+    this.server = ServerCleanup.none,
+    String Function()? homeId,
+  }) : store = store ?? DeleteAskStore.shared,
+       homeId = homeId ?? _noHome;
+
+  static String _noHome() => '';
+
+  /// `V3.21ab`: this phone's push token, then this person's profile photo.
+  /// Never throws; a failure never blocks the wipe.
+  Future<void> removeOwnServerTraces() async {
+    try {
+      await server.removeOwnDevice();
+    } catch (_) {}
+    try {
+      await server.removeOwnPhoto();
+    } catch (_) {}
+  }
+
+  /// `V3.21ab`: the home's rows on the server, then [removeOwnServerTraces].
+  /// Only the asker and the alone path run it. Never throws.
+  Future<ServerRemoval> cleanServer() async {
+    var result = ServerRemoval.failed;
+    try {
+      result = await server.removeHome(homeId());
+    } catch (_) {}
+    await removeOwnServerTraces();
+    return result;
+  }
+
+  /// Delete everything alone (`V3.21ab`): stored files, the server, then
+  /// [wipeAndSignOut]. The link is cancelled before, by the sheet.
+  Future<(StoredFilesRemoval, ServerRemoval)> wipeEverywhere() async {
+    final files = await removeStoredFiles();
+    final removal = await cleanServer();
+    await wipeAndSignOut(filesAlreadyRemoved: true);
+    return (files, removal);
+  }
 
   /// What Delete everything did before Phase 20, after the link: files,
   /// tables, keys, then sign out. Nothing reaches the other phone.
@@ -121,6 +164,8 @@ final deleteStepsProvider = Provider<DeleteSteps>((ref) {
       await ref.read(authProvider.notifier).signOut();
     },
     store: ref.read(deleteAskStoreProvider),
+    server: ref.read(serverCleanupProvider),
+    homeId: () => ref.read(activeHomeIdProvider) ?? '',
   );
 });
 
@@ -323,15 +368,20 @@ abstract final class DeleteAskFlow {
       }
       await store.markRelayed();
     }
+    // V3.21ab: its own token and photo; never the home's rows, which the
+    // asker's phone still needs to read this yes.
+    await steps.removeOwnServerTraces();
     await steps.wipeAndSignOut(filesAlreadyRemoved: true);
     return true;
   }
 
   /// The asker, on yes: its own ask must be on the relay (when both asked,
-  /// it is the other phone's yes), then stored files, the link, the wipe.
+  /// it is the other phone's yes), then stored files, the link, the
+  /// server's rows with its token and photo (`V3.21ab`), the wipe.
   /// Null when the ask could not be confirmed: nothing is wiped and the yes
   /// stays here for the next try.
-  static Future<(StoredFilesRemoval, InviteLinkBeforeWipe)?> finishAsker(
+  static Future<(StoredFilesRemoval, InviteLinkBeforeWipe, ServerRemoval)?>
+  finishAsker(
     DeleteAsk mine,
     DeleteSteps steps,
     DeleteAskTransport transport,
@@ -346,8 +396,10 @@ abstract final class DeleteAskFlow {
     }
     final files = await steps.removeStoredFiles();
     final link = await steps.cancelLink();
+    // After the yes was read: the other phone needed the rows to send it.
+    final server = await steps.cleanServer();
     await steps.wipeAndSignOut(filesAlreadyRemoved: true);
-    return (files, link);
+    return (files, link, server);
   }
 }
 

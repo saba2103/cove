@@ -185,6 +185,14 @@ Future<InviteLinkBeforeWipe> cancelOpenInviteLinkBeforeWipe(
 Future<StoredFilesRemoval> purgeAllLocalData(WidgetRef ref) =>
     ref.read(deleteStepsProvider).wipeAndSignOut();
 
+/// `V3.21ab`: the v3 Delete everything sheet, alone. As [purgeAllLocalData],
+/// plus the server's rows, this phone's token and the profile photo before
+/// the wipe. The v2 dialog keeps [purgeAllLocalData].
+Future<StoredFilesRemoval> purgeEverythingAndServer(WidgetRef ref) async {
+  final (files, _) = await ref.read(deleteStepsProvider).wipeEverywhere();
+  return files;
+}
+
 /// `V3.18h` item 6: before Delete everything, removes this phone's stored
 /// copies for every home on it. Copies it cannot reach are counted, not
 /// kept: the wipe that follows leaves no note of them. Never throws.

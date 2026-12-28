@@ -3,11 +3,11 @@
 Decision 6 (Saba): "Delete everything: the other phone confirms before it wipes." PROPOSED 1, 7 and 8 of Phase 20 are built as written and flagged for Saba.
 
 ## Who sees what
-- **Alone** (no partner user id in `home_members`, or the partner left): as before. Cancel the open invite link (V3.11j), remove this phone's stored files (V3.18h), wipe tables and files, delete the keys, sign out.
+- **Alone** (no partner user id in `home_members`, or the partner left): cancel the open invite link (V3.11j), remove this phone's stored files (V3.18h), remove the home's rows on the server, this phone's push token and the profile photo (V3.21ab), wipe tables and files, delete the keys, sign out.
 - **With a partner**: the frame's pop-up (692:13524) says "For both of you, on both phones. <name> has to say yes first. This can't be undone." Delete everything sends an ask and opens the waiting page. **Nothing is wiped until the other phone says yes.**
 - **The other phone** shows a confirm over whatever is open (and when opened from the notification). It asks you to type DELETE. **Delete everything** sends the yes, then wipes. **Keep it all** sends the no.
 - **On a no** the asker's waiting page says "<name> said no." and "Nothing was deleted." (Saba, 13 Dec 2026, V3.21g; "Your partner said no." while the name is not known). It replaced "<name> kept it all", so "kept" is banned on this page again.
-- **Delete only on this phone** (a quiet link on the waiting page): the old behaviour, after one more confirm. Nothing is sent.
+- **Delete only on this phone** (a quiet link on the waiting page): the old behaviour, after one more confirm. Nothing is sent, and nothing is removed from the server by the cleanup (the other person still uses the home). Sign-out itself still drops this phone's push token, as every sign-out does.
 - An ask lives **7 days**. After an hour the waiting page says the other phone may need the latest Cove (an older phone ignores the new kinds).
 
 ## Events
@@ -34,31 +34,44 @@ The ask state is kept on the phone only (`DeleteAskStore`, shared preferences). 
   2. Remove the stored files.
   3. Queue the yes, flush, and wait until the outbox row says the relay accepted it. If it never does, take the row back out, clear the mark and show "Couldn't reach Cove. Try again.": nothing is wiped.
   4. Mark "relayed".
-  5. Wipe the tables and files, then delete the keys, then forget the ask, then sign out.
+  5. Remove its own push token and its own profile photo from the server (V3.21ab). Never the home's rows: the asker's phone still needs them to read this yes.
+  6. Wipe the tables and files, then delete the keys, then forget the ask, then sign out.
 
   The answer is on the relay before the keys go, and the stored files are gone before that.
 - **Asker, on yes:**
   1. Make sure its own ask is on the relay. When both asked, the other phone takes this ask as its yes.
   2. Mark "relayed".
-  3. Remove the stored files, cancel the link, wipe, delete the keys, forget the ask, sign out.
-  4. Show the done page.
+  3. Remove the stored files, cancel the link.
+  4. Remove the home's rows on the server (`delete_home_server_data`, with the home id read before anything is wiped), then this phone's push token and the profile photo (V3.21ab). This comes after the yes was read, because the other phone needed the server to send it.
+  5. Wipe, delete the keys, forget the ask, sign out.
+  6. Show the done page. When the server removal did not return `done`, it adds one line (PROPOSED 4, NO-FRAME, Ancy confirms wording): "Some encrypted leftovers may remain on Cove's server."
 - **Resuming:** a phone killed after "relayed" resumes the wipe without sending again, so it works offline. A phone killed between forgetting the ask and signing out has no key and no ask: it opens on the missing-key page, and nothing stale can wipe a later home.
 - **Both ask at once:** a phone that receives an ask while its own is waiting marks its own as yes. The earlier ask stands, the later one gets no confirm, and no answer is sent.
 
-## What stays on the server after a wipe (unchanged by this phase; Saba decides)
-- `homes`: the home's row stays.
-- `home_members`: both people stay members. Only Leave removes a row. Signing back in finds the home with no key, so the app shows the missing-key page.
-- `home_events`: every event stays. The payloads are encrypted, but the home id, author id, event kind and time are visible. That includes the three kinds above.
-- `event_deliveries`: the delivery rows stay.
-- `user_devices`: each phone's push token stays, so pushes for that home can still arrive.
-- `invite_links`: cancelled when reachable; otherwise it works until it expires.
-- `pairing_codes` / `pairing_requests`: these expire.
-- `cove-files` (Storage): each phone removes the copies it uploaded. Copies it could not reach stay, and the app says so.
-- `avatars` (Storage): the profile photo stays.
-- Supabase auth: the Google sign-in user stays, and its metadata keeps the display name.
+## What stays on the server after a wipe (V3.21ab)
+Once Saba has installed the V3.21aa function, Delete everything (the asker, or alone) removes the home's rows: `homes`, and through the cascades `home_members`, `home_events`, `event_deliveries`, `pairing_codes`, `pairing_requests` and `invite_links`. Each phone removes its own `user_devices` row and every object under `<userId>/` in `avatars`, and clears the photo address in its sign-in settings when it points there. What stays:
+- Supabase auth: the Google sign-in user, and its metadata keeps the display name.
+- `cove-files` and `avatars` (Storage): copies the Storage API could not reach (offline, or an error). The app says so for `cove-files`.
+- `pairing_codes` / `pairing_requests` rows not tied to the home: these expire.
+- `pairing_rate_limit_events`: per user, no home id.
+
+If the function is not installed, the call fails, or the phone is offline, the phones are wiped anyway and the done page says "Some encrypted leftovers may remain on Cove's server." Then the home's rows stay as before this phase (encrypted payloads; the home id, author id, event kind and time are visible) until Saba sweeps them (`supabase/sweep_old_homes.sql`).
+
+## The app's call (V3.21ab)
+- `lib/v3/more/profile/server_cleanup.dart`, `ServerCleanup` (one place, `serverCleanupProvider`; tests use a fake client). Nothing in it logs, reports or writes an activity row; the result only decides the done page's line.
+  - `removeHome(home id)`: calls `delete_home_server_data`. `done` (any answer, including the zero result of a second call), `notInstalled` (PostgREST `PGRST202` or Postgres `42883`), `skipped` (no client, not signed in, no home id, or a network error twice), `failed` (any other error, or 8 seconds). One retry on a network error; 8 seconds at most in all; never throws.
+  - `removeOwnDevice()`: deletes this phone's `user_devices` row, the token read the way sign-out reads it.
+  - `removeOwnPhoto()`: lists and removes `avatars/<userId>/*` through the Storage API (never SQL) and clears `avatar_url` / `picture` in the sign-in settings when they point there. A Google photo address is left alone.
+- Order, each step safe to run twice:
+  - Asker: ask on the relay, files, link, `removeHome`, token, photo, wipe, keys, forget, sign out.
+  - Answerer: files, yes on the relay, token, photo, wipe, keys, forget, sign out. Never `removeHome`.
+  - Alone: link, files, `removeHome`, token, photo, wipe, keys, sign out. (The link comes first, as since V3.11j.)
+  - Delete only on this phone, and the v2 dialog: no `ServerCleanup` call.
+- A phone killed after `removeHome` and before the wipe runs the rest at the next open; the second `removeHome` gets the zero result and counts as `done`.
+- Known edge (for Saba): alone means the app knows no partner user id. If a partner is still a member but their profile has not loaded, the alone path removes the home's rows for both; their phone keeps its own copy but can no longer sync.
 
 ## The server cleanup (V3.21aa)
-Saba decided on 28 Dec 2026 that Delete everything removes the home's rows from the server. The SQL is written and **not applied**. Until Saba installs it, Delete everything still wipes the phones and the server keeps its rows (the list above). V3.21ab makes the app call it.
+Saba decided on 28 Dec 2026 that Delete everything removes the home's rows from the server. The SQL is written and **not applied**. Until Saba installs it, Delete everything still wipes the phones, the server keeps its rows and the done page says the one extra line. V3.21ab makes the app call it (above).
 
 Files:
 - `supabase/migrations/20261228000000_v3_delete_home_data.sql`: two functions.
