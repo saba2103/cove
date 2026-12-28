@@ -618,7 +618,7 @@ class _V3DeleteAskHostState extends ConsumerState<V3DeleteAskHost> {
           partner: partner,
           linkMayWork: link == InviteLinkBeforeWipe.failed,
           filesLeft: !files.allReached,
-          serverLeftovers: server != ServerRemoval.done,
+          serverLeftovers: server.leftovers,
         ),
       ),
     );

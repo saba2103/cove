@@ -20,8 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show PostgrestException;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 const _uid = 'user_saba';
 const _home = 'home_1';
@@ -61,6 +60,33 @@ class _Client implements ServerCleanupClient {
     if (a != null) throw a;
   }
 
+  /// V3.21ae: what the alone function answers (after [answers]).
+  Object? aloneAnswer = {
+    'home': true,
+    'members': 1,
+    'events': 2,
+    'deliveries': 0,
+    'alone': true,
+  };
+  int aloneCalls = 0;
+  bool exists = false;
+  Object? existsError;
+
+  @override
+  Future<Object?> callDeleteHomeIfAlone(String homeId) async {
+    aloneCalls++;
+    if (hang) return Completer<Object?>().future;
+    final a = answers.isEmpty ? null : answers.removeAt(0);
+    if (a != null) throw a;
+    return aloneAnswer;
+  }
+
+  @override
+  Future<bool> homeExists(String homeId) async {
+    if (existsError != null) throw existsError!;
+    return exists;
+  }
+
   @override
   Future<String?> deviceToken() async => token;
 
@@ -98,11 +124,19 @@ class _FakeCleanup implements ServerCleanup {
   final List<String> ran;
   ServerRemoval result = ServerRemoval.done;
   int homeCalls = 0;
+  int aloneCalls = 0;
 
   @override
   Future<ServerRemoval> removeHome(String homeId) async {
     homeCalls++;
     ran.add('removeHome:$homeId');
+    return result;
+  }
+
+  @override
+  Future<ServerRemoval> removeHomeIfAlone(String homeId) async {
+    aloneCalls++;
+    ran.add('removeHomeIfAlone:$homeId');
     return result;
   }
 
@@ -185,6 +219,17 @@ class _Partner extends PartnerProfileNotifier {
 final _now = DateTime.utc(2026, 12, 28, 10);
 final _ask = DeleteAsk(id: 'ask1', askerId: _uid, at: _now);
 
+/// The alone path (V3.21ae): the server decides, then token and photo.
+const _alone = [
+  'files',
+  'removeHomeIfAlone:home_1',
+  'device',
+  'photo',
+  'wipe',
+  'keys',
+  'signOut',
+];
+
 const _asker = [
   'files',
   'link',
@@ -202,7 +247,10 @@ void main() {
   group('ServerCleanup.removeHome', () {
     test('the function answers: done, one call', () async {
       final c = _Client();
-      expect(await ClientServerCleanup(c).removeHome(_home), ServerRemoval.done);
+      expect(
+        await ClientServerCleanup(c).removeHome(_home),
+        ServerRemoval.done,
+      );
       expect(c.deleteCalls, 1);
     });
 
@@ -230,7 +278,10 @@ void main() {
 
     test('a network error once: one retry, then done', () async {
       final c = _Client()..answers.add(const SocketException('down'));
-      expect(await ClientServerCleanup(c).removeHome(_home), ServerRemoval.done);
+      expect(
+        await ClientServerCleanup(c).removeHome(_home),
+        ServerRemoval.done,
+      );
       expect(c.deleteCalls, 2);
     });
 
@@ -253,7 +304,10 @@ void main() {
         ServerRemoval.skipped,
       );
       final c = _Client();
-      expect(await ClientServerCleanup(c).removeHome(''), ServerRemoval.skipped);
+      expect(
+        await ClientServerCleanup(c).removeHome(''),
+        ServerRemoval.skipped,
+      );
       c.userId = null;
       expect(
         await ClientServerCleanup(c).removeHome(_home),
@@ -289,12 +343,14 @@ void main() {
       expect(c.devices, {'tok_other'});
     });
 
-    test('the token: no client, or an error, is false and never throws',
-        () async {
-      expect(await ClientServerCleanup(null).removeOwnDevice(), isFalse);
-      final c = _Client()..deviceError = const SocketException('down');
-      expect(await ClientServerCleanup(c).removeOwnDevice(), isFalse);
-    });
+    test(
+      'the token: no client, or an error, is false and never throws',
+      () async {
+        expect(await ClientServerCleanup(null).removeOwnDevice(), isFalse);
+        final c = _Client()..deviceError = const SocketException('down');
+        expect(await ClientServerCleanup(c).removeOwnDevice(), isFalse);
+      },
+    );
 
     test('the photo: every object under <userId>/ goes, the setting is '
         'cleared; another person\'s folder is untouched', () async {
@@ -309,12 +365,14 @@ void main() {
       expect(c.clears, 1);
     });
 
-    test('the photo: an empty listing removes nothing and still works',
-        () async {
-      final c = _Client()..bucket[_uid] = {};
-      expect(await ClientServerCleanup(c).removeOwnPhoto(), isTrue);
-      expect(c.removed, isEmpty);
-    });
+    test(
+      'the photo: an empty listing removes nothing and still works',
+      () async {
+        final c = _Client()..bucket[_uid] = {};
+        expect(await ClientServerCleanup(c).removeOwnPhoto(), isTrue);
+        expect(c.removed, isEmpty);
+      },
+    );
 
     test('the photo: a Google photo address is not cleared', () async {
       final c = _Client()
@@ -343,6 +401,8 @@ void main() {
         final r = await DeleteAskFlow.finishAsker(_ask, p.steps, _Transport());
         expect(p.ran, _asker);
         expect(r!.$3, ServerRemoval.done);
+        // V3.21ae: the asker never asks the server whether it is alone.
+        expect(p.server.aloneCalls, 0);
       });
     });
 
@@ -352,26 +412,32 @@ void main() {
       expect(await DeleteAskFlow.answerYes(_ask, p.steps, t), isTrue);
       expect(p.ran, ['files', 'device', 'photo', 'wipe', 'keys', 'signOut']);
       expect(p.server.homeCalls, 0);
+      expect(p.server.aloneCalls, 0);
       expect(t.sent, [DeleteAskEvents.answered]);
     });
 
-    test('the answerer resumed after a kill: still never removeHome',
-        () async {
+    test('the answerer resumed after a kill: still never removeHome', () async {
       final p = _Phone('b2')..killAt = 'wipe';
       await expectLater(
         DeleteAskFlow.answerYes(_ask, p.steps, _Transport()),
         throwsA(isA<_Killed>()),
       );
-      expect(await DeleteAskFlow.answerYes(_ask, p.steps, _Transport()), isTrue);
+      expect(
+        await DeleteAskFlow.answerYes(_ask, p.steps, _Transport()),
+        isTrue,
+      );
       expect(p.server.homeCalls, 0);
+      expect(p.server.aloneCalls, 0);
       expect(p.ran.last, 'signOut');
     });
 
-    test('alone: files, removeHome, token, photo, then the wipe', () async {
+    test('alone: files, removeHomeIfAlone (V3.21ae), token, photo, then '
+        'the wipe; never removeHome', () async {
       final p = _Phone('c1');
       final (_, r) = await p.steps.wipeEverywhere();
-      expect(p.ran, _asker.where((s) => s != 'link').toList());
+      expect(p.ran, _alone);
       expect(r, ServerRemoval.done);
+      expect(p.server.homeCalls, 0);
     });
 
     test('Delete only on this phone and the v2 dialog (wipeAndSignOut): '
@@ -414,11 +480,11 @@ void main() {
         );
         expect(p.ran, _asker);
         expect(res!.$3, r);
+        expect(p.server.aloneCalls, 0);
       });
     }
 
-    test('a step that throws in ServerCleanup never blocks the wipe',
-        () async {
+    test('a step that throws in ServerCleanup never blocks the wipe', () async {
       final p = _Phone('f1');
       final steps = DeleteSteps(
         store: p.store,
@@ -435,22 +501,24 @@ void main() {
       expect(p.ran, ['wipe', 'keys', 'signOut']);
     });
 
-    test('a kill after removeHome and before the wipe: the next open runs '
-        'the rest; the second removeHome is the zero result, counted done',
-        () async {
-      final p = _Phone('g1')..killAt = 'wipe';
-      await p.store.markRelayed();
-      await expectLater(
-        DeleteAskFlow.finishAsker(_ask, p.steps, _Transport()),
-        throwsA(isA<_Killed>()),
-      );
-      expect(p.ran, _asker.sublist(0, 5));
-      p.ran.clear();
-      final r = await DeleteAskFlow.finishAsker(_ask, p.steps, _Transport());
-      expect(p.ran, _asker);
-      expect(r!.$3, ServerRemoval.done);
-      expect(p.server.homeCalls, 2);
-    });
+    test(
+      'a kill after removeHome and before the wipe: the next open runs '
+      'the rest; the second removeHome is the zero result, counted done',
+      () async {
+        final p = _Phone('g1')..killAt = 'wipe';
+        await p.store.markRelayed();
+        await expectLater(
+          DeleteAskFlow.finishAsker(_ask, p.steps, _Transport()),
+          throwsA(isA<_Killed>()),
+        );
+        expect(p.ran, _asker.sublist(0, 5));
+        p.ran.clear();
+        final r = await DeleteAskFlow.finishAsker(_ask, p.steps, _Transport());
+        expect(p.ran, _asker);
+        expect(r!.$3, ServerRemoval.done);
+        expect(p.server.homeCalls, 2);
+      },
+    );
 
     test('with the real service and no Supabase client: skipped, the wipe '
         'runs', () async {
@@ -496,6 +564,277 @@ void main() {
     });
   });
 
+  group('V3.21ae: the alone path asks the server whether you are alone', () {
+    Map<String, Object> zero() => {
+      'home': false,
+      'members': 0,
+      'events': 0,
+      'deliveries': 0,
+      'alone': false,
+    };
+
+    test(
+      '"alone": true: done, one call, never the asker\'s function',
+      () async {
+        final c = _Client();
+        expect(
+          await ClientServerCleanup(c).removeHomeIfAlone(_home),
+          ServerRemoval.done,
+        );
+        expect(c.aloneCalls, 1);
+        expect(c.deleteCalls, 0);
+      },
+    );
+
+    test('"alone": false and the home is still there: notAlone', () async {
+      final c = _Client()
+        ..aloneAnswer = zero()
+        ..exists = true;
+      expect(
+        await ClientServerCleanup(c).removeHomeIfAlone(_home),
+        ServerRemoval.notAlone,
+      );
+    });
+
+    test(
+      '"alone": false and the home already gone (a second call): done',
+      () async {
+        final c = _Client()..aloneAnswer = zero();
+        expect(
+          await ClientServerCleanup(c).removeHomeIfAlone(_home),
+          ServerRemoval.done,
+        );
+      },
+    );
+
+    test(
+      '"alone": false and the home check fails: notAlone (the safe side)',
+      () async {
+        final c = _Client()
+          ..aloneAnswer = zero()
+          ..existsError = const SocketException('down');
+        expect(
+          await ClientServerCleanup(c).removeHomeIfAlone(_home),
+          ServerRemoval.notAlone,
+        );
+      },
+    );
+
+    test('no "alone" key (an older function), or no map: failed', () async {
+      for (final a in <Object?>[
+        {'home': true, 'members': 1, 'events': 0, 'deliveries': 0},
+        null,
+        'yes',
+      ]) {
+        final c = _Client()..aloneAnswer = a;
+        expect(
+          await ClientServerCleanup(c).removeHomeIfAlone(_home),
+          ServerRemoval.failed,
+          reason: '$a',
+        );
+      }
+    });
+
+    test('not installed, other errors, retry, offline, nothing to call: as '
+        'removeHome', () async {
+      for (final code in ['PGRST202', '42883']) {
+        final c = _Client()
+          ..answers.add(PostgrestException(message: 'not found', code: code));
+        expect(
+          await ClientServerCleanup(c).removeHomeIfAlone(_home),
+          ServerRemoval.notInstalled,
+        );
+      }
+      final boom = _Client()
+        ..answers.add(PostgrestException(message: 'boom', code: '500'));
+      expect(
+        await ClientServerCleanup(boom).removeHomeIfAlone(_home),
+        ServerRemoval.failed,
+      );
+      expect(boom.aloneCalls, 1);
+      final once = _Client()..answers.add(const SocketException('down'));
+      expect(
+        await ClientServerCleanup(once).removeHomeIfAlone(_home),
+        ServerRemoval.done,
+      );
+      expect(once.aloneCalls, 2);
+      final twice = _Client()
+        ..answers.addAll([
+          const SocketException('down'),
+          const SocketException('down'),
+        ]);
+      expect(
+        await ClientServerCleanup(twice).removeHomeIfAlone(_home),
+        ServerRemoval.skipped,
+      );
+      expect(twice.aloneCalls, 2);
+      expect(
+        await ClientServerCleanup(null).removeHomeIfAlone(_home),
+        ServerRemoval.skipped,
+      );
+      final c = _Client();
+      expect(
+        await ClientServerCleanup(c).removeHomeIfAlone(''),
+        ServerRemoval.skipped,
+      );
+      c.userId = null;
+      expect(
+        await ClientServerCleanup(c).removeHomeIfAlone(_home),
+        ServerRemoval.skipped,
+      );
+      expect(c.aloneCalls, 0);
+    });
+
+    test('8 seconds at most: a call that never answers is failed', () {
+      fakeAsync((async) {
+        final c = _Client()..hang = true;
+        ServerRemoval? got;
+        ClientServerCleanup(c).removeHomeIfAlone(_home).then((r) => got = r);
+        async.elapse(const Duration(milliseconds: 7999));
+        expect(got, isNull);
+        async.elapse(const Duration(milliseconds: 2));
+        expect(got, ServerRemoval.failed);
+      });
+    });
+
+    test('the leftovers line: only for notInstalled, skipped and failed', () {
+      expect(
+        {for (final r in ServerRemoval.values) r: r.leftovers},
+        {
+          ServerRemoval.done: false,
+          ServerRemoval.notAlone: false,
+          ServerRemoval.notInstalled: true,
+          ServerRemoval.skipped: true,
+          ServerRemoval.failed: true,
+        },
+      );
+    });
+
+    test('notAlone: as Delete only on this phone (no token, no photo), the '
+        'wipe goes on, no leftovers line', () async {
+      final p = _Phone('ae_not_alone');
+      p.server.result = ServerRemoval.notAlone;
+      final (_, r) = await p.steps.wipeEverywhere();
+      expect(p.ran, [
+        'files',
+        'removeHomeIfAlone:home_1',
+        'wipe',
+        'keys',
+        'signOut',
+      ]);
+      expect(r, ServerRemoval.notAlone);
+      expect(r.leftovers, isFalse);
+      expect(p.server.homeCalls, 0);
+    });
+
+    for (final r in [
+      ServerRemoval.notInstalled,
+      ServerRemoval.skipped,
+      ServerRemoval.failed,
+    ]) {
+      test('alone, ${r.name}: token, photo and the wipe as in V3.21ab; the '
+          'line stays', () async {
+        final p = _Phone('ae_${r.name}');
+        p.server.result = r;
+        final (_, got) = await p.steps.wipeEverywhere();
+        expect(p.ran, _alone);
+        expect(got, r);
+        expect(got.leftovers, isTrue);
+      });
+    }
+
+    DeleteSteps real(_Phone p, _Client c) => DeleteSteps(
+      store: p.store,
+      server: ClientServerCleanup(c),
+      homeId: () => _home,
+      removeStoredFiles: () async => StoredFilesRemoval.none,
+      cancelLink: () async => InviteLinkBeforeWipe.none,
+      wipeThisPhone: () => p._step('wipe'),
+      deleteKeys: () => p._step('keys'),
+      signOut: () => p._step('signOut'),
+    );
+
+    test('alone, a result with no "alone" key (an older function): failed, '
+        'the wipe goes on, the token and photo go, the line stays', () async {
+      final c = _Client()
+        ..aloneAnswer = {
+          'home': true,
+          'members': 1,
+          'events': 0,
+          'deliveries': 0,
+        };
+      final p = _Phone('ae_old');
+      final (_, r) = await real(p, c).wipeEverywhere();
+      expect(r, ServerRemoval.failed);
+      expect(r.leftovers, isTrue);
+      expect(p.ran, ['wipe', 'keys', 'signOut']);
+      expect(c.devices, {'tok_other'});
+      expect(c.bucket[_uid], isEmpty);
+    });
+
+    test('alone with two members (the partner not loaded): every server '
+        'row stays, the token and photo stay, the phone is wiped', () async {
+      final c = _Client()
+        ..aloneAnswer = zero()
+        ..exists = true;
+      final p = _Phone('ae_two');
+      final (_, r) = await real(p, c).wipeEverywhere();
+      expect(r, ServerRemoval.notAlone);
+      expect(p.ran, ['wipe', 'keys', 'signOut']);
+      expect(c.deleteCalls, 0);
+      expect(c.devices, {'tok_1', 'tok_other'});
+      expect(c.bucket[_uid], hasLength(2));
+      expect(c.clears, 0);
+    });
+
+    test('a kill after the call and before the wipe: the next try runs the '
+        'rest; the second call finds the home gone and counts done', () async {
+      final c = _Client();
+      final p = _Phone('ae_kill')..killAt = 'wipe';
+      await expectLater(real(p, c).wipeEverywhere(), throwsA(isA<_Killed>()));
+      expect(c.aloneCalls, 1);
+      // The server removed the home: the next call is the zero result.
+      c.aloneAnswer = zero();
+      final (_, r) = await real(p, c).wipeEverywhere();
+      expect(r, ServerRemoval.done);
+      expect(c.aloneCalls, 2);
+      expect(p.ran, ['wipe', 'keys', 'signOut']);
+    });
+
+    test('a kill on the two-member path: the next try is still notAlone and '
+        'still touches nothing', () async {
+      final c = _Client()
+        ..aloneAnswer = zero()
+        ..exists = true;
+      final p = _Phone('ae_kill_two')..killAt = 'wipe';
+      await expectLater(real(p, c).wipeEverywhere(), throwsA(isA<_Killed>()));
+      final (_, r) = await real(p, c).wipeEverywhere();
+      expect(r, ServerRemoval.notAlone);
+      expect(c.deleteCalls, 0);
+      expect(c.devices, {'tok_1', 'tok_other'});
+    });
+
+    test('the source: wipeEverywhere calls removeHomeIfAlone and not '
+        'removeHome or cleanServer; the asker keeps removeHome', () {
+      final src = File(
+        'lib/v3/more/profile/delete_ask_flow.dart',
+      ).readAsStringSync();
+      final alone = src.substring(
+        src.indexOf('wipeEverywhere() async'),
+        src.indexOf('Future<StoredFilesRemoval> wipeAndSignOut('),
+      );
+      expect(alone, contains('server.removeHomeIfAlone(homeId())'));
+      expect(alone, isNot(contains('removeHome(')));
+      expect(alone, isNot(contains('cleanServer')));
+      final clean = src.substring(
+        src.indexOf('Future<ServerRemoval> cleanServer()'),
+        src.indexOf('wipeEverywhere() async'),
+      );
+      expect(clean, contains('server.removeHome(homeId())'));
+      expect(src.split('removeHomeIfAlone').length - 1, 1);
+    });
+  });
+
   group('the pages', () {
     Future<_Phone> host(WidgetTester tester, ServerRemoval r) async {
       final p = _Phone('host_${r.name}');
@@ -516,9 +855,7 @@ void main() {
             deleteAskPullProvider.overrideWithValue(() async {}),
             partnerProfileProvider.overrideWith(_Partner.new),
           ],
-          child: const MaterialApp(
-            home: V3DeleteAskHost(child: Text('Home')),
-          ),
+          child: const MaterialApp(home: V3DeleteAskHost(child: Text('Home'))),
         ),
       );
       for (var i = 0; i < 5; i++) {
@@ -543,8 +880,9 @@ void main() {
       ServerRemoval.skipped,
       ServerRemoval.failed,
     ]) {
-      testWidgets('${r.name}: wiped, and the done page adds the one line',
-          (tester) async {
+      testWidgets('${r.name}: wiped, and the done page adds the one line', (
+        tester,
+      ) async {
         final p = await host(tester, r);
         expect(p.ran, _asker);
         expect(find.byKey(V3DeleteAskDonePage.pageKey), findsOneWidget);
@@ -586,12 +924,60 @@ void main() {
       );
       await tester.pumpAndSettle();
       // The sheet cancels the link first, as since V3.11j.
-      expect(p.ran, ['link', 'files', ..._asker.skip(2)]);
+      expect(p.ran, ['link', ..._alone]);
+      expect(p.server.homeCalls, 0);
       expect(find.text(_line), findsNothing);
     });
 
-    testWidgets('Delete only on this phone: no ServerCleanup call at all',
-        (tester) async {
+    testWidgets('V3.21ae, alone sheet, the server counts two members: no '
+        'token or photo, the wipe, no extra pop-up or line', (tester) async {
+      final p = _Phone('sheet_two');
+      p.server.result = ServerRemoval.notAlone;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            deleteStepsProvider.overrideWithValue(p.steps),
+            deleteAskPartnerIdProvider.overrideWithValue(''),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: V3DeleteEverythingSheet(
+                hasOpenLink: (_) async => false,
+                cancelLink: (_) async {
+                  p.ran.add('link');
+                  return InviteLinkBeforeWipe.none;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(V3DeleteEverythingSheet.fieldKey),
+        V3DeleteEverythingSheet.word,
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(V3DeleteEverythingSheet.deleteKey));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(p.ran, [
+        'link',
+        'files',
+        'removeHomeIfAlone:home_1',
+        'wipe',
+        'keys',
+        'signOut',
+      ]);
+      expect(p.server.homeCalls, 0);
+      expect(find.text(_line), findsNothing);
+    });
+
+    testWidgets('Delete only on this phone: no ServerCleanup call at all', (
+      tester,
+    ) async {
       final p = _Phone('only');
       await tester.pumpWidget(
         MaterialApp(
@@ -615,6 +1001,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(p.ran, ['link', 'files', 'wipe', 'keys', 'signOut']);
       expect(p.server.homeCalls, 0);
+      expect(p.server.aloneCalls, 0);
       expect(p.ran.where((s) => s == 'device' || s == 'photo'), isEmpty);
     });
   });
@@ -627,7 +1014,8 @@ void main() {
     );
     final field = RegExp(
       r'ServerRemoval|ServerCleanup|removeHome|removeOwnDevice|'
-      r'removeOwnPhoto|cleanServer|serverLeftovers|delete_home_server_data',
+      r'removeOwnPhoto|cleanServer|serverLeftovers|delete_home_server_data|'
+      r'notAlone|leftovers|homeExists',
     );
     final hits = <String>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
@@ -664,6 +1052,9 @@ void main() {
 class _Throwing implements ServerCleanup {
   @override
   Future<ServerRemoval> removeHome(String homeId) => throw StateError('x');
+  @override
+  Future<ServerRemoval> removeHomeIfAlone(String homeId) =>
+      throw StateError('x');
   @override
   Future<bool> removeOwnDevice() => throw StateError('x');
   @override

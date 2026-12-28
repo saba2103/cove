@@ -86,7 +86,7 @@ class DeleteSteps {
   }
 
   /// `V3.21ab`: the home's rows on the server, then [removeOwnServerTraces].
-  /// Only the asker and the alone path run it. Never throws.
+  /// Only the asker runs it (the alone path: [wipeEverywhere]). Never throws.
   Future<ServerRemoval> cleanServer() async {
     var result = ServerRemoval.failed;
     try {
@@ -98,9 +98,16 @@ class DeleteSteps {
 
   /// Delete everything alone (`V3.21ab`): stored files, the server, then
   /// [wipeAndSignOut]. The link is cancelled before, by the sheet.
+  /// `V3.21ae`: the server removes the home only when this person is its
+  /// one member. When it counts another ([ServerRemoval.notAlone]) this is
+  /// Delete only on this phone: no token or photo removal beyond sign-out.
   Future<(StoredFilesRemoval, ServerRemoval)> wipeEverywhere() async {
     final files = await removeStoredFiles();
-    final removal = await cleanServer();
+    var removal = ServerRemoval.failed;
+    try {
+      removal = await server.removeHomeIfAlone(homeId());
+    } catch (_) {}
+    if (removal != ServerRemoval.notAlone) await removeOwnServerTraces();
     await wipeAndSignOut(filesAlreadyRemoved: true);
     return (files, removal);
   }

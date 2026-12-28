@@ -1,5 +1,6 @@
 // What Delete everything removes from the server (`V3.21ab`). One place: the
-// home's rows (`delete_home_server_data`, V3.21aa), this phone's push token
+// home's rows (`delete_home_server_data`, V3.21aa; on the alone path
+// `delete_home_server_data_alone`, V3.21ae), this phone's push token
 // and this person's profile photo. Never throws, never logs: the result only
 // decides one line on the done page.
 import 'dart:async';
@@ -25,11 +26,23 @@ enum ServerRemoval {
 
   /// The server answered with an error, or took longer than 8 seconds.
   failed,
+
+  /// `V3.21ae`: the alone path, and the server counted another member. The
+  /// home stays for them; nothing was removed.
+  notAlone;
+
+  /// Whether the done page says encrypted leftovers may remain. Not for
+  /// [done], and not for [notAlone] (the home is still the partner's).
+  bool get leftovers => this != done && this != notAlone;
 }
 
 /// The three server removals. Each never throws.
 abstract class ServerCleanup {
   Future<ServerRemoval> removeHome(String homeId);
+
+  /// `V3.21ae`: the alone path. The server removes the home only when the
+  /// caller is its one member; otherwise [ServerRemoval.notAlone].
+  Future<ServerRemoval> removeHomeIfAlone(String homeId);
 
   /// Deletes this phone's `user_devices` row. True when it is gone.
   Future<bool> removeOwnDevice();
@@ -48,6 +61,9 @@ class _NoServerCleanup implements ServerCleanup {
   Future<ServerRemoval> removeHome(String homeId) async =>
       ServerRemoval.skipped;
   @override
+  Future<ServerRemoval> removeHomeIfAlone(String homeId) async =>
+      ServerRemoval.skipped;
+  @override
   Future<bool> removeOwnDevice() async => false;
   @override
   Future<bool> removeOwnPhoto() async => false;
@@ -59,6 +75,12 @@ abstract class ServerCleanupClient {
   String? get userId;
 
   Future<void> callDeleteHome(String homeId);
+
+  /// `delete_home_server_data_alone`: its answer, as sent.
+  Future<Object?> callDeleteHomeIfAlone(String homeId);
+
+  /// Whether the `homes` row for [homeId] is still there.
+  Future<bool> homeExists(String homeId);
 
   /// This phone's push token, read the way sign-out reads it.
   Future<String?> deviceToken();
@@ -84,10 +106,23 @@ class SupabaseServerCleanupClient implements ServerCleanupClient {
 
   @override
   Future<void> callDeleteHome(String homeId) async {
-    await client.rpc(
-      'delete_home_server_data',
-      params: {'p_home_id': homeId},
-    );
+    await client.rpc('delete_home_server_data', params: {'p_home_id': homeId});
+  }
+
+  @override
+  Future<Object?> callDeleteHomeIfAlone(String homeId) => client.rpc(
+    'delete_home_server_data_alone',
+    params: {'p_home_id': homeId},
+  );
+
+  @override
+  Future<bool> homeExists(String homeId) async {
+    final rows = await client
+        .from('homes')
+        .select('id')
+        .eq('id', homeId)
+        .limit(1);
+    return rows.isNotEmpty;
   }
 
   @override
@@ -130,10 +165,7 @@ class SupabaseServerCleanupClient implements ServerCleanupClient {
 
 /// [ServerCleanup] over a [ServerCleanupClient] (null: no server).
 class ClientServerCleanup implements ServerCleanup {
-  ClientServerCleanup(
-    this.client, {
-    this.timeout = const Duration(seconds: 8),
-  });
+  ClientServerCleanup(this.client, {this.timeout = const Duration(seconds: 8)});
 
   final ServerCleanupClient? client;
 
@@ -151,22 +183,52 @@ class ClientServerCleanup implements ServerCleanup {
       e is PostgrestException && (e.code == 'PGRST202' || e.code == '42883');
 
   @override
-  Future<ServerRemoval> removeHome(String homeId) async {
+  Future<ServerRemoval> removeHome(String homeId) => _run(homeId, (c) async {
+    await c.callDeleteHome(homeId);
+    return ServerRemoval.done;
+  });
+
+  @override
+  Future<ServerRemoval> removeHomeIfAlone(String homeId) =>
+      _run(homeId, (c) async {
+        final answer = await c.callDeleteHomeIfAlone(homeId);
+        final alone = answer is Map ? answer['alone'] : null;
+        // No `alone` key: an older function, which decides nothing.
+        if (alone is! bool) return ServerRemoval.failed;
+        if (alone) return ServerRemoval.done;
+        // The zero result: another member, or the home already gone (a
+        // second call after a kill). Unsure counts as not alone.
+        try {
+          return await c.homeExists(homeId)
+              ? ServerRemoval.notAlone
+              : ServerRemoval.done;
+        } catch (_) {
+          return ServerRemoval.notAlone;
+        }
+      });
+
+  /// One removal: skipped without a client, a home id or a user; 8 seconds
+  /// at most, retry included; never throws.
+  Future<ServerRemoval> _run(
+    String homeId,
+    Future<ServerRemoval> Function(ServerCleanupClient c) call,
+  ) async {
     final c = client;
     if (c == null || homeId.isEmpty) return ServerRemoval.skipped;
     try {
       if (c.userId == null) return ServerRemoval.skipped;
-      return await _removeHome(c, homeId).timeout(timeout);
+      return await _withRetry(() => call(c)).timeout(timeout);
     } catch (_) {
       return ServerRemoval.failed;
     }
   }
 
-  Future<ServerRemoval> _removeHome(ServerCleanupClient c, String id) async {
+  Future<ServerRemoval> _withRetry(
+    Future<ServerRemoval> Function() call,
+  ) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       try {
-        await c.callDeleteHome(id);
-        return ServerRemoval.done;
+        return await call();
       } catch (e) {
         if (isNotInstalled(e)) return ServerRemoval.notInstalled;
         if (!isNetworkError(e)) return ServerRemoval.failed;

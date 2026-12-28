@@ -243,6 +243,9 @@ class _Server {
   /// Thrown by the function when set (a failing server).
   Object? failWith;
 
+  /// V3.21ae: the alone call reaches the V3.21aa function (no "alone" key).
+  bool aloneKeyMissing = false;
+
   /// Every call to the function: its name and its parameters, as sent.
   final List<(String, Map<String, Object?>)> calls = [];
 
@@ -293,6 +296,17 @@ class _Server {
       return _zero();
     }
     return deleteHomeRows(homeId);
+  }
+
+  /// `public.delete_home_server_data_alone(p_home_id)` (V3.21ae): a signed-in
+  /// member, and the home's only member, removes it; anyone else, or a home
+  /// with two or more members, gets the zero result with `"alone": false`.
+  Map<String, Object> deleteHomeServerDataAlone(String? uid, String? homeId) {
+    if (uid == null || homeId == null || !isMember(homeId, uid)) {
+      return {..._zero(), 'alone': false};
+    }
+    if ((members[homeId]?.length ?? 0) != 1) return {..._zero(), 'alone': false};
+    return {...deleteHomeRows(homeId), 'alone': true};
   }
 
   /// Every row the server holds for [homeId], table by table.
@@ -348,6 +362,35 @@ class _Client implements ServerCleanupClient {
     p.lastResult = s.deleteHomeServerData(userId, homeId);
     // The server did it; the phone dies before it reads the answer.
     await p.killPoint('removeHome:after');
+  }
+
+  @override
+  Future<Object?> callDeleteHomeIfAlone(String homeId) async {
+    await p.killPoint('removeHomeIfAlone:before');
+    s.calls.add(('delete_home_server_data_alone', {'p_home_id': homeId}));
+    if (!p.online) throw const SocketException('offline');
+    if (!s.installed) {
+      throw const PostgrestException(
+        message: 'Could not find the function',
+        code: 'PGRST202',
+      );
+    }
+    final fail = s.failWith;
+    if (fail != null) throw fail;
+    // An alpha.14 server before V3.21ae: the answer has no "alone" key.
+    final result = s.aloneKeyMissing
+        ? s.deleteHomeServerData(userId, homeId)
+        : s.deleteHomeServerDataAlone(userId, homeId);
+    p.lastResult = result;
+    await p.killPoint('removeHomeIfAlone:after');
+    return result;
+  }
+
+  @override
+  Future<bool> homeExists(String homeId) async {
+    if (!p.online) throw const SocketException('offline');
+    // RLS on `homes` lets a signed-in user read the row.
+    return s.homes.contains(homeId);
   }
 
   @override
@@ -735,6 +778,15 @@ class _Phone {
     if (signedOutToo) expect(signedOut, isTrue, reason: '$userId signed out');
   }
 
+  /// The Delete everything sheet when the app knows no partner (V3.21ae):
+  /// the link, then [DeleteSteps.wipeEverywhere], as
+  /// `V3DeleteEverythingSheet._delete` with `purgeEverythingAndServer`.
+  Future<ServerRemoval> aloneSheet() async {
+    await steps.cancelLink();
+    final (_, removal) = await steps.wipeEverywhere();
+    return removal;
+  }
+
   /// Nothing of the wipe ran here.
   List<String> get wiped => ran.where((s) => s != 'relay').toList();
 }
@@ -749,6 +801,12 @@ class _Recorded implements ServerCleanup {
   Future<ServerRemoval> removeHome(String homeId) async {
     p.ran.add('removeHome');
     return inner.removeHome(homeId);
+  }
+
+  @override
+  Future<ServerRemoval> removeHomeIfAlone(String homeId) async {
+    p.ran.add('removeHomeIfAlone');
+    return inner.removeHomeIfAlone(homeId);
   }
 
   @override
@@ -1211,6 +1269,157 @@ void main() {
     }
   });
 
+  group('3. V3.21ae: the alone sheet asks the server whether you are alone',
+      () {
+    const alone = [
+      'link',
+      'files',
+      'removeHomeIfAlone',
+      'device',
+      'photo',
+      'wipe',
+      'keys',
+      'signOut',
+    ];
+
+    test('the only member (Ancy left): the home goes, every row with it',
+        () => _at(() async {
+      final (saba, ancy, server) = await _paired();
+      final home = saba.homeId;
+      server.members[home]!.remove(_ancy);
+      expect(await saba.aloneSheet(), ServerRemoval.done);
+      expect(saba.ran, alone);
+      expect(server.calls.single.$1, 'delete_home_server_data_alone');
+      expect(server.calls.single.$2, {'p_home_id': home});
+      expect(saba.lastResult!['alone'], isTrue);
+      expect(server.totalFor(home), 0);
+      await saba.expectEmpty();
+      _ownTracesGone(server, [saba]);
+      _strangerUntouched(server);
+    }));
+
+    test('paired phones, partner not loaded, alone sheet: the server counts '
+        'two members and touches nothing; Saba is wiped; Ancy keeps the home '
+        'and still syncs', () => _at(() async {
+      final (saba, ancy, server) = await _paired();
+      final home = saba.homeId;
+      final before = server.rowsFor(home);
+      expect(await saba.aloneSheet(), ServerRemoval.notAlone);
+      expect(ServerRemoval.notAlone.leftovers, isFalse, reason: 'no line');
+      expect(saba.ran, ['link', 'files', 'removeHomeIfAlone', 'wipe', 'keys', 'signOut']);
+      expect(saba.ran, isNot(contains('removeHome')));
+      expect(server.calls.single.$1, 'delete_home_server_data_alone');
+      expect(saba.lastResult!['alone'], isFalse);
+      expect(server.rowsFor(home), before);
+      expect(server.isMember(home, _ancy), isTrue);
+      expect(server.isMember(home, _saba), isTrue);
+      // As Delete only on this phone: the token and photo stay.
+      expect(server.devices['tok_$_saba'], _saba);
+      expect(server.avatars[_saba], hasLength(2));
+      expect(server.photoUrl[_saba], isNotEmpty);
+      await saba.expectEmpty();
+      expect(ancy.wiped, isEmpty);
+      expect(await ancy.db.getPapers(home), hasLength(1));
+      final events = server.rowsFor(home)['home_events']!;
+      await ancy.spend('a2');
+      await ancy.upload();
+      expect(server.rowsFor(home)['home_events'], events + 1);
+      _strangerUntouched(server);
+    }));
+
+    for (final (name, setUp, want) in <(String, void Function(_Server), ServerRemoval)>[
+      ('not installed', (s) => s.installed = false, ServerRemoval.notInstalled),
+      ('failing', (s) => s.failWith = const PostgrestException(message: 'boom', code: 'XX000'),
+          ServerRemoval.failed),
+      ('the V3.21aa function only (no "alone" key)', (s) => s.aloneKeyMissing = true,
+          ServerRemoval.failed),
+    ]) {
+      test('alone, the function $name: the phone wipes, the token and photo '
+          'go, the leftovers line stays', () => _at(() async {
+        final (saba, ancy, server) = await _paired();
+        server.members[saba.homeId]!.remove(_ancy);
+        setUp(server);
+        final r = await saba.aloneSheet();
+        expect(r, want);
+        expect(r.leftovers, isTrue);
+        expect(saba.ran, alone);
+        await saba.expectEmpty();
+        _ownTracesGone(server, [saba]);
+        _strangerUntouched(server);
+      }));
+    }
+
+    test('alone and offline: skipped after one retry, the phone wipes',
+        () => _at(() async {
+      final (saba, ancy, server) = await _paired();
+      server.members[saba.homeId]!.remove(_ancy);
+      saba.online = false;
+      final r = await saba.aloneSheet();
+      expect(r, ServerRemoval.skipped);
+      expect(r.leftovers, isTrue);
+      expect(server.calls, hasLength(2));
+      await saba.expectEmpty();
+      expect(server.rowsFor(saba.homeId)['homes'], 1);
+    }));
+
+    for (final members in [1, 2]) {
+      for (final step in ['removeHomeIfAlone:before', 'removeHomeIfAlone:after', 'device', 'wipe']) {
+        if (members == 2 && step == 'device') continue; // never reached
+        test('$members member(s), killed at $step, then the sheet again',
+            () => _at(() async {
+          final (saba, ancy, server) = await _paired();
+          final home = saba.homeId;
+          if (members == 1) server.members[home]!.remove(_ancy);
+          final before = server.rowsFor(home);
+          final died = saba.armKill(step);
+          unawaited(saba.aloneSheet());
+          await Future.any([died, Future<void>.delayed(const Duration(seconds: 5))]);
+          expect(saba.killAt, isNull, reason: 'died at $step');
+          final r = await saba.aloneSheet();
+          expect(server.calls.length, lessThanOrEqualTo(2));
+          await saba.expectEmpty();
+          if (members == 1) {
+            expect(r, ServerRemoval.done);
+            expect(server.totalFor(home), 0);
+            _ownTracesGone(server, [saba]);
+          } else {
+            expect(r, ServerRemoval.notAlone);
+            expect(server.rowsFor(home), before);
+            expect(server.devices['tok_$_saba'], _saba);
+            expect(ancy.wiped, isEmpty);
+          }
+          _strangerUntouched(server);
+        }));
+      }
+    }
+
+    test('the asker and the answerer never ask whether they are alone',
+        () => _at(() async {
+      final (saba, ancy, server) = await _paired();
+      await _askAndYes(saba, ancy);
+      expect(saba.ran, isNot(contains('removeHomeIfAlone')));
+      expect(ancy.ran, isNot(contains('removeHomeIfAlone')));
+      expect(server.calls.map((c) => c.$1), ['delete_home_server_data']);
+    }));
+
+    test('the server function: a non-member, a signed-out caller or a home '
+        'of two changes nothing; the only member removes it; twice is safe',
+        () {
+      final s = _Server(_Relay())
+        ..homes.addAll(['h', 'one'])
+        ..members['h'] = {'a', 'b'}
+        ..members['one'] = {'a'};
+      final zero = {'home': false, 'members': 0, 'events': 0, 'deliveries': 0, 'alone': false};
+      expect(s.deleteHomeServerDataAlone(null, 'one'), zero);
+      expect(s.deleteHomeServerDataAlone(_stranger, 'one'), zero);
+      expect(s.deleteHomeServerDataAlone('a', 'h'), zero);
+      expect(s.homes, containsAll(['h', 'one']));
+      expect(s.deleteHomeServerDataAlone('a', 'one'),
+          {'home': true, 'members': 1, 'events': 0, 'deliveries': 0, 'alone': true});
+      expect(s.deleteHomeServerDataAlone('a', 'one'), zero, reason: 'twice is safe');
+    });
+  });
+
   group('2. what the server can see', () {
     test('the cleanup call carries only the home id', () => _at(() async {
       final (saba, ancy, server) = await _paired();
@@ -1250,6 +1459,69 @@ void main() {
           .toList();
       expect(extra, isEmpty, reason: 'no id in a header');
     });
+
+    test('through a real SupabaseClient: the alone call is one POST to its '
+        'function with {"p_home_id": <home id>}; never the live project',
+        () async {
+      final seen = <http.Request>[];
+      final fake = MockClient((r) async {
+        seen.add(r);
+        return http.Response(
+          '{"home":false,"members":0,"events":0,"deliveries":0,"alone":false}',
+          200,
+          headers: {'content-type': 'application/json'},
+          request: r,
+        );
+      });
+      final client = SupabaseClient(
+        'https://cove-test.invalid',
+        'anon-key-for-tests',
+        httpClient: fake,
+      );
+      addTearDown(client.dispose);
+      final answer =
+          await SupabaseServerCleanupClient(client).callDeleteHomeIfAlone('home_abc');
+      expect((answer as Map)['alone'], isFalse);
+      final r = seen.single;
+      expect(r.method, 'POST');
+      expect(r.url.host, 'cove-test.invalid');
+      expect(r.url.path, '/rest/v1/rpc/delete_home_server_data_alone');
+      expect(r.url.query, isEmpty);
+      expect(jsonDecode(r.body), {'p_home_id': 'home_abc'});
+    });
+
+    test('the alone path: no log line or outbox event carries a home id, a '
+        'user id, a count or the answer', () => _at(() async {
+      for (final members in [1, 2]) {
+        final (saba, ancy, server) = await _paired();
+        final home = saba.homeId;
+        if (members == 1) server.members[home]!.remove(_ancy);
+        final lines = <String>[];
+        final was = debugPrint;
+        debugPrint = (String? m, {int? wrapWidth}) => lines.add(m ?? '');
+        try {
+          await runZoned(
+            saba.aloneSheet,
+            zoneSpecification: ZoneSpecification(
+              print: (_, _, _, line) => lines.add(line),
+            ),
+          );
+        } finally {
+          debugPrint = was;
+        }
+        for (final l in lines) {
+          expect(l.contains(home), isFalse, reason: l);
+          expect(l.contains(_saba) || l.contains(_ancy), isFalse, reason: l);
+          expect(RegExp(r'"(members|events|deliveries|alone)"').hasMatch(l), isFalse, reason: l);
+          expect(RegExp(r'ServerRemoval|removeHome|delete_home|notAlone').hasMatch(l),
+              isFalse, reason: l);
+        }
+        for (final r in saba.outboxAtWipe!) {
+          expect(r.payloadJson.contains('"alone"'), isFalse);
+          expect(r.payloadJson.contains('delete_home_server_data'), isFalse);
+        }
+      }
+    }));
 
     test('no log line, activity row or outbox event carries a home id, a '
         'user id or a count from the cleanup', () => _at(() async {

@@ -47,10 +47,64 @@ void main() {
       raw,
       contains('-- DROP FUNCTION IF EXISTS public._delete_home_rows(TEXT);'),
     );
+    // V3.21ae: the third function, in the header and the rollback.
+    expect(raw, contains('Three functions:'));
+    expect(raw, contains('public.delete_home_server_data_alone(home id)'));
+    expect(
+      raw,
+      contains(
+        '-- DROP FUNCTION IF EXISTS public.delete_home_server_data_alone(TEXT);',
+      ),
+    );
+  });
+
+  test('V3.21ae: exactly three functions', () {
+    final names = RegExp(
+      r'CREATE OR REPLACE FUNCTION public\.(\w+)\(',
+    ).allMatches(sql).map((m) => m[1]).toList();
+    expect(names, [
+      '_delete_home_rows',
+      'delete_home_server_data',
+      'delete_home_server_data_alone',
+    ]);
+  });
+
+  test('V3.21ae: the alone function checks membership, locks the home, '
+      'counts members, and removes only when the count is 1', () {
+    final f = _function(sql, 'delete_home_server_data_alone');
+    const zero =
+        "jsonb_build_object('home', false, 'members', 0, 'events', 0, "
+        "'deliveries', 0, 'alone', false)";
+    final check = f.indexOf(
+      'IF auth.uid() IS NULL OR p_home_id IS NULL OR NOT public.is_home_member(p_home_id) THEN',
+    );
+    final lock = f.indexOf(
+      'PERFORM 1 FROM public.homes WHERE id = p_home_id FOR UPDATE;',
+    );
+    final count = f.indexOf(
+      'SELECT count(*) INTO v_count FROM public.home_members WHERE home_id = p_home_id;',
+    );
+    final onlyOne = f.indexOf('IF v_count <> 1 THEN');
+    final call = f.indexOf(
+      "RETURN public._delete_home_rows(p_home_id) || jsonb_build_object('alone', true);",
+    );
+    expect(check, greaterThan(0));
+    expect(lock, greaterThan(check));
+    expect(count, greaterThan(lock));
+    expect(onlyOne, greaterThan(count));
+    expect(call, greaterThan(onlyOne));
+    expect(zero.allMatches(f.substring(0, call)).length, 3);
+    expect('_delete_home_rows'.allMatches(f).length, 1);
+    expect(f, isNot(contains('RAISE')));
+    expect(f, isNot(contains('DELETE')));
   });
 
   test('both functions: SECURITY DEFINER, fixed search_path, jsonb', () {
-    for (final name in ['_delete_home_rows', 'delete_home_server_data']) {
+    for (final name in [
+      '_delete_home_rows',
+      'delete_home_server_data',
+      'delete_home_server_data_alone',
+    ]) {
       final f = _function(sql, name);
       expect(f, contains('(p_home_id TEXT)'), reason: name);
       expect(f, contains('RETURNS jsonb'), reason: name);
@@ -109,8 +163,17 @@ void main() {
       final grants = RegExp(
         r'GRANT [^;]*;',
       ).allMatches(sql).map((m) => m[0]).toList();
+      for (final role in ['PUBLIC', 'anon']) {
+        expect(
+          sql,
+          contains(
+            'REVOKE ALL ON FUNCTION public.delete_home_server_data_alone(TEXT) FROM $role;',
+          ),
+        );
+      }
       expect(grants, [
         'GRANT EXECUTE ON FUNCTION public.delete_home_server_data(TEXT) TO authenticated;',
+        'GRANT EXECUTE ON FUNCTION public.delete_home_server_data_alone(TEXT) TO authenticated;',
       ]);
     },
   );

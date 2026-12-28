@@ -1,5 +1,7 @@
 -- ==============================================================================
 -- Cove V3.21aa: remove a home's rows after Delete everything. NOT APPLIED.
+-- V3.21ae: a third function for the alone path (edited in place; still not
+-- applied).
 --
 -- DO NOT APPLY AUTOMATICALLY. Checked in for Saba to read and run by hand in
 -- the SQL editor (see product/DELETE_EVERYTHING_V3.md, "The server cleanup
@@ -23,14 +25,30 @@
 --   user_devices      per user, not per home; each phone removes its own.
 --   pairing_rate_limit_events  per user, no home id.
 --
--- Two functions:
+-- Three functions:
 --   public._delete_home_rows(home id)        does the removal. Owner role only
 --                                            (the SQL editor), for the sweep.
---   public.delete_home_server_data(home id)  what the app calls. A signed-in
+--   public.delete_home_server_data(home id)  what the asker calls after the
+--                                            other phone's yes. A signed-in
 --                                            member of that home only; anyone
 --                                            else gets the zero result and
 --                                            nothing changes, with no error.
--- Both return {"home": true|false, "members": n, "events": n, "deliveries": n}.
+--   public.delete_home_server_data_alone(home id)
+--                                            what the alone path calls. The
+--                                            server decides who is alone: it
+--                                            locks the home row and counts its
+--                                            members. Exactly one (the caller):
+--                                            the removal, with "alone": true.
+--                                            Two or more: nothing is touched,
+--                                            the zero result with
+--                                            "alone": false. Signed out, no id
+--                                            or not a member: the same zero
+--                                            result with "alone": false. The
+--                                            count and the delete are one
+--                                            transaction, so a partner joining
+--                                            at that moment cannot slip between.
+-- They return {"home": true|false, "members": n, "events": n, "deliveries": n};
+-- the third adds "alone": true|false.
 --
 -- Idempotent: CREATE OR REPLACE, REVOKE and GRANT repeat safely. Installing it
 -- changes no row of any table.
@@ -104,9 +122,44 @@ REVOKE ALL ON FUNCTION public.delete_home_server_data(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.delete_home_server_data(TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.delete_home_server_data(TEXT) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.delete_home_server_data_alone(p_home_id TEXT)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_count INT;
+BEGIN
+  -- Signed out, or not a member: the zero result, nothing touched.
+  IF auth.uid() IS NULL OR p_home_id IS NULL OR NOT public.is_home_member(p_home_id) THEN
+    RETURN jsonb_build_object('home', false, 'members', 0, 'events', 0, 'deliveries', 0, 'alone', false);
+  END IF;
+
+  -- Lock the home row: a partner joining now waits until this ends.
+  PERFORM 1 FROM public.homes WHERE id = p_home_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('home', false, 'members', 0, 'events', 0, 'deliveries', 0, 'alone', false);
+  END IF;
+
+  SELECT count(*) INTO v_count FROM public.home_members WHERE home_id = p_home_id;
+  IF v_count <> 1 THEN
+    -- Someone else is still a member: their phone says yes first.
+    RETURN jsonb_build_object('home', false, 'members', 0, 'events', 0, 'deliveries', 0, 'alone', false);
+  END IF;
+
+  RETURN public._delete_home_rows(p_home_id) || jsonb_build_object('alone', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_home_server_data_alone(TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.delete_home_server_data_alone(TEXT) FROM anon;
+GRANT EXECUTE ON FUNCTION public.delete_home_server_data_alone(TEXT) TO authenticated;
+
 -- ==============================================================================
--- Rollback (run by hand only; removes the two functions, no data changes):
+-- Rollback (run by hand only; removes the three functions, no data changes):
 --
+-- DROP FUNCTION IF EXISTS public.delete_home_server_data_alone(TEXT);
 -- DROP FUNCTION IF EXISTS public.delete_home_server_data(TEXT);
 -- DROP FUNCTION IF EXISTS public._delete_home_rows(TEXT);
 -- ==============================================================================

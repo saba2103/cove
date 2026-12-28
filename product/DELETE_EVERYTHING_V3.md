@@ -3,7 +3,7 @@
 Decision 6 (Saba): "Delete everything: the other phone confirms before it wipes." PROPOSED 1, 7 and 8 of Phase 20 are built as written and flagged for Saba.
 
 ## Who sees what
-- **Alone** (no partner user id in `home_members`, or the partner left): cancel the open invite link (V3.11j), remove this phone's stored files (V3.18h), remove the home's rows on the server, this phone's push token and the profile photo (V3.21ab), wipe tables and files, delete the keys, sign out.
+- **Alone** (no partner user id in `home_members`, or the partner left): cancel the open invite link (V3.11j), remove this phone's stored files (V3.18h), ask the server to remove the home's rows **only if you are its one member** (V3.21ae), then this phone's push token and the profile photo (V3.21ab), wipe tables and files, delete the keys, sign out. When the server counts another member, this is Delete only on this phone (see "The alone path asks the server (V3.21ae)").
 - **With a partner**: the frame's pop-up (692:13524) says "For both of you, on both phones. <name> has to say yes first. This can't be undone." Delete everything sends an ask and opens the waiting page. **Nothing is wiped until the other phone says yes.**
 - **The other phone** shows a confirm over whatever is open (and when opened from the notification). It asks you to type DELETE. **Delete everything** sends the yes, then wipes. **Keep it all** sends the no.
 - **On a no** the asker's waiting page says "<name> said no." and "Nothing was deleted." (Saba, 13 Dec 2026, V3.21g; "Your partner said no." while the name is not known). It replaced "<name> kept it all", so "kept" is banned on this page again.
@@ -66,16 +66,24 @@ If the function is not installed, the call fails, or the phone is offline, the p
 - Order, each step safe to run twice:
   - Asker: ask on the relay, files, link, `removeHome` (not when both asked, V3.21ac), token, photo, wipe, keys, forget, sign out.
   - Answerer: files, yes on the relay, token, photo, wipe, keys, forget, sign out. Never `removeHome`.
-  - Alone: link, files, `removeHome`, token, photo, wipe, keys, sign out. (The link comes first, as since V3.11j.)
+  - Alone: link, files, `removeHomeIfAlone` (V3.21ae), token, photo (not when `notAlone`), wipe, keys, sign out. (The link comes first, as since V3.11j.) Never `removeHome`.
   - Delete only on this phone, and the v2 dialog: no `ServerCleanup` call.
 - A phone killed after `removeHome` and before the wipe runs the rest at the next open; the second `removeHome` gets the zero result and counts as `done`.
-- Known edge (for Saba): alone means the app knows no partner user id. If a partner is still a member but their profile has not loaded, the alone path removes the home's rows for both; their phone keeps its own copy but can no longer sync.
+- Known edge (V3.21ab), fixed in V3.21ae: alone meant the app knew no partner user id. If a partner was still a member but their profile had not loaded, the alone path removed the home's rows for both. Now the server decides (below).
+
+## The alone path asks the server (V3.21ae)
+Saba, 28 Dec 2026: the other phone says yes first, always. The app's "alone" (no partner id loaded) can be wrong, so the server decides in one step.
+- SQL: `delete_home_server_data_alone(home id)`, the third function in the V3.21aa migration (edited in place, still not applied). Signed out, no id or not a member: the zero result with `"alone": false`. Otherwise it locks the `homes` row (`FOR UPDATE`) and counts `home_members` for it: exactly 1 (the caller) runs `_delete_home_rows` and adds `"alone": true`; two or more touch nothing and answer the zero result with `"alone": false`. The count and the delete are one transaction, so a partner joining at that moment waits on the lock and cannot slip between.
+- App: `ServerCleanup.removeHomeIfAlone(home id)`. `done` when the answer says `"alone": true`, or says `"alone": false` and the `homes` row is gone (a second call after a kill). `notAlone` when it says `"alone": false` and the home is still there (or that check fails: the safe side). An answer with no `alone` key (the V3.21aa function only) is `failed`. `notInstalled`, `skipped` and `failed` as `removeHome`: 8 seconds, one retry on a network error, never throws.
+- `DeleteSteps.wipeEverywhere` (the alone sheet) calls `removeHomeIfAlone`, never `removeHome`. The asker keeps `removeHome` (the yes has been read); the answerer calls neither.
+- `notAlone`: as Delete only on this phone. No token or photo removal beyond what sign-out does, the wipe goes on, no leftovers line (the home is still the partner's, as the sheet says). `ServerRemoval.leftovers` is false for `done` and `notAlone`.
+- `notInstalled`, `skipped`, `failed`: as V3.21ab. The token and photo go, the wipe goes on, and the result says leftovers. The alone sheet has no done page, so (as in V3.21ab) the line is not drawn there; only the asker's done page draws it.
 
 ## The server cleanup (V3.21aa)
 Saba decided on 28 Dec 2026 that Delete everything removes the home's rows from the server. The SQL is written and **not applied**. Until Saba installs it, Delete everything still wipes the phones, the server keeps its rows and the done page says the one extra line. V3.21ab makes the app call it (above).
 
 Files:
-- `supabase/migrations/20261228000000_v3_delete_home_data.sql`: two functions.
+- `supabase/migrations/20261228000000_v3_delete_home_data.sql`: three functions (the third, `delete_home_server_data_alone`, since V3.21ae; see above).
   - `delete_home_server_data(home id)`: what the app calls. For a signed-in member of that home it removes the `homes` row; the cascades remove `home_members`, `home_events`, `event_deliveries`, `pairing_codes`, `pairing_requests` and `invite_links`. Anyone else gets `{"home": false, "members": 0, "events": 0, "deliveries": 0}` and nothing changes, with no error.
   - `_delete_home_rows(home id)`: does the removal. Only the SQL editor's owner role can run it (for the sweep).
   - Never touched: `storage.objects` (the app removes files through the Storage API), `auth.users`, `user_devices` (each phone removes its own).
@@ -85,7 +93,7 @@ Files:
 What Saba does by hand:
 1. Read `supabase/migrations/20261228000000_v3_delete_home_data.sql` top to bottom.
 2. Open the SQL editor of the Cove project in the Supabase dashboard, paste the whole file and run it. It changes no row.
-3. Check the two functions exist: `SELECT proname FROM pg_proc WHERE proname IN ('delete_home_server_data', '_delete_home_rows');` returns two rows.
+3. Check the three functions exist: `SELECT proname FROM pg_proc WHERE proname IN ('delete_home_server_data', 'delete_home_server_data_alone', '_delete_home_rows');` returns three rows. Rollback: `DROP FUNCTION` each of the three (the lines at the end of the migration).
 4. Optional: on a scratch project (never the live one), run `schema.sql`, the migrations, then `supabase/tests/delete_home_data_test.sql`. A clean run ends with the notice "delete home data: all checks passed" and leaves nothing behind.
 5. Open `supabase/sweep_old_homes.sql` and run Part A only. Note the home in use now (newest events) and the finished test homes.
 6. For each finished test home, one at a time: uncomment the Part B line, put that home's id in place of `<home id>`, run that line only, comment it out again. Never the home in use now.
