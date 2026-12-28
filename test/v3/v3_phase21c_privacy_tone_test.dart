@@ -356,4 +356,7 @@ const _wording = <String, String>{
 /// New literals that are not copy (keys, ids, file names, semantics ids).
 const _notCopy = <String>{
   'PGRST202', // V3.21ab: PostgREST's "function not found" code.
+  // V3.21ad: the release's version labels.
+  '3.1.0-alpha.14',
+  'Cove v3.1-alpha.14 (28) · Designed for Two',
 };

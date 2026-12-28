@@ -576,6 +576,8 @@ class _V3MissedStackState extends ConsumerState<V3MissedStack>
     return p;
   }
 
+  // NO-FRAME: the stack's height easing from card to card while it moves
+  // (V3.21v, PROPOSED 1; comment added by V3.21ad, which found it missing).
   /// The signed progress the stack's height follows (V3.21v): the drag, or
   /// the spring kept on the side it came from, so the height never passes
   /// the next card's or comes back past the top card's.

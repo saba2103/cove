@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-const String kCoveCurrentAppVersion = '3.1.0-alpha.13';
+const String kCoveCurrentAppVersion = '3.1.0-alpha.14';
 
 /// The build number after the `+` in pubspec (`tool/check_version.dart`).
-const int kCoveCurrentBuildNumber = 27;
+const int kCoveCurrentBuildNumber = 28;
 const String kCoveLastSeenFreshVersionKey = 'cove_last_seen_fresh_version';
 
 enum ChangelogPreviewType {

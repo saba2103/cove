@@ -4,7 +4,21 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 
 ---
 
-## [3.1.0-alpha.14] — unreleased
+## [3.1.0-alpha.14] — 2026-12-28
+
+### Release Summary — Cove 3.1.0-alpha.14 (`3.1.0-alpha.14+28`, display `v3.1-alpha.14`)
+- **Outcome**:
+  - **The missed stack's cards no longer lag**: cards of different heights ease from one height to the next as you swipe, so nothing jumps or re-adjusts after.
+  - **The Activity date and the Bills tick match their neighbours**: the number in "Sat, 28 Dec" has the same weight as "Sat" and "Dec", and the Bills widget's tick is as thick as its circle.
+  - **The time picker's event names no longer overlap**: a name shows whole when there is room, clipped or hidden when not, and the line under the ruler names the events under the marker where a name is hidden.
+  - **The Note wraps**: a 40-character account Note shows on two lines. Two wordings change ("Files on documents marked Just you", "Document" as the fallback name), and Free together's headline names the window's end, as the widget does.
+  - **Delete everything also cleans what the server keeps**, once Saba installs the server function: the home's rows, each phone's push token and profile photo. The phones are always wiped; if the server could not be cleaned, the done page says "Some encrypted leftovers may remain on Cove's server."
+  - **A stale Delete everything ask is ignored**: an ask 7 days old or more is never sent and never acted on.
+- **Under the Hood**:
+  - Version `3.1.0-alpha.14+28`, `kCoveCurrentAppVersion = '3.1.0-alpha.14'`, `kCoveCurrentBuildNumber = 28`. About reads `Version v3.1-alpha.14 (28)`, and the old About reads `Cove v3.1-alpha.14 (28) · Designed for Two`. `tool/check_version.dart` passes.
+  - **Database schema stays v25.** **Supabase, by hand (Saba):** install `supabase/migrations/20261228000000_v3_delete_home_data.sql` in the SQL editor (not applied by the build), then optionally the one-time `supabase/sweep_old_homes.sql`. `notify-partner` is not changed and needs no redeploy.
+  - The changes are V3.21v to V3.21ac (below). V3.21ad adds `test/v3/v3_alpha14_release_data_test.dart` on a copy of the realistic v25 phone: it opens with nothing lost; Home's widgets, the headline and the missed stack equal alpha.13's for the same phone (captured by alpha.13's own code, `fixtures/phase21c_release_alpha13.json`, through `test/helpers/phase21c_release_capture.dart`), apart from the intended Free together headline; Export and Backup are V3.21ac's `v3_phase21c_data_safety_test.dart`.
+  - Only the goldens that print the version were re-recorded. Rollout: [`ROLLOUT_V3_1_ALPHA14.md`](./ROLLOUT_V3_1_ALPHA14.md).
 
 ### Changed
 - **Phase 21c (`V3.21ac`): hardening (`Dec 28, 2026`)**:
