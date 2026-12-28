@@ -1,7 +1,7 @@
 // V3.21t item 6: Phase 21b tone, wording and logs (base 9a4f75d7, the
 // alpha.12 release; everything after it is Phase 21b). The diff runs from the
-// base to the working tree; the next phase's first prompt pins its end to the
-// alpha.13 release commit.
+// base to the alpha.13 release (pinned by V3.21ac; Phase 21c's strings are in
+// v3_phase21c_privacy_tone_test.dart).
 // (a) No string added in Phase 21b says "overdue", "kept", "fixed costs",
 //     "went out", "came in", "The Nest", "Nest", "laptop" or
 //     "cove.app/pair"; no phone-number field is added; no new string calls
@@ -21,6 +21,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _base = '9a4f75d7'; // release 3.1.0-alpha.12
+const _end = '3c5f4e5c'; // release 3.1.0-alpha.13 (pinned in V3.21ac)
 
 const _banned = <String>[
   'overdue',
@@ -72,6 +73,7 @@ List<(String, String)> _addedLines() {
     '--unified=0',
     '--no-color',
     _base,
+    _end,
     '--',
     'lib',
     'supabase',
@@ -267,7 +269,7 @@ void main() {
       expect(text, contains('Ancy confirms wording'));
       final notInReport = [
         for (final w in _wording.keys)
-          if (!text.contains(w)) w,
+          if (!text.contains(w) && !_replacedLater.contains(w)) w,
       ];
       expect(notInReport, isEmpty, reason: notInReport.join('\n'));
     }
@@ -287,13 +289,14 @@ void main() {
 
     test('no file Phase 21b added logs anything', () {
       final r = Process.runSync('git', [
-        'diff', '--name-only', '--diff-filter=A', _base, '--', 'lib',
+        'diff', '--name-only', '--diff-filter=A', _base, _end, '--', 'lib',
       ]);
       final added = (r.stdout as String)
           .split('\n')
           .where((l) => l.endsWith('.dart') && !l.endsWith('.g.dart'));
       for (final p in added) {
-        expect(_logCalls(File(p).readAsStringSync()).toList(), isEmpty, reason: p);
+        final src = Process.runSync('git', ['show', '$_end:$p']).stdout as String;
+        expect(_logCalls(src).toList(), isEmpty, reason: p);
       }
     });
 
@@ -355,18 +358,14 @@ const _wording = <String, String>{
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'Delete this document?':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+  'Document files on documents marked Just you':
+      'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'Edit document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'Every spend, bill, plan and document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Files on documents marked Just you':
-      'Saba\'s decision 28 Dec 2026 (V3.21y; the V3.21s line without its first word)',
   'For the home':
       'change log 53, frame "Edit account": the NOTE hint (V3.21r)',
-  'Free together until':
-      'PROPOSED 3, Saba\'s decision 28 Dec 2026 (V3.21y): the morning headline inside a window, "Free together until 7:40 AM."',
-  'Free until':
-      'PROPOSED 3, Saba\'s decision 28 Dec 2026 (V3.21y): the evening headline inside a window, "Free until 5 PM."',
   'Joint, both of you':
       'change log 09, prototype SCREENS.bank: a joint account\'s page line '
       '(V3.21r)',
@@ -380,13 +379,16 @@ const _wording = <String, String>{
       'change log 09, prototype ACCTS: demo data in the V3.21r fixture only',
   'Save document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
-  'Some encrypted leftovers may remain on Cove’s server.':
-      'PROPOSED 4, Saba\'s decision 28 Dec 2026 (V3.21ab, NO-FRAME): the done '
-      'page when the server could not be cleaned',
   'You pick who sees each document':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
   'You pick who sees each document.':
       'Saba\'s decision 17 Dec 2026: document in the singular (V3.21s; the earlier words with that one word changed)',
+};
+
+/// Phase 21b strings a later phase replaced (and took out of the report).
+const _replacedLater = <String>{
+  // V3.21y: now "Files on documents marked Just you".
+  'Document files on documents marked Just you',
 };
 
 /// New literals that are not copy (keys, ids, file names, semantics ids).

@@ -264,7 +264,10 @@ void main() {
         Directory('lib'),
         File('build/reports/V3.21t_wording.md'),
         ...Directory('test/v3').listSync().whereType<File>().where(
-          (f) => f.path.contains('privacy_tone_test'),
+          // A pinned phase test (V3.21ac) keeps its phase's history.
+          (f) =>
+              f.path.contains('privacy_tone_test') &&
+              !f.readAsStringSync().contains('const _end = '),
         ),
       ];
       final oldName = RegExp(r"""\?\s*'Paper'\s*:""");

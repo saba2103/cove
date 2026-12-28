@@ -7,6 +7,15 @@ This document tracks all user-facing changes, architectural upgrades, and engine
 ## [3.1.0-alpha.14] — unreleased
 
 ### Changed
+- **Phase 21c (`V3.21ac`): hardening (`Dec 28, 2026`)**:
+  - *Outcome*:
+    - **When you both ask to delete everything at once, neither phone is left half-deleted.** Before, the first phone to finish removed the home from the server, and the other phone, if it had not read that ask yet, was never wiped. Now, when both asked, the home's rows stay on the server for the other phone; both phones are wiped and both done pages say "Some encrypted leftovers may remain on Cove's server." Saba's sweep removes the rows.
+    - Nothing else changes for people: the tests below found no other fault.
+  - *Under the Hood*:
+    - `DeleteAskState.bothAsked` (stored as `<prefix>_both`, set only where both asked; cleared with the ask). `finishAsker` skips `removeHome` then and still removes its own token and photo.
+    - New tests: `test/v3/v3_phase21c_delete_e2e_test.dart` (Delete everything end to end on two phones over a fake server that behaves like the V3.21aa SQL; every path, each kill point; the call carries only the home id, also through a real `SupabaseClient` over a fake HTTP client; nothing in logs, activity or outbox), `v3_phase21c_fixes_matrix_test.dart` (the missed stack at every height pair, the time picker with 0 to 6 bands, the Activity labels and Bills widget in every state, the Free together headline at every half hour, at 393 / 320, 200% and bold text), `v3_phase21c_data_safety_test.dart` (a v25 phone opens unchanged, backup round-trip, Export equal to alpha.13 via `test/helpers/phase21c_export_capture.dart` and `fixtures/phase21c_export_alpha13.json`), `v3_phase21c_privacy_tone_test.dart` (base alpha.13). Phase 21b's tone test is pinned to the alpha.13 release.
+    - Docs: `product/DELETE_EVERYTHING_V3.md` ("Both ask at once and the server").
+
 - **Phase 21c (`V3.21ab`): Delete everything also cleans what the server keeps (`Dec 28, 2026`)**:
   - *Outcome*:
     - **Delete everything now removes the home from Cove's server too** (Saba, p21g, PROPOSED 4). After the yes, the asking phone removes the home's rows; each phone removes its own push token and profile photo. Alone, the same before the wipe. Delete only on this phone removes nothing from the server.

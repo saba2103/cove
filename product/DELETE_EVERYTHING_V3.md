@@ -47,6 +47,7 @@ The ask state is kept on the phone only (`DeleteAskStore`, shared preferences). 
   6. Show the done page. When the server removal did not return `done`, it adds one line (PROPOSED 4, NO-FRAME, Ancy confirms wording): "Some encrypted leftovers may remain on Cove's server."
 - **Resuming:** a phone killed after "relayed" resumes the wipe without sending again, so it works offline. A phone killed between forgetting the ask and signing out has no key and no ask: it opens on the missing-key page, and nothing stale can wipe a later home.
 - **Both ask at once:** a phone that receives an ask while its own is waiting marks its own as yes. The earlier ask stands, the later one gets no confirm, and no answer is sent.
+- **Both ask at once and the server (V3.21ac):** a yes that came from the other phone's own ask is kept apart from an answered yes (the store's `bothAsked`). Then the asker does **not** call `removeHome`: the other phone may not have read this phone's ask yet, and it needs the home's rows to read it. Both phones still remove their own token and photo and wipe, and both done pages show the leftovers line. The rows stay until Saba's sweep. Found by the V3.21ac end-to-end harness: before this, the first phone to finish removed the rows and the other phone, if it had not read the ask yet, was never wiped.
 
 ## What stays on the server after a wipe (V3.21ab)
 Once Saba has installed the V3.21aa function, Delete everything (the asker, or alone) removes the home's rows: `homes`, and through the cascades `home_members`, `home_events`, `event_deliveries`, `pairing_codes`, `pairing_requests` and `invite_links`. Each phone removes its own `user_devices` row and every object under `<userId>/` in `avatars`, and clears the photo address in its sign-in settings when it points there. What stays:
@@ -63,7 +64,7 @@ If the function is not installed, the call fails, or the phone is offline, the p
   - `removeOwnDevice()`: deletes this phone's `user_devices` row, the token read the way sign-out reads it.
   - `removeOwnPhoto()`: lists and removes `avatars/<userId>/*` through the Storage API (never SQL) and clears `avatar_url` / `picture` in the sign-in settings when they point there. A Google photo address is left alone.
 - Order, each step safe to run twice:
-  - Asker: ask on the relay, files, link, `removeHome`, token, photo, wipe, keys, forget, sign out.
+  - Asker: ask on the relay, files, link, `removeHome` (not when both asked, V3.21ac), token, photo, wipe, keys, forget, sign out.
   - Answerer: files, yes on the relay, token, photo, wipe, keys, forget, sign out. Never `removeHome`.
   - Alone: link, files, `removeHome`, token, photo, wipe, keys, sign out. (The link comes first, as since V3.11j.)
   - Delete only on this phone, and the v2 dialog: no `ServerCleanup` call.

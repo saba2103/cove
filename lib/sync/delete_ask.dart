@@ -102,12 +102,18 @@ class DeleteAskState {
   /// or the asker's own ask) is there; a resumed wipe does not send again.
   final bool relayed;
 
+  /// The yes came from the other phone's own ask (both asked at once), not
+  /// from its answer: it may not have read this phone's ask yet, so the
+  /// home's rows on the server must stay for it (`V3.21ac`).
+  final bool bothAsked;
+
   const DeleteAskState({
     this.mine,
     this.answer = DeleteAskAnswer.waiting,
     this.theirs,
     this.answeringId,
     this.relayed = false,
+    this.bothAsked = false,
   });
 
   static const DeleteAskState none = DeleteAskState();
@@ -121,10 +127,12 @@ class DeleteAskState {
       other.answer == answer &&
       other.theirs == theirs &&
       other.answeringId == answeringId &&
-      other.relayed == relayed;
+      other.relayed == relayed &&
+      other.bothAsked == bothAsked;
 
   @override
-  int get hashCode => Object.hash(mine, answer, theirs, answeringId, relayed);
+  int get hashCode =>
+      Object.hash(mine, answer, theirs, answeringId, relayed, bothAsked);
 }
 
 /// The ask state, kept on this phone only (shared preferences). Every read
@@ -143,6 +151,7 @@ class DeleteAskStore {
   String get _theirsKey => '${prefix}_theirs';
   String get _answeringKey => '${prefix}_answering';
   String get _relayedKey => '${prefix}_relayed';
+  String get _bothKey => '${prefix}_both';
 
   static final StreamController<void> _changes =
       StreamController<void>.broadcast();
@@ -173,6 +182,7 @@ class DeleteAskStore {
       if (mine != null && mine.isExpiredAt(now)) {
         await p.remove(_mineKey);
         await p.remove(_answerKey);
+        await p.remove(_bothKey);
         mine = null;
         changed = true;
       }
@@ -198,6 +208,7 @@ class DeleteAskStore {
         theirs: theirs,
         answeringId: answering,
         relayed: p.getBool(_relayedKey) ?? false,
+        bothAsked: mine != null && (p.getBool(_bothKey) ?? false),
       );
     } catch (_) {
       return DeleteAskState.none;
@@ -208,6 +219,7 @@ class DeleteAskStore {
     final prefs = await _p(p);
     await prefs.setString(_mineKey, jsonEncode(ask.toJson()));
     await prefs.setString(_answerKey, DeleteAskAnswer.waiting.name);
+    await prefs.remove(_bothKey);
     _changes.add(null);
   }
 
@@ -222,6 +234,7 @@ class DeleteAskStore {
     await prefs.remove(_mineKey);
     await prefs.remove(_answerKey);
     await prefs.remove(_relayedKey);
+    await prefs.remove(_bothKey);
     _changes.add(null);
   }
 
@@ -268,6 +281,7 @@ class DeleteAskStore {
         _theirsKey,
         _answeringKey,
         _relayedKey,
+        _bothKey,
       ]) {
         await prefs.remove(k);
       }
@@ -306,6 +320,7 @@ class DeleteAskStore {
           if (mine != null && state.answer == DeleteAskAnswer.waiting) {
             // PROPOSED 8: both asked, so both said yes. The earlier ask
             // stands; the later one needs no confirm.
+            await p.setBool(_bothKey, true);
             await setAnswer(DeleteAskAnswer.yes, p);
             return;
           }

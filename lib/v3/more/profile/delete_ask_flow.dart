@@ -386,7 +386,8 @@ abstract final class DeleteAskFlow {
     DeleteSteps steps,
     DeleteAskTransport transport,
   ) async {
-    if (!(await steps.store.load()).relayed) {
+    final state = await steps.store.load();
+    if (!state.relayed) {
       final onRelay = await transport.sendConfirmed(
         DeleteAskEvents.asked,
         askPayload(mine),
@@ -397,7 +398,15 @@ abstract final class DeleteAskFlow {
     final files = await steps.removeStoredFiles();
     final link = await steps.cancelLink();
     // After the yes was read: the other phone needed the rows to send it.
-    final server = await steps.cleanServer();
+    // When both asked, the other phone may not have read this ask yet and
+    // still needs the rows to read it: they stay (`V3.21ac`).
+    final ServerRemoval server;
+    if (state.bothAsked) {
+      await steps.removeOwnServerTraces();
+      server = ServerRemoval.skipped;
+    } else {
+      server = await steps.cleanServer();
+    }
     await steps.wipeAndSignOut(filesAlreadyRemoved: true);
     return (files, link, server);
   }
